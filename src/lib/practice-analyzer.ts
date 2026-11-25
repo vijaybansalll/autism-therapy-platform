@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
-import { executeSql } from '@/db/client';
+import { executeSql, queryOne } from '@/db/client';
 import { logAudit } from './audit';
+import { createNotification } from './notifications';
 import type { PromptType, RubricAIResult } from './types';
 
 export interface RubricEvaluationInput {
@@ -83,13 +84,36 @@ export function runSandboxedPracticeAnalysis(input: RubricEvaluationInput): {
     confidenceNote
   );
 
-  // Create pending therapist review queue entry
   executeSql(
     `INSERT INTO therapist_reviews (id, recording_id, review_status)
      VALUES (?, ?, 'Pending')`,
     crypto.randomUUID(),
     input.recordingId
   );
+
+  if (flaggedForTherapist) {
+    createNotification({
+      userId: input.parentUserId,
+      category: 'practice_review',
+      title: 'Practice queued for therapist review',
+      body: `"${input.activityName}" returned "${aiResult}" and has been flagged for your therapist.`,
+      linkHref: '/parent/practise',
+    });
+
+    const assigned = queryOne<{ therapist_user_id: string }>(
+      `SELECT therapist_user_id FROM therapist_assignments WHERE child_id = ? AND status = 'active' LIMIT 1`,
+      input.childId
+    );
+    if (assigned) {
+      createNotification({
+        userId: assigned.therapist_user_id,
+        category: 'practice_review',
+        title: 'Flagged home-practice submission',
+        body: `"${input.activityName}" (${aiResult}) requires therapist verification.`,
+        linkHref: '/therapist',
+      });
+    }
+  }
 
   logAudit({
     actorUserId: input.parentUserId,

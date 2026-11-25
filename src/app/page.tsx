@@ -13,13 +13,14 @@ import {
 } from 'lucide-react';
 import { ensureSeeded } from '@/db/seed';
 import { queryAll } from '@/db/client';
+import { PublicLandingWidgets } from '@/components/PublicLandingWidgets';
 
 export const dynamic = 'force-dynamic';
 
 const JOURNEY_STEPS = [
   { step: '1. Discover', desc: 'Explore services, AUD plans & clinical guardrails.' },
   { step: '2. Register', desc: 'Verified parent account with APP privacy sign-off.' },
-  { step: '3. Child Profile', desc: 'Minimal details, guardianship & sensory preferences.' },
+  { step: '3. Child Profile', desc: 'Minimal details, guardianship & child assent.' },
   { step: '4. Granular Consent', desc: 'Toggle AI, voice, camera & sharing independently.' },
   { step: '5. Subscribe', desc: 'Secure Stripe checkout unlocking plan features.' },
   { step: '6. Dashboard', desc: 'Assigned pathways, next steps & upcoming sessions.' },
@@ -39,7 +40,7 @@ const FAQS = [
   },
   {
     q: 'Is this aligned with Australian Privacy Principles (APPs) & NDIS?',
-    a: 'Yes. Data is governed under the Australian Privacy Act (APPs), supports itemised AUD invoices for self-managed or plan-managed NDIS participants, enforces strict data retention schedules, and separates automated rubric observations from certified therapist evaluations.',
+    a: 'Yes. Data is governed under the Australian Privacy Act (APPs), stored in Sydney (ap-southeast-2), supports itemised AUD invoices for self/plan-managed NDIS participants, and separates automated rubric observations from certified therapist evaluations.',
   },
 ];
 
@@ -111,7 +112,7 @@ export default async function HomePage() {
                 href="/auth/login"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
               >
-                Explore Demo Portals (Parent / Therapist / Admin)
+                Explore All Demo Portals
               </Link>
             </div>
           </div>
@@ -125,19 +126,19 @@ export default async function HomePage() {
                 <li className="flex items-start gap-3">
                   <Video className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
                   <span>
-                    <strong>Approval-Gated Video Library:</strong> Videos enter the AI knowledge index only after explicit therapist clinical sign-off.
+                    <strong>Separation of Publishing & Clinical Approval:</strong> Content managers draft materials, while only authorised therapists can clinically approve videos for parents & AI indexing.
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
                   <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
                   <span>
-                    <strong>Zero-Hallucination AI Guardrails:</strong> Captures active video ID & timestamp; escalates diagnostic or medical queries to your therapist.
+                    <strong>Zero-Hallucination AI Guardrails:</strong> Captures active video ID & timestamp; cites approved steps or escalates to your therapist.
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
                   <Mic className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
                   <span>
-                    <strong>Granular Consent Engine:</strong> Independent opt-in/withdrawal for AI, voice, camera, private recording storage & data sharing.
+                    <strong>Granular Consent & Child Assent:</strong> Independent opt-in/withdrawal for AI, voice, camera, private storage & sharing.
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
@@ -234,6 +235,9 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Public General Platform Assistant & Contact Form */}
+      <PublicLandingWidgets />
+
       {/* FAQs & Clinical Notice */}
       <section className="border-t border-teal-900/10 bg-white py-12">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
@@ -251,12 +255,12 @@ export default async function HomePage() {
             <div className="flex items-center gap-2.5">
               <FileCheck2 className="h-5 w-5 shrink-0 text-amber-700" />
               <span>
-                <strong>Regulatory & TGA Notice:</strong> Educational and parent-coaching tools on this platform do not diagnose, treat, or replace formal clinical assessment.
+                <strong>Regulatory & Blueprint Notice:</strong> Proposed product blueprint; clinical workflows, child consent, privacy, retention & AI require Australian professional sign-off before launch.
               </span>
             </div>
             <div className="flex items-center gap-2">
               <UserCheck className="h-4 w-4 text-amber-800" />
-              <span>Australian Privacy Act (APPs) & State Health Records Aligned</span>
+              <span>Australian Privacy Act (APPs) & ap-southeast-2 Aligned</span>
             </div>
           </div>
         </div>

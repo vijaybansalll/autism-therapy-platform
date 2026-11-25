@@ -2,25 +2,28 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Users, CreditCard, FileText, Trash2 } from 'lucide-react';
+import { Shield, Users, CreditCard, FileText, Trash2, Globe, Mail } from 'lucide-react';
 import { PortalNav } from '@/components/PortalNav';
+import { isAdminRole, type UserRole } from '@/lib/types';
 
 export default function AdminPortalPage() {
   const router = useRouter();
-  const [user, setUser] = useState<{ fullName: string; role: 'parent' | 'therapist' | 'admin' } | null>(null);
+  const [user, setUser] = useState<{ fullName: string; role: UserRole } | null>(null);
   const [data, setData] = useState<{
     users: {
       id: string;
       email: string;
       full_name: string;
-      role: 'parent' | 'therapist' | 'admin';
+      role: UserRole;
       status: 'active' | 'suspended';
       ahpra_registration: string | null;
+      availability_summary: string | null;
     }[];
     children: {
       id: string;
       first_name: string;
       age_years: number;
+      assent_status: string;
       parent_name: string;
       therapist_user_id: string | null;
       therapist_name: string | null;
@@ -41,6 +44,15 @@ export default function AdminPortalPage() {
       created_at: string;
     }[];
     settings: { key: string; value: string }[];
+    enquiries: {
+      id: string;
+      full_name: string;
+      email: string;
+      state_territory: string;
+      topic: string;
+      message: string;
+      created_at: string;
+    }[];
     auditLogs: {
       id: string;
       actor_name: string | null;
@@ -60,8 +72,12 @@ export default function AdminPortalPage() {
       router.push('/auth/login');
       return;
     }
-    if (meData.user.role !== 'admin') {
-      router.push(meData.user.role === 'therapist' ? '/therapist' : '/parent');
+    if (!isAdminRole(meData.user.role)) {
+      router.push(
+        meData.user.role === 'therapist' || meData.user.role === 'content_manager'
+          ? '/therapist'
+          : '/parent'
+      );
       return;
     }
     setUser(meData.user);
@@ -110,10 +126,10 @@ export default function AdminPortalPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-teal-950">
-              Platform Administration & Australian Governance
+              Platform Administration, Roles & Australian Governance
             </h1>
             <p className="text-sm text-slate-600">
-              Manage RBAC users, therapist caseload assignments, AUD plans, retention schedules, and audit logs.
+              Manage all 5 RBAC roles, therapist caseloads, AUD plans, data residency, feature flags, and audit logs.
             </p>
           </div>
           <button
@@ -142,7 +158,7 @@ export default function AdminPortalPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3">Name & Email</th>
+                    <th className="py-2 pr-3">Name & Details</th>
                     <th className="py-2 pr-3">Role</th>
                     <th className="py-2">Status</th>
                   </tr>
@@ -155,6 +171,7 @@ export default function AdminPortalPage() {
                         <p className="text-[11px] text-slate-500">
                           {u.email}
                           {u.ahpra_registration ? ` • AHPRA: ${u.ahpra_registration}` : ''}
+                          {u.availability_summary ? ` • ${u.availability_summary}` : ''}
                         </p>
                       </td>
                       <td className="py-2.5 pr-3">
@@ -175,7 +192,9 @@ export default function AdminPortalPage() {
                         >
                           <option value="parent">parent</option>
                           <option value="therapist">therapist</option>
+                          <option value="content_manager">content_manager</option>
                           <option value="admin">admin</option>
+                          <option value="super_admin">super_admin</option>
                         </select>
                       </td>
                       <td className="py-2.5">
@@ -208,7 +227,7 @@ export default function AdminPortalPage() {
             </div>
           </div>
 
-          {/* Therapist–Child Assignments & Platform Settings */}
+          {/* Caseload, Data Residency & Feature Flags */}
           <div className="space-y-6 lg:col-span-5">
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <div className="flex items-center gap-2">
@@ -222,7 +241,9 @@ export default function AdminPortalPage() {
                       <p className="font-bold text-teal-950">
                         {c.first_name} ({c.age_years}y)
                       </p>
-                      <p className="text-slate-500">Parent: {c.parent_name}</p>
+                      <p className="text-slate-500">
+                        Parent: {c.parent_name} • Assent: {c.assent_status}
+                      </p>
                     </div>
                     <select
                       value={c.therapist_user_id || ''}
@@ -251,19 +272,46 @@ export default function AdminPortalPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <div className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5 text-teal-700" />
-                <h2 className="text-base font-bold text-teal-950">Platform Governance & Retention</h2>
+                <Globe className="h-5 w-5 text-teal-700" />
+                <h2 className="text-base font-bold text-teal-950">
+                  Data Residency, Release Flags & Governance
+                </h2>
               </div>
               <div className="mt-3 space-y-2 text-xs">
                 {data.settings.map((s) => (
-                  <div key={s.key} className="flex items-center justify-between rounded-lg bg-[#f9fbfa] px-3 py-2">
+                  <div key={s.key} className="flex items-center justify-between gap-2 rounded-lg bg-[#f9fbfa] px-3 py-2">
                     <span className="font-mono text-slate-600">{s.key}</span>
-                    <span className="font-semibold text-teal-900">{s.value}</span>
+                    {s.key.startsWith('feature_') ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sendAction(
+                            {
+                              action: 'update_setting',
+                              key: s.key,
+                              value: s.value === 'enabled' ? 'deferred_mvp' : 'enabled',
+                            },
+                            `Toggled ${s.key}.`
+                          )
+                        }
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          s.value === 'enabled'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-900'
+                        }`}
+                      >
+                        {s.value}
+                      </button>
+                    ) : (
+                      <span className="text-right font-semibold text-teal-900">{s.value}</span>
+                    )}
                   </div>
                 ))}
               </div>
               <div className="mt-4">
-                <p className="text-xs font-bold text-slate-600">Recent AUD Payments</p>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                  <CreditCard className="h-3.5 w-3.5" /> Recent AUD Payments
+                </div>
                 <div className="mt-2 space-y-1.5 text-xs">
                   {data.payments.slice(0, 4).map((p) => (
                     <div key={p.id} className="flex justify-between border-b border-slate-100 pb-1">
@@ -278,6 +326,28 @@ export default function AdminPortalPage() {
             </div>
           </div>
         </div>
+
+        {/* Public Contact Enquiries */}
+        {data.enquiries.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6">
+            <div className="flex items-center gap-2">
+              <Mail className="h-5 w-5 text-teal-700" />
+              <h2 className="text-base font-bold text-teal-950">Public Contact Enquiries</h2>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {data.enquiries.map((eq) => (
+                <div key={eq.id} className="rounded-xl border border-slate-200 bg-[#f9fbfa] p-3.5 text-xs">
+                  <div className="flex justify-between font-bold text-teal-950">
+                    <span>{eq.full_name} ({eq.state_territory})</span>
+                    <span className="text-teal-700">{eq.topic}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">{eq.email}</p>
+                  <p className="mt-1.5 text-slate-700">{eq.message}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Immutable System Audit Logs */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6">

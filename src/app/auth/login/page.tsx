@@ -9,20 +9,32 @@ const DEMO_ACCOUNTS = [
   {
     label: 'Parent Portal (Sarah Mitchell)',
     email: 'parent@example.com.au',
-    desc: 'Active Guided Care plan, child Leo (5), consents & full learning/practice suite.',
+    desc: 'Active Guided Care plan, child Leo (5), consents, AI & home practice.',
     role: 'parent',
   },
   {
     label: 'Therapist Portal (Dr. Claire Bennett)',
     email: 'therapist@kinderpath.com.au',
-    desc: 'Caseload management, practice rubric reviews, AI escalations & video clinical approval.',
+    desc: 'Caseload management, practice rubric reviews, AI escalations & clinical approval.',
     role: 'therapist',
+  },
+  {
+    label: 'Content Manager (Hannah Reid)',
+    email: 'content@kinderpath.com.au',
+    desc: 'Upload & prepare video drafts; strictly barred from clinical approval.',
+    role: 'content_manager',
   },
   {
     label: 'Admin Portal (Liam O’Connor)',
     email: 'admin@kinderpath.com.au',
-    desc: 'RBAC assignments, subscription plans, retention policies & immutable audit logs.',
+    desc: 'User/plan support, therapist assignments, settings & audit trail.',
     role: 'admin',
+  },
+  {
+    label: 'Super Admin (Dr. Elena Vance)',
+    email: 'superadmin@kinderpath.com.au',
+    desc: 'Full platform governance, role escalation & release flags.',
+    role: 'super_admin',
   },
 ];
 
@@ -48,7 +60,13 @@ export default function LoginPage() {
         return;
       }
       const role = data.user.role;
-      router.push(role === 'therapist' ? '/therapist' : role === 'admin' ? '/admin' : '/parent');
+      router.push(
+        role === 'therapist' || role === 'content_manager'
+          ? '/therapist'
+          : role === 'admin' || role === 'super_admin'
+            ? '/admin'
+            : '/parent'
+      );
       router.refresh();
     } catch {
       setError('Network error while signing in.');
@@ -59,7 +77,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f6f8f7] px-4 py-12">
-      <div className="grid w-full max-w-4xl gap-8 md:grid-cols-12">
+      <div className="grid w-full max-w-5xl gap-8 md:grid-cols-12">
         <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm md:col-span-6">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-teal-800">
             <ShieldCheck className="h-5 w-5" />
@@ -67,7 +85,7 @@ export default function LoginPage() {
           </Link>
           <h1 className="mt-4 text-2xl font-bold text-teal-950">Sign in to your portal</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Role-based access routes you to your Parent, Therapist, or Admin workspace.
+            Role-based access routes you to Parent, Therapist, Content Manager, or Admin workspaces.
           </p>
 
           {error && (
@@ -94,7 +112,12 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700">Password</label>
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium text-slate-700">Password</label>
+                <Link href="/auth/forgot-password" className="text-xs font-medium text-teal-700 hover:underline">
+                  Forgot password?
+                </Link>
+              </div>
               <input
                 type="password"
                 required
@@ -124,13 +147,14 @@ export default function LoginPage() {
         <div className="rounded-2xl border border-teal-900/10 bg-white p-7 shadow-sm md:col-span-6">
           <div className="flex items-center gap-2 text-sm font-semibold text-teal-900">
             <UserCheck className="h-4 w-4 text-teal-700" />
-            Quick Demo Access (All Portals)
+            Quick Demo Access (All 5 Platform Roles)
           </div>
           <p className="mt-1 text-xs text-slate-600">
-            Click any role below to sign in immediately with seeded Australian demo records (password: <code className="rounded bg-slate-100 px-1 py-0.5">DemoPass123!</code>).
+            Click any role below to sign in with seeded records (password:{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5">DemoPass123!</code>).
           </p>
 
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-2.5">
             {DEMO_ACCOUNTS.map((acc) => (
               <button
                 key={acc.email}
@@ -141,16 +165,15 @@ export default function LoginPage() {
                   setPassword('DemoPass123!');
                   submitLogin(acc.email, 'DemoPass123!');
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-[#f9fbfa] p-4 text-left transition hover:border-teal-600 hover:bg-teal-50/50"
+                className="w-full rounded-xl border border-slate-200 bg-[#f9fbfa] p-3.5 text-left transition hover:border-teal-600 hover:bg-teal-50/50"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-teal-950">{acc.label}</span>
-                  <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-teal-800">
+                  <span className="text-xs font-bold text-teal-950">{acc.label}</span>
+                  <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-teal-800">
                     {acc.role}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-600">{acc.desc}</p>
-                <p className="mt-1.5 font-mono text-[11px] text-slate-500">{acc.email}</p>
+                <p className="mt-0.5 text-[11px] text-slate-600">{acc.desc}</p>
               </button>
             ))}
           </div>

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { executeSql, queryAll, queryOne } from '@/db/client';
 import { logAudit } from './audit';
+import { createNotification } from './notifications';
 import type { VideoChapter, VideoFAQ } from './types';
 
 export interface GroundedChunk {
@@ -21,6 +22,7 @@ export interface AiQueryResult {
     chunkId: string;
     videoId: string;
     videoTitle: string;
+    startSec: number;
     timestampLabel: string;
     sourceType: string;
     excerpt: string;
@@ -216,7 +218,6 @@ export async function processGroundedAiQuery(params: {
       ? programmes.map((p) => `${p.title} (${p.goal_area}): ${p.description}`).join('; ')
       : 'General foundation programme';
 
-  // 1. Clinical Safety Boundary Check
   const boundaryMatch = CLINICAL_BOUNDARY_PATTERNS.find((b) =>
     b.pattern.test(params.question)
   );
@@ -236,16 +237,14 @@ export async function processGroundedAiQuery(params: {
         ? ' If anyone is in immediate danger in Australia, please call 000 right away.'
         : '');
   } else {
-    // 2. Retrieve strictly from clinically approved video_knowledge
     const chunks = retrieveApprovedKnowledge({
       question: params.question,
       videoId: params.videoId,
       videoTimestampSec: params.videoTimestampSec,
     });
 
-    // Ensure at least a meaningful lexical match (score >= 4 if videoId matched, or >= 2 general)
+    const qTokens = tokenize(params.question);
     const relevantChunks = chunks.filter((c) => {
-      const qTokens = tokenize(params.question);
       const text = `${c.videoTitle} ${c.content}`.toLowerCase();
       return qTokens.some((t) => text.includes(t));
     });
@@ -336,6 +335,24 @@ export async function processGroundedAiQuery(params: {
       safetyReason ?? 'Requires therapist review'
     );
 
+    createNotification({
+      userId: params.parentUserId,
+      category: 'ai_escalation',
+      title: 'Question routed to your therapist',
+      body: 'Your question required human clinical judgement and has been sent to your assigned therapist.',
+      linkHref: '/parent/progress',
+    });
+
+    if (assignedTherapist?.therapist_user_id) {
+      createNotification({
+        userId: assignedTherapist.therapist_user_id,
+        category: 'ai_escalation',
+        title: 'New AI safety escalation',
+        body: `Parent query escalated: "${params.question.slice(0, 90)}"`,
+        linkHref: '/therapist',
+      });
+    }
+
     logAudit({
       actorUserId: params.parentUserId,
       actorRole: 'parent',
@@ -372,6 +389,7 @@ export async function processGroundedAiQuery(params: {
       chunkId: c.id,
       videoId: c.videoId,
       videoTitle: c.videoTitle,
+      startSec: c.startSec,
       timestampLabel: `${formatSeconds(c.startSec)}–${formatSeconds(c.endSec)}`,
       sourceType: c.sourceType,
       excerpt: c.content.slice(0, 140) + (c.content.length > 140 ? '…' : ''),

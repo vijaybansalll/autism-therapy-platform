@@ -4,6 +4,7 @@ import { ensureSeeded } from '@/db/seed';
 import { executeSql, queryOne } from '@/db/client';
 import { canAccessChild, requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+import { createNotification } from '@/lib/notifications';
 
 const reviewSchema = z.object({
   reviewStatus: z.enum(['Reviewed', 'Feedback Released']),
@@ -16,13 +17,13 @@ export async function POST(
   context: { params: Promise<{ recordingId: string }> }
 ) {
   await ensureSeeded();
-  const auth = await requireAuth(['therapist', 'admin']);
+  const auth = await requireAuth(['therapist', 'admin', 'super_admin']);
   if (auth.error) return auth.error;
   const { user } = auth;
   const { recordingId } = await context.params;
 
-  const rec = queryOne<{ id: string; child_id: string }>(
-    `SELECT id, child_id FROM practice_recordings WHERE id = ?`,
+  const rec = queryOne<{ id: string; child_id: string; parent_user_id: string; activity_name: string }>(
+    `SELECT id, child_id, parent_user_id, activity_name FROM practice_recordings WHERE id = ?`,
     recordingId
   );
   if (!rec) {
@@ -56,6 +57,16 @@ export async function POST(
     reviewStatus,
     recordingId
   );
+
+  if (reviewStatus === 'Feedback Released') {
+    createNotification({
+      userId: rec.parent_user_id,
+      category: 'therapist_feedback',
+      title: 'Therapist feedback released',
+      body: `${user.fullName} released clinical feedback for "${rec.activity_name}".`,
+      linkHref: '/parent/progress',
+    });
+  }
 
   logAudit({
     actorUserId: user.id,

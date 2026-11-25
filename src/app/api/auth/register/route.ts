@@ -45,16 +45,18 @@ export async function POST(req: Request) {
 
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword(parsed.data.password);
+    const verificationCode = String(Math.floor(100000 + Math.random() * 900000));
 
     withTransaction(() => {
       executeSql(
-        `INSERT INTO users (id, email, password_hash, full_name, phone, role, email_verified, terms_accepted_at, privacy_accepted_at)
-         VALUES (?, ?, ?, ?, ?, 'parent', 1, datetime('now'), datetime('now'))`,
+        `INSERT INTO users (id, email, password_hash, full_name, phone, role, email_verified, verification_code, terms_accepted_at, privacy_accepted_at)
+         VALUES (?, ?, ?, ?, ?, 'parent', 0, ?, datetime('now'), datetime('now'))`,
         userId,
         emailLower,
         passwordHash,
         parsed.data.fullName.trim(),
-        parsed.data.phone?.trim() || null
+        parsed.data.phone?.trim() || null,
+        verificationCode
       );
 
       executeSql(
@@ -94,7 +96,9 @@ export async function POST(req: Request) {
         email: emailLower,
         fullName: parsed.data.fullName.trim(),
         role: 'parent',
+        emailVerified: false,
       },
+      sandboxVerificationCode: verificationCode,
     }, { status: 201 });
   } catch (err) {
     console.error('Register error:', err);

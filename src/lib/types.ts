@@ -1,4 +1,9 @@
-export type UserRole = 'parent' | 'therapist' | 'admin';
+export type UserRole =
+  | 'parent'
+  | 'therapist'
+  | 'content_manager'
+  | 'admin'
+  | 'super_admin';
 
 export type ConsentType =
   | 'therapy_services'
@@ -7,6 +12,11 @@ export type ConsentType =
   | 'camera_access'
   | 'recording_storage'
   | 'data_sharing';
+
+export type ChildAssentStatus =
+  | 'explained_and_assented'
+  | 'parent_assisted_assent'
+  | 'too_young_guardian_only';
 
 export const CONSENT_CATALOG: {
   type: ConsentType;
@@ -51,7 +61,7 @@ export const CONSENT_CATALOG: {
     type: 'recording_storage',
     label: 'Private Practice Recording Storage',
     description:
-      'Stores uploaded practice recordings in encrypted private storage accessible solely via short-lived signed URLs for therapist review.',
+      'Stores uploaded practice recordings in encrypted private Australian storage accessible solely via short-lived signed URLs for therapist review.',
     requiredForCore: false,
     controlsFeature: 'Record & Review Uploads',
   },
@@ -95,4 +105,21 @@ export interface SessionUser {
   role: UserRole;
   phone?: string | null;
   verifiedAt?: string | null;
+}
+
+export function isAdminRole(role: UserRole): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
+
+export function isStaffVideoAuthor(role: UserRole): boolean {
+  return (
+    role === 'therapist' ||
+    role === 'content_manager' ||
+    role === 'admin' ||
+    role === 'super_admin'
+  );
+}
+
+export function canClinicallyApproveVideo(role: UserRole): boolean {
+  return role === 'therapist' || role === 'super_admin';
 }

@@ -15,9 +15,12 @@ import {
   Sparkles,
   BookOpen,
   Lock,
+  Search,
+  Subtitles,
+  RotateCcw,
 } from 'lucide-react';
 import { PortalNav } from '@/components/PortalNav';
-import type { VideoChapter, VideoFAQ } from '@/lib/types';
+import type { UserRole, VideoChapter, VideoFAQ } from '@/lib/types';
 
 interface VideoItem {
   id: string;
@@ -41,7 +44,9 @@ interface AiMessage {
   escalated: boolean;
   safetyReason: string | null;
   citations: {
+    videoId: string;
     videoTitle: string;
+    startSec: number;
     timestampLabel: string;
     sourceType: string;
   }[];
@@ -55,20 +60,22 @@ function formatSec(sec: number) {
 
 export default function ParentLearnPage() {
   const router = useRouter();
-  const [user, setUser] = useState<{ fullName: string; role: 'parent' | 'therapist' | 'admin' } | null>(null);
+  const [user, setUser] = useState<{ fullName: string; role: UserRole } | null>(null);
   const [child, setChild] = useState<{
     id: string;
     first_name: string;
     consents: Record<string, boolean>;
   } | null>(null);
   const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeVideoId, setActiveVideoId] = useState<string>('');
   const [signedToken, setSignedToken] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [captionsOn, setCaptionsOn] = useState(true);
   const [unlockNotice, setUnlockNotice] = useState<string | null>(null);
 
-  // AI Assistant state
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -112,13 +119,29 @@ export default function ParentLearnPage() {
     load();
   }, [router]);
 
+  const filteredVideos = videos.filter((v) => {
+    const matchesCat = selectedCategory === 'all' || v.category === selectedCategory;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      v.title.toLowerCase().includes(q) ||
+      v.summary.toLowerCase().includes(q) ||
+      v.category.toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
+  });
+
   const activeVideo = videos.find((v) => v.id === activeVideoId) || null;
 
-  // Fetch signed playback token whenever active video changes
   useEffect(() => {
     if (!activeVideoId || !child) return;
     setPlaying(false);
-    setCurrentTime(0);
+    const vid = videos.find((v) => v.id === activeVideoId);
+    const resumeAt =
+      vid && vid.completion.completed === 0 && vid.completion.watched_seconds > 0
+        ? Math.min(vid.completion.watched_seconds, vid.duration_seconds)
+        : 0;
+    setCurrentTime(resumeAt);
+
     fetch(`/api/therapy/videos/${activeVideoId}?childId=${child.id}`)
       .then((r) => r.json())
       .then((d) => {
@@ -126,9 +149,9 @@ export default function ParentLearnPage() {
         else setSignedToken(null);
       })
       .catch(() => setSignedToken(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeVideoId, child]);
 
-  // Playback timer
   useEffect(() => {
     if (!playing || !activeVideo) return;
     const timer = setInterval(() => {
@@ -143,7 +166,7 @@ export default function ParentLearnPage() {
     return () => clearInterval(timer);
   }, [playing, activeVideo]);
 
-  // Draw calm animated instructional video canvas
+  // Draw animated video canvas + optional live closed captions
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !activeVideo) return;
@@ -158,7 +181,6 @@ export default function ParentLearnPage() {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Soft animated ring representing pacing / 5-sec cue rhythm
     const pulse = 34 + Math.sin(currentTime * 0.9) * 8;
     ctx.beginPath();
     ctx.arc(w - 90, 75, pulse, 0, Math.PI * 2);
@@ -167,11 +189,11 @@ export default function ParentLearnPage() {
 
     ctx.fillStyle = '#99f6e4';
     ctx.font = '600 13px sans-serif';
-    ctx.fillText(`CLINICALLY APPROVED • ${activeVideo.category.toUpperCase()}`, 28, 42);
+    ctx.fillText(`CLINICALLY APPROVED • ${activeVideo.category.toUpperCase()}`, 28, 38);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 22px sans-serif';
-    ctx.fillText(activeVideo.title, 28, 80);
+    ctx.fillText(activeVideo.title, 28, 74);
 
     const activeChapter =
       [...activeVideo.chapters].reverse().find((ch) => currentTime >= ch.timeSec) ||
@@ -179,36 +201,47 @@ export default function ParentLearnPage() {
 
     if (activeChapter) {
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(28, 115, w - 56, 110);
+      ctx.fillRect(28, 98, w - 56, 92);
       ctx.fillStyle = '#5eead4';
       ctx.font = '600 13px sans-serif';
-      ctx.fillText(`CHAPTER @ ${formatSec(activeChapter.timeSec)}: ${activeChapter.title}`, 44, 145);
+      ctx.fillText(`CHAPTER @ ${formatSec(activeChapter.timeSec)}: ${activeChapter.title}`, 44, 126);
       ctx.fillStyle = '#e2f2ef';
-      ctx.font = '400 15px sans-serif';
-      ctx.fillText(activeChapter.summary.slice(0, 72), 44, 178);
-      if (activeChapter.summary.length > 72) {
-        ctx.fillText(activeChapter.summary.slice(72, 144), 44, 200);
-      }
+      ctx.font = '400 14px sans-serif';
+      ctx.fillText(activeChapter.summary.slice(0, 78), 44, 156);
+    }
+
+    if (captionsOn) {
+      const lines = activeVideo.transcript.split('\n').filter(Boolean);
+      const lineIdx = Math.min(
+        lines.length - 1,
+        Math.floor((currentTime / Math.max(1, activeVideo.duration_seconds)) * lines.length)
+      );
+      const captionText = lines[lineIdx] || '';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.fillRect(28, h - 78, w - 56, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '500 13px sans-serif';
+      ctx.fillText(captionText.slice(0, 86), 40, h - 52);
     }
 
     ctx.fillStyle = '#ccfbf1';
-    ctx.font = '500 13px monospace';
+    ctx.font = '500 12px monospace';
     ctx.fillText(
       `${playing ? 'PLAYING' : 'PAUSED'}  ${formatSec(currentTime)} / ${formatSec(activeVideo.duration_seconds)}`,
       28,
-      h - 24
+      h - 14
     );
-  }, [activeVideo, currentTime, playing]);
+  }, [activeVideo, currentTime, playing, captionsOn]);
 
-  async function markCompleted() {
+  async function saveProgress(completed: boolean) {
     if (!activeVideo || !child) return;
     const res = await fetch(`/api/therapy/videos/${activeVideo.id}/complete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         childId: child.id,
-        watchedSeconds: activeVideo.duration_seconds,
-        completed: true,
+        watchedSeconds: completed ? activeVideo.duration_seconds : currentTime,
+        completed,
       }),
     });
     const data = await res.json();
@@ -216,15 +249,25 @@ export default function ParentLearnPage() {
       setVideos((prev) =>
         prev.map((v) =>
           v.id === activeVideo.id
-            ? { ...v, completion: { watched_seconds: v.duration_seconds, completed: 1 } }
+            ? {
+                ...v,
+                completion: {
+                  watched_seconds: completed ? v.duration_seconds : currentTime,
+                  completed: completed ? 1 : v.completion.completed,
+                },
+              }
             : v
         )
       );
-      setUnlockNotice(
-        data.nextUnlockedVideo
-          ? `Video marked completed! Next unlocked module: "${data.nextUnlockedVideo.title}".`
-          : 'Video marked completed and logged to your child’s progress timeline!'
-      );
+      if (completed) {
+        setUnlockNotice(
+          data.nextUnlockedVideo
+            ? `Video marked completed! Next unlocked module: "${data.nextUnlockedVideo.title}".`
+            : 'Video marked completed and logged to your child’s progress timeline!'
+        );
+      } else {
+        setUnlockNotice(`Saved resume position at ${formatSec(currentTime)}.`);
+      }
     }
   }
 
@@ -233,7 +276,8 @@ export default function ParentLearnPage() {
     setAsking(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/ai/ask', {
+      const endpoint = mode === 'voice' ? '/api/ai/voice' : '/api/ai/chat';
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -272,6 +316,14 @@ export default function ParentLearnPage() {
     }
   }
 
+  function replaySection(videoId: string, startSec: number) {
+    setActiveVideoId(videoId);
+    setTimeout(() => {
+      setCurrentTime(startSec);
+      setPlaying(true);
+    }, 100);
+  }
+
   function startVoiceInput() {
     if (!child?.consents.voice_interactions) {
       setAiError('Voice Interactions consent is withdrawn. Enable it under Child & Consents.');
@@ -283,7 +335,6 @@ export default function ParentLearnPage() {
       (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      // Graceful fallback for browsers without Web SpeechRecognition
       const sampleVoicePrompt = 'How long should I wait after holding up the two toys?';
       setQuestion(sampleVoicePrompt);
       submitAiQuestion(sampleVoicePrompt, 'voice');
@@ -309,6 +360,7 @@ export default function ParentLearnPage() {
   if (!user) return <div className="p-8 text-center text-sm text-slate-500">Loading library…</div>;
 
   const canUseTherapy = Boolean(child?.consents.therapy_services);
+  const categories = ['all', ...Array.from(new Set(videos.map((v) => v.category)))];
 
   return (
     <div className="min-h-screen bg-[#f6f8f7]">
@@ -318,10 +370,10 @@ export default function ParentLearnPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-teal-950">
-              Clinically Approved Video Library & Grounded AI Assistant
+              Therapy Video Library & Grounded AI Assistant
             </h1>
             <p className="text-sm text-slate-600">
-              Step 7: Every video is therapist-approved before release; AI answers cite exact timestamps or escalate to your therapist.
+              Step 7: Search, filter, resume playback with captions, and ask timestamp-aware AI questions.
             </p>
           </div>
           {!canUseTherapy && (
@@ -334,6 +386,35 @@ export default function ParentLearnPage() {
           )}
         </div>
 
+        {/* Search & Category Filter */}
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search approved therapy modules…"
+              className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                  selectedCategory === cat
+                    ? 'bg-teal-700 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {cat === 'all' ? 'All Categories' : cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {unlockNotice && (
           <div className="rounded-xl border border-teal-300 bg-teal-50 p-3.5 text-sm font-medium text-teal-900">
             {unlockNotice}
@@ -341,10 +422,9 @@ export default function ParentLearnPage() {
         )}
 
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left: Video selector + Player + Chapters + Transcript/FAQ */}
           <div className="space-y-5 lg:col-span-7">
             <div className="flex flex-wrap gap-2">
-              {videos.map((v) => (
+              {filteredVideos.map((v) => (
                 <button
                   key={v.id}
                   type="button"
@@ -377,18 +457,32 @@ export default function ParentLearnPage() {
                     <canvas
                       ref={canvasRef}
                       width={720}
-                      height={300}
+                      height={310}
                       className="w-full rounded-xl border border-teal-900/20"
                     />
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setPlaying((p) => !p)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                          onClick={() => {
+                            if (playing) saveProgress(false);
+                            setPlaying((p) => !p);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
                         >
                           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                          {playing ? 'Pause' : 'Play'}
+                          {playing ? 'Pause' : currentTime > 0 ? 'Resume' : 'Play'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCaptionsOn((c) => !c)}
+                          className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                            captionsOn
+                              ? 'border-teal-700 bg-teal-50 text-teal-900'
+                              : 'border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          <Subtitles className="h-4 w-4" /> CC
                         </button>
                         <input
                           type="range"
@@ -396,7 +490,7 @@ export default function ParentLearnPage() {
                           max={activeVideo.duration_seconds}
                           value={currentTime}
                           onChange={(e) => setCurrentTime(Number(e.target.value))}
-                          className="w-40 accent-teal-700 sm:w-56"
+                          className="w-32 accent-teal-700 sm:w-44"
                         />
                         <span className="font-mono text-xs text-slate-600">
                           {formatSec(currentTime)} / {formatSec(activeVideo.duration_seconds)}
@@ -405,19 +499,18 @@ export default function ParentLearnPage() {
 
                       <button
                         type="button"
-                        onClick={markCompleted}
+                        onClick={() => saveProgress(true)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-teal-700 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         {activeVideo.completion.completed === 1
                           ? 'Completed ✓'
-                          : 'Mark Video Completed'}
+                          : 'Mark Completed'}
                       </button>
                     </div>
                   </>
                 )}
 
-                {/* Chapters */}
                 <div className="mt-5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Video Chapters (Click to Seek)
@@ -439,7 +532,6 @@ export default function ParentLearnPage() {
                   </div>
                 </div>
 
-                {/* Approved Transcript & FAQs */}
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
                   <div className="rounded-xl border border-slate-200 bg-[#f9fbfa] p-4">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
@@ -465,7 +557,6 @@ export default function ParentLearnPage() {
             )}
           </div>
 
-          {/* Right: Grounded Voice/Text AI Assistant */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -508,7 +599,7 @@ export default function ParentLearnPage() {
                 rows={2}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask about this chapter (e.g., 'How long should I wait after holding up the two toys?') or test safety boundary ('Can you diagnose autism level?')"
+                placeholder="Ask about this chapter or test safety escalation…"
                 className="w-full rounded-xl border border-slate-300 p-3 text-xs"
               />
               <div className="flex items-center gap-2">
@@ -536,7 +627,6 @@ export default function ParentLearnPage() {
               </div>
             </form>
 
-            {/* Quick sample prompts */}
             <div className="mt-3 flex flex-wrap gap-1.5">
               <button
                 type="button"
@@ -558,7 +648,6 @@ export default function ParentLearnPage() {
               </button>
             </div>
 
-            {/* Responses */}
             <div className="mt-4 max-h-[420px] space-y-3 overflow-y-auto pr-1">
               {messages.map((m) => (
                 <div
@@ -584,14 +673,17 @@ export default function ParentLearnPage() {
                     {m.answer}
                   </p>
                   {m.citations.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {m.citations.map((c, idx) => (
-                        <span
+                        <button
                           key={idx}
-                          className="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-medium text-teal-900"
+                          type="button"
+                          onClick={() => replaySection(c.videoId, c.startSec)}
+                          className="inline-flex items-center gap-1 rounded-md bg-teal-100 px-2 py-1 text-[10px] font-semibold text-teal-900 hover:bg-teal-200"
                         >
-                          Source: {c.videoTitle} ({c.timestampLabel})
-                        </span>
+                          <RotateCcw className="h-3 w-3" />
+                          Replay: {c.videoTitle} ({c.timestampLabel})
+                        </button>
                       ))}
                     </div>
                   )}

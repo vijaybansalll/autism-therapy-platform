@@ -10,7 +10,7 @@ const adminActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('update_user'),
     userId: z.string().min(1),
-    role: z.enum(['parent', 'therapist', 'admin']),
+    role: z.enum(['parent', 'therapist', 'content_manager', 'admin', 'super_admin']),
     status: z.enum(['active', 'suspended']),
   }),
   z.object({
@@ -36,7 +36,7 @@ const adminActionSchema = z.discriminatedUnion('action', [
 
 export async function POST(req: Request) {
   await ensureSeeded();
-  const auth = await requireAuth(['admin']);
+  const auth = await requireAuth(['admin', 'super_admin']);
   if (auth.error) return auth.error;
   const { user } = auth;
 
@@ -49,6 +49,12 @@ export async function POST(req: Request) {
   const data = parsed.data;
 
   if (data.action === 'update_user') {
+    if (data.role === 'super_admin' && user.role !== 'super_admin') {
+      return NextResponse.json(
+        { error: 'Only a Super Admin can assign the super_admin role.' },
+        { status: 403 }
+      );
+    }
     executeSql(
       `UPDATE users SET role = ?, status = ? WHERE id = ?`,
       data.role,
@@ -57,7 +63,7 @@ export async function POST(req: Request) {
     );
     logAudit({
       actorUserId: user.id,
-      actorRole: 'admin',
+      actorRole: user.role,
       action: 'admin.user_updated',
       entityType: 'users',
       entityId: data.userId,
@@ -91,7 +97,7 @@ export async function POST(req: Request) {
     });
     logAudit({
       actorUserId: user.id,
-      actorRole: 'admin',
+      actorRole: user.role,
       action: 'admin.therapist_assigned',
       entityType: 'therapist_assignments',
       entityId: data.childId,
@@ -109,7 +115,7 @@ export async function POST(req: Request) {
     );
     logAudit({
       actorUserId: user.id,
-      actorRole: 'admin',
+      actorRole: user.role,
       action: 'admin.plan_updated',
       entityType: 'subscription_plans',
       entityId: data.planId,
@@ -127,7 +133,7 @@ export async function POST(req: Request) {
     );
     logAudit({
       actorUserId: user.id,
-      actorRole: 'admin',
+      actorRole: user.role,
       action: 'admin.setting_updated',
       entityType: 'platform_settings',
       entityId: data.key,
@@ -142,7 +148,7 @@ export async function POST(req: Request) {
     );
     logAudit({
       actorUserId: user.id,
-      actorRole: 'admin',
+      actorRole: user.role,
       action: 'admin.retention_purge_executed',
       entityType: 'practice_recordings',
       metadata: { deletedExpiredRecordings: expired.changes },

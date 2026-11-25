@@ -5,6 +5,7 @@ import { executeSql, queryOne } from '@/db/client';
 import { requireAuth } from '@/lib/auth';
 import { indexApprovedVideoKnowledge } from '@/lib/knowledge-index';
 import { logAudit } from '@/lib/audit';
+import { canClinicallyApproveVideo } from '@/lib/types';
 
 const approveSchema = z.object({
   decision: z.enum(['approved', 'rejected']),
@@ -18,11 +19,22 @@ export async function POST(
   context: { params: Promise<{ videoId: string }> }
 ) {
   await ensureSeeded();
-  const auth = await requireAuth(['therapist', 'admin']);
+  const auth = await requireAuth();
   if (auth.error) return auth.error;
   const { user } = auth;
-  const { videoId } = await context.params;
 
+  // PDF Page 7 Governance: Content managers and non-clinical admins CANNOT clinically approve videos.
+  if (!canClinicallyApproveVideo(user.role)) {
+    return NextResponse.json(
+      {
+        error:
+          'Forbidden: Only an authorised Therapist (or Super Admin) may clinically approve therapy content. Content Managers may upload/edit drafts only.',
+      },
+      { status: 403 }
+    );
+  }
+
+  const { videoId } = await context.params;
   const existing = queryOne<{ id: string; title: string }>(
     `SELECT id, title FROM therapy_videos WHERE id = ?`,
     videoId

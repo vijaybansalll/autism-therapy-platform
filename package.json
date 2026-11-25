@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
-    "typecheck": "tsc --noEmit",
-    "seed": "tsx src/db/seed.ts",
+    "dev": "bun --bun ./node_modules/next/dist/bin/next dev",
+    "build": "node ./node_modules/next/dist/bin/next build",
+    "start": "bun --bun ./node_modules/next/dist/bin/next start",
+    "lint": "node ./node_modules/next/dist/bin/next lint",
+    "typecheck": "bun x tsc --noEmit",
+    "seed": "bun src/db/seed.ts",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

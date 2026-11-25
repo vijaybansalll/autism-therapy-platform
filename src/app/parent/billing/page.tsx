@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CreditCard, CheckCircle2, Receipt } from 'lucide-react';
+import { CreditCard, CheckCircle2, Receipt, RefreshCw } from 'lucide-react';
 import { PortalNav } from '@/components/PortalNav';
+import type { UserRole } from '@/lib/types';
 
 interface Plan {
   id: string;
@@ -16,12 +17,19 @@ interface Plan {
 
 export default function ParentBillingPage() {
   const router = useRouter();
-  const [user, setUser] = useState<{ fullName: string; role: 'parent' | 'therapist' | 'admin' } | null>(null);
+  const [user, setUser] = useState<{ fullName: string; role: UserRole } | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [entitlements, setEntitlements] = useState<{
     hasActiveSubscription: boolean;
     planCode: string | null;
     planName: string | null;
+  } | null>(null);
+  const [activeSub, setActiveSub] = useState<{
+    id: string;
+    plan_name: string;
+    status: string;
+    cancel_at_period_end: number;
+    current_period_end: string | null;
   } | null>(null);
   const [payments, setPayments] = useState<
     { id: string; invoice_number: string; amount_aud_cents: number; status: string; created_at: string }[]
@@ -45,6 +53,8 @@ export default function ParentBillingPage() {
     const [pData, bData] = await Promise.all([pRes.json(), bRes.json()]);
     setPlans(pData.plans || []);
     setEntitlements(bData.entitlements || null);
+    const active = (bData.subscriptions || []).find((s: { status: string }) => s.status === 'active') || null;
+    setActiveSub(active);
     setPayments(bData.payments || []);
   }
 
@@ -57,7 +67,6 @@ export default function ParentBillingPage() {
     setProcessingPlanId(planId);
     setBanner(null);
     try {
-      // 1. Initiate checkout session
       const checkoutRes = await fetch('/api/subscriptions/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -69,7 +78,6 @@ export default function ParentBillingPage() {
         return;
       }
 
-      // 2. Confirm via Stripe webhook endpoint (/api/webhooks/stripe)
       const webhookRes = await fetch('/api/webhooks/stripe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -89,6 +97,27 @@ export default function ParentBillingPage() {
     }
   }
 
+  async function toggleRenewal() {
+    if (!activeSub) return;
+    const nextCancel = activeSub.cancel_at_period_end === 0;
+    const res = await fetch('/api/subscriptions/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscriptionId: activeSub.id,
+        cancelAtPeriodEnd: nextCancel,
+      }),
+    });
+    if (res.ok) {
+      setBanner(
+        nextCancel
+          ? 'Auto-renewal cancelled. Your access continues until the end of your current billing period.'
+          : 'Auto-renewal resumed.'
+      );
+      await load();
+    }
+  }
+
   if (!user) return <div className="p-8 text-center text-sm text-slate-500">Loading billing…</div>;
 
   return (
@@ -96,11 +125,25 @@ export default function ParentBillingPage() {
       <PortalNav userName={user.fullName} role={user.role} />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-bold text-teal-950">Subscription & NDIS-Ready AUD Billing</h1>
-          <p className="text-sm text-slate-600">
-            Step 5: Stripe checkout and webhook confirmation automatically calculate feature entitlements.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-teal-950">Subscription, Renewals & AUD Billing</h1>
+            <p className="text-sm text-slate-600">
+              Step 5: Stripe checkout, webhook entitlement updates, renewal control, and itemised AUD invoices.
+            </p>
+          </div>
+          {activeSub && (
+            <button
+              type="button"
+              onClick={toggleRenewal}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {activeSub.cancel_at_period_end
+                ? 'Renewal Paused (Click to Resume)'
+                : 'Cancel Auto-Renewal'}
+            </button>
+          )}
         </div>
 
         {banner && (
@@ -124,7 +167,7 @@ export default function ParentBillingPage() {
                     <h2 className="text-lg font-bold text-teal-950">{plan.name}</h2>
                     {isCurrent && (
                       <span className="rounded-full bg-teal-700 px-2.5 py-0.5 text-xs font-semibold text-white">
-                        Active
+                        {activeSub?.cancel_at_period_end ? 'Cancels Period End' : 'Active'}
                       </span>
                     )}
                   </div>
@@ -165,7 +208,6 @@ export default function ParentBillingPage() {
           })}
         </div>
 
-        {/* Payment & Invoice Ledger */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-center gap-2">
             <Receipt className="h-5 w-5 text-teal-700" />

@@ -5,19 +5,19 @@ import { requireAuth } from '@/lib/auth';
 
 export async function GET() {
   await ensureSeeded();
-  const auth = await requireAuth(['admin']);
+  const auth = await requireAuth(['admin', 'super_admin']);
   if (auth.error) return auth.error;
 
   const users = queryAll(
     `SELECT u.id, u.email, u.full_name, u.phone, u.role, u.status, u.email_verified, u.created_at,
-            t.ahpra_registration, t.specialty, t.state_territory
+            t.ahpra_registration, t.specialty, t.state_territory, t.availability_summary
      FROM users u
      LEFT JOIN therapists t ON t.user_id = u.id
      ORDER BY u.created_at DESC`
   );
 
   const children = queryAll(
-    `SELECT cp.id, cp.first_name, cp.age_years, p.full_name AS parent_name,
+    `SELECT cp.id, cp.first_name, cp.age_years, cp.assent_status, p.full_name AS parent_name,
             ta.therapist_user_id, tu.full_name AS therapist_name
      FROM child_profiles cp
      JOIN users p ON p.id = cp.parent_user_id
@@ -35,6 +35,7 @@ export async function GET() {
      LIMIT 30`
   );
   const settings = queryAll(`SELECT * FROM platform_settings ORDER BY key ASC`);
+  const enquiries = queryAll(`SELECT * FROM contact_enquiries ORDER BY created_at DESC LIMIT 20`);
   const auditLogs = queryAll(
     `SELECT al.*, u.full_name AS actor_name, u.email AS actor_email
      FROM audit_logs al
@@ -49,6 +50,7 @@ export async function GET() {
     plans,
     payments,
     settings,
+    enquiries,
     auditLogs,
   });
 }

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SCHEMA_SQL } from './schema';
 
+const SCHEMA_VERSION = 2;
+
 const globalForDb = globalThis as unknown as {
   __platformDb?: DatabaseSync;
   __platformSeeded?: boolean;
@@ -30,10 +32,25 @@ export function getDb(): DatabaseSync {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const db = new DatabaseSync(dbPath);
+    let db = new DatabaseSync(dbPath);
+    const verRow = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
+    const currentVersion = verRow?.user_version ?? 0;
+    const hasExistingTables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'")
+      .get();
+
+    if (hasExistingTables && currentVersion < SCHEMA_VERSION) {
+      db.close();
+      fs.rmSync(dbPath, { force: true });
+      fs.rmSync(`${dbPath}-wal`, { force: true });
+      fs.rmSync(`${dbPath}-shm`, { force: true });
+      db = new DatabaseSync(dbPath);
+    }
+
     db.exec('PRAGMA journal_mode = WAL;');
     db.exec('PRAGMA foreign_keys = ON;');
     db.exec(SCHEMA_SQL);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);
     globalForDb.__platformDb = db;
   }
   return globalForDb.__platformDb;

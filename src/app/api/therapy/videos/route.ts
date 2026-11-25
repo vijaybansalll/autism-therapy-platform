@@ -11,6 +11,7 @@ const uploadVideoSchema = z.object({
   title: z.string().min(3).max(120),
   category: z.string().min(2).max(60),
   targetAudience: z.string().min(2).max(120),
+  planTierRequired: z.enum(['foundation', 'guided', 'comprehensive']).default('foundation'),
   durationSeconds: z.coerce.number().int().min(30).max(3600).default(150),
   rawNotes: z.string().optional(),
 });
@@ -23,16 +24,33 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const childId = searchParams.get('childId');
+  const search = searchParams.get('q')?.trim().toLowerCase() || '';
+  const category = searchParams.get('category')?.trim() || '';
+
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
 
   // Parents only ever see clinically approved videos!
-  const whereClause =
-    user.role === 'parent' ? `WHERE tv.clinical_status = 'approved'` : '';
+  if (user.role === 'parent') {
+    conditions.push(`tv.clinical_status = 'approved'`);
+  }
+  if (category && category !== 'all') {
+    conditions.push(`tv.category = ?`);
+    params.push(category);
+  }
+  if (search) {
+    conditions.push(`(LOWER(tv.title) LIKE ? OR LOWER(tv.summary) LIKE ? OR LOWER(tv.category) LIKE ?)`);
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
   const videos = queryAll<{
     id: string;
     title: string;
     category: string;
     target_audience: string;
+    plan_tier_required: string;
     duration_seconds: number;
     mux_asset_id: string;
     playback_key: string;
@@ -50,10 +68,11 @@ export async function GET(req: Request) {
             (SELECT COUNT(*) FROM video_knowledge vk WHERE vk.video_id = tv.id) AS knowledge_chunks
      FROM therapy_videos tv
      ${whereClause}
-     ORDER BY tv.created_at DESC`
+     ORDER BY tv.created_at DESC`,
+    ...params
   );
 
-  let completionMap: Record<string, { watched_seconds: number; completed: number }> = {};
+  const completionMap: Record<string, { watched_seconds: number; completed: number }> = {};
   if (childId) {
     const completions = queryAll<{
       video_id: string;
@@ -83,7 +102,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   await ensureSeeded();
-  const auth = await requireAuth(['therapist', 'admin']);
+  const auth = await requireAuth(['therapist', 'content_manager', 'admin', 'super_admin']);
   if (auth.error) return auth.error;
   const { user } = auth;
 
@@ -96,13 +115,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const { title, category, targetAudience, durationSeconds, rawNotes } = parsed.data;
+  const { title, category, targetAudience, planTierRequired, durationSeconds, rawNotes } = parsed.data;
   const videoId = crypto.randomUUID();
   const muxAssetId = `mux_asset_${crypto.randomBytes(5).toString('hex')}`;
   const playbackKey = `vid_${crypto.randomBytes(4).toString('hex')}`;
 
-  // Step 2 of Video Publishing Flow: Automated Preparation (Draft Transcript, Summary, Chapters, FAQs)
-  // NOT indexed into video_knowledge until explicit therapist clinical approval!
   const prep = generateDraftVideoPreparation({
     title,
     category,
@@ -113,12 +130,13 @@ export async function POST(req: Request) {
 
   executeSql(
     `INSERT INTO therapy_videos
-     (id, title, category, target_audience, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?)`,
+     (id, title, category, target_audience, plan_tier_required, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?)`,
     videoId,
     title.trim(),
     category.trim(),
     targetAudience.trim(),
+    planTierRequired,
     durationSeconds,
     muxAssetId,
     playbackKey,
@@ -135,7 +153,7 @@ export async function POST(req: Request) {
     action: 'video.uploaded_and_prepared',
     entityType: 'therapy_videos',
     entityId: videoId,
-    metadata: { title, clinicalStatus: 'pending_review', indexedInRag: false },
+    metadata: { title, planTierRequired, clinicalStatus: 'pending_review', indexedInRag: false },
   });
 
   return NextResponse.json(

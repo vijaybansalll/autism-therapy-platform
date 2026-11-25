@@ -12,8 +12,10 @@ import {
   XCircle,
   Upload,
   Calendar,
+  Lock,
 } from 'lucide-react';
 import { PortalNav } from '@/components/PortalNav';
+import { canClinicallyApproveVideo, type UserRole } from '@/lib/types';
 
 interface CaseloadChild {
   id: string;
@@ -23,6 +25,7 @@ interface CaseloadChild {
   communication_style: string;
   sensory_preferences: string;
   support_goals: string;
+  assent_status: string;
 }
 
 interface PracticeQueueItem {
@@ -56,6 +59,7 @@ interface VideoAdminItem {
   title: string;
   category: string;
   target_audience: string;
+  plan_tier_required: string;
   summary: string;
   transcript: string;
   clinical_status: string;
@@ -64,7 +68,7 @@ interface VideoAdminItem {
 
 export default function TherapistPortalPage() {
   const router = useRouter();
-  const [user, setUser] = useState<{ fullName: string; role: 'parent' | 'therapist' | 'admin' } | null>(null);
+  const [user, setUser] = useState<{ fullName: string; role: UserRole } | null>(null);
   const [tab, setTab] = useState<'reviews' | 'escalations' | 'videos' | 'caseload'>('reviews');
   const [children, setChildren] = useState<CaseloadChild[]>([]);
   const [practiceQueue, setPracticeQueue] = useState<PracticeQueueItem[]>([]);
@@ -75,18 +79,16 @@ export default function TherapistPortalPage() {
   >([]);
   const [banner, setBanner] = useState<string | null>(null);
 
-  // Forms state
   const [feedbackMap, setFeedbackMap] = useState<Record<string, { fb: string; next: string }>>({});
   const [escReplyMap, setEscReplyMap] = useState<Record<string, string>>({});
   const [sessionNoteMap, setSessionNoteMap] = useState<Record<string, string>>({});
 
-  // New video upload form
   const [vidTitle, setVidTitle] = useState('');
   const [vidCategory, setVidCategory] = useState('Social Communication');
   const [vidAudience, setVidAudience] = useState('Parents of children aged 3–7');
+  const [vidPlanTier, setVidPlanTier] = useState<'foundation' | 'guided' | 'comprehensive'>('foundation');
   const [vidNotes, setVidNotes] = useState('');
 
-  // New programme form
   const [prgChildId, setPrgChildId] = useState('');
   const [prgTitle, setPrgTitle] = useState('');
   const [prgGoal, setPrgGoal] = useState('Communication & Prompt Fading');
@@ -99,34 +101,40 @@ export default function TherapistPortalPage() {
       router.push('/auth/login');
       return;
     }
-    if (meData.user.role !== 'therapist' && meData.user.role !== 'admin') {
+    if (meData.user.role === 'parent') {
       router.push('/parent');
       return;
     }
     setUser(meData.user);
+    if (meData.user.role === 'content_manager') {
+      setTab('videos');
+    }
 
-    const [cRes, pRes, eRes, vRes, sRes] = await Promise.all([
-      fetch('/api/children'),
-      fetch('/api/practice'),
-      fetch('/api/ai/escalations'),
-      fetch('/api/therapy/videos'),
-      fetch('/api/live-sessions'),
-    ]);
-    const [cData, pData, eData, vData, sData] = await Promise.all([
-      cRes.json(),
-      pRes.json(),
-      eRes.json(),
-      vRes.json(),
-      sRes.json(),
-    ]);
-
-    const cList = (cData.children || []) as CaseloadChild[];
-    setChildren(cList);
-    if (cList.length > 0 && !prgChildId) setPrgChildId(cList[0].id);
-    setPracticeQueue(pData.recordings || []);
-    setEscalations(eData.escalations || []);
+    const vRes = await fetch('/api/therapy/videos');
+    const vData = await vRes.json();
     setVideos(vData.videos || []);
-    setSessions(sData.sessions || []);
+
+    if (meData.user.role !== 'content_manager') {
+      const [cRes, pRes, eRes, sRes] = await Promise.all([
+        fetch('/api/children'),
+        fetch('/api/practice'),
+        fetch('/api/ai/escalations'),
+        fetch('/api/live-sessions'),
+      ]);
+      const [cData, pData, eData, sData] = await Promise.all([
+        cRes.json(),
+        pRes.json(),
+        eRes.json(),
+        sRes.json(),
+      ]);
+
+      const cList = (cData.children || []) as CaseloadChild[];
+      setChildren(cList);
+      if (cList.length > 0 && !prgChildId) setPrgChildId(cList[0].id);
+      setPracticeQueue(pData.recordings || []);
+      setEscalations(eData.escalations || []);
+      setSessions(sData.sessions || []);
+    }
   }
 
   useEffect(() => {
@@ -149,7 +157,7 @@ export default function TherapistPortalPage() {
       }),
     });
     if (res.ok) {
-      setBanner('Clinical feedback released to parent portal.');
+      setBanner('Clinical feedback released to parent portal (notification sent).');
       await loadAll();
     }
   }
@@ -177,6 +185,7 @@ export default function TherapistPortalPage() {
         title: vidTitle,
         category: vidCategory,
         targetAudience: vidAudience,
+        planTierRequired: vidPlanTier,
         durationSeconds: 180,
         rawNotes: vidNotes,
       }),
@@ -185,7 +194,7 @@ export default function TherapistPortalPage() {
       setVidTitle('');
       setVidNotes('');
       setBanner(
-        'Video uploaded and auto-prepared (draft transcript, chapters & FAQs). Awaiting explicit clinical approval before AI indexing.'
+        'Video uploaded and auto-prepared (draft transcript, chapters & FAQs). Awaiting authorised therapist clinical approval before AI indexing.'
       );
       await loadAll();
     }
@@ -211,6 +220,8 @@ export default function TherapistPortalPage() {
           : 'Video rejected and kept excluded from parent portal and AI index.'
       );
       await loadAll();
+    } else {
+      setBanner(data.error || 'Approval blocked.');
     }
   }
 
@@ -255,11 +266,12 @@ export default function TherapistPortalPage() {
     }
   }
 
-  if (!user) return <div className="p-8 text-center text-sm text-slate-500">Loading therapist portal…</div>;
+  if (!user) return <div className="p-8 text-center text-sm text-slate-500">Loading workspace…</div>;
 
   const openEscalations = escalations.filter((e) => e.status === 'open').length;
   const pendingReviews = practiceQueue.filter((r) => r.review_status === 'Pending').length;
   const pendingVideos = videos.filter((v) => v.clinical_status !== 'approved').length;
+  const canApprove = canClinicallyApproveVideo(user.role);
 
   return (
     <div className="min-h-screen bg-[#f6f8f7]">
@@ -268,36 +280,44 @@ export default function TherapistPortalPage() {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-teal-950">Therapist Clinical Workspace</h1>
+            <h1 className="text-2xl font-bold text-teal-950">
+              {user.role === 'content_manager'
+                ? 'Content Manager Publishing Workspace'
+                : 'Therapist Clinical Workspace'}
+            </h1>
             <p className="text-sm text-slate-600">
-              Scoped strictly to your assigned caseload ({children.length} active clients).
+              {user.role === 'content_manager'
+                ? 'Upload & prepare draft video metadata. Clinical sign-off is strictly separated and reserved for authorised Therapists.'
+                : `Scoped strictly to your assigned caseload (${children.length} active clients).`}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {[
-              { id: 'reviews', label: `Practice Queue (${pendingReviews})`, icon: ClipboardCheck },
-              { id: 'escalations', label: `AI Escalations (${openEscalations})`, icon: AlertTriangle },
-              { id: 'videos', label: `Video Approval (${pendingVideos})`, icon: Video },
-              { id: 'caseload', label: `Caseload & Programmes (${children.length})`, icon: Users },
-            ].map((t) => {
-              const Icon = t.icon;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id as typeof tab)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
-                    tab === t.id
-                      ? 'bg-teal-700 text-white'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-teal-50'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
+          {user.role !== 'content_manager' && (
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'reviews', label: `Practice Queue (${pendingReviews})`, icon: ClipboardCheck },
+                { id: 'escalations', label: `AI Escalations (${openEscalations})`, icon: AlertTriangle },
+                { id: 'videos', label: `Video Approval (${pendingVideos})`, icon: Video },
+                { id: 'caseload', label: `Caseload & Programmes (${children.length})`, icon: Users },
+              ].map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id as typeof tab)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold ${
+                      tab === t.id
+                        ? 'bg-teal-700 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-teal-50'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {banner && (
@@ -306,8 +326,7 @@ export default function TherapistPortalPage() {
           </div>
         )}
 
-        {/* TAB 1: Practice Review Queue */}
-        {tab === 'reviews' && (
+        {tab === 'reviews' && user.role !== 'content_manager' && (
           <div className="space-y-4">
             {practiceQueue.map((item) => {
               const draft = feedbackMap[item.id] || { fb: '', next: '' };
@@ -391,8 +410,7 @@ export default function TherapistPortalPage() {
           </div>
         )}
 
-        {/* TAB 2: AI Escalations */}
-        {tab === 'escalations' && (
+        {tab === 'escalations' && user.role !== 'content_manager' && (
           <div className="space-y-4">
             {escalations.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
@@ -450,7 +468,6 @@ export default function TherapistPortalPage() {
           </div>
         )}
 
-        {/* TAB 3: Video Publishing & Clinical Approval */}
         {tab === 'videos' && (
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-5">
@@ -461,7 +478,7 @@ export default function TherapistPortalPage() {
                 </h2>
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                Automatically extracts draft transcript, chapters & FAQs. Remains invisible to parents and AI until clinically approved.
+                Automatically extracts draft transcript, chapters & FAQs. Remains invisible to parents and AI until clinically approved by a Therapist.
               </p>
 
               <form onSubmit={uploadDraftVideo} className="mt-4 space-y-3">
@@ -472,13 +489,26 @@ export default function TherapistPortalPage() {
                   onChange={(e) => setVidTitle(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
                 />
-                <input
-                  required
-                  placeholder="Category"
-                  value={vidCategory}
-                  onChange={(e) => setVidCategory(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    required
+                    placeholder="Category"
+                    value={vidCategory}
+                    onChange={(e) => setVidCategory(e.target.value)}
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <select
+                    value={vidPlanTier}
+                    onChange={(e) =>
+                      setVidPlanTier(e.target.value as 'foundation' | 'guided' | 'comprehensive')
+                    }
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  >
+                    <option value="foundation">Plan: Foundation+</option>
+                    <option value="guided">Plan: Guided Care+</option>
+                    <option value="comprehensive">Plan: Comprehensive</option>
+                  </select>
+                </div>
                 <input
                   required
                   placeholder="Target Audience"
@@ -509,7 +539,7 @@ export default function TherapistPortalPage() {
                     <div>
                       <h3 className="text-sm font-bold text-teal-950">{v.title}</h3>
                       <p className="text-xs text-slate-500">
-                        {v.category} • {v.target_audience} • RAG Chunks Indexed: {v.knowledge_chunks}
+                        {v.category} • {v.target_audience} • Tier: {v.plan_tier_required} • RAG Chunks: {v.knowledge_chunks}
                       </p>
                     </div>
                     <span
@@ -526,23 +556,32 @@ export default function TherapistPortalPage() {
                   </div>
                   <p className="mt-2 text-xs text-slate-700">{v.summary}</p>
                   {v.clinical_status !== 'approved' && (
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => decideVideo(v.id, 'approved')}
-                        className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Clinically Approve & Index for AI
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => decideVideo(v.id, 'rejected')}
-                        className="inline-flex items-center gap-1 rounded-xl border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                      >
-                        <XCircle className="h-3.5 w-3.5" />
-                        Reject
-                      </button>
+                    <div className="mt-3">
+                      {canApprove ? (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => decideVideo(v.id, 'approved')}
+                            className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Clinically Approve & Index for AI
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => decideVideo(v.id, 'rejected')}
+                            className="inline-flex items-center gap-1 rounded-xl border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-medium text-slate-600">
+                          <Lock className="h-3.5 w-3.5" />
+                          Clinical approval reserved for authorised Therapists
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -551,8 +590,7 @@ export default function TherapistPortalPage() {
           </div>
         )}
 
-        {/* TAB 4: Caseload, Custom Programmes & Session Notes */}
-        {tab === 'caseload' && (
+        {tab === 'caseload' && user.role !== 'content_manager' && (
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
               {children.map((c) => (
@@ -568,6 +606,9 @@ export default function TherapistPortalPage() {
                   </p>
                   <p className="mt-1 text-xs text-slate-600">
                     <strong>Goals:</strong> {c.support_goals}
+                  </p>
+                  <p className="mt-1 text-[11px] text-teal-800">
+                    <strong>Assent Status:</strong> {c.assent_status}
                   </p>
                 </div>
               ))}

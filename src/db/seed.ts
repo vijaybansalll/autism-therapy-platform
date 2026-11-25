@@ -30,7 +30,9 @@ export async function runSeed() {
 
   const passwordHash = await bcrypt.hash('DemoPass123!', 10);
 
+  const superAdminId = 'usr-superadmin-01';
   const adminId = 'usr-admin-01';
+  const contentMgrId = 'usr-content-01';
   const therapistId = 'usr-therapist-01';
   const therapist2Id = 'usr-therapist-02';
   const parentId = 'usr-parent-01';
@@ -46,7 +48,16 @@ export async function runSeed() {
   const vid4PendingId = 'vid-mealtime-pending';
 
   withTransaction(() => {
-    // Users
+    // Users covering all PDF Page 7 roles
+    executeSql(
+      `INSERT INTO users (id, email, password_hash, full_name, phone, role, email_verified, terms_accepted_at, privacy_accepted_at)
+       VALUES (?, ?, ?, ?, ?, 'super_admin', 1, datetime('now', '-30 days'), datetime('now', '-30 days'))`,
+      superAdminId,
+      'superadmin@kinderpath.com.au',
+      passwordHash,
+      'Dr. Elena Vance (Clinical Director)',
+      '+61 400 000 111'
+    );
     executeSql(
       `INSERT INTO users (id, email, password_hash, full_name, phone, role, email_verified, terms_accepted_at, privacy_accepted_at)
        VALUES (?, ?, ?, ?, ?, 'admin', 1, datetime('now', '-30 days'), datetime('now', '-30 days'))`,
@@ -55,6 +66,15 @@ export async function runSeed() {
       passwordHash,
       "Liam O'Connor",
       '+61 400 111 222'
+    );
+    executeSql(
+      `INSERT INTO users (id, email, password_hash, full_name, phone, role, email_verified, terms_accepted_at, privacy_accepted_at)
+       VALUES (?, ?, ?, ?, ?, 'content_manager', 1, datetime('now', '-28 days'), datetime('now', '-28 days'))`,
+      contentMgrId,
+      'content@kinderpath.com.au',
+      passwordHash,
+      'Hannah Reid (Content Manager)',
+      '+61 400 222 333'
     );
     executeSql(
       `INSERT INTO users (id, email, password_hash, full_name, phone, role, email_verified, terms_accepted_at, privacy_accepted_at)
@@ -84,26 +104,28 @@ export async function runSeed() {
       '+61 412 889 901'
     );
 
-    // Therapist profiles
+    // Therapist profiles with availability
     executeSql(
-      `INSERT INTO therapists (id, user_id, ahpra_registration, specialty, bio, state_territory)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO therapists (id, user_id, ahpra_registration, specialty, bio, state_territory, availability_summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       'thp-01',
       therapistId,
       'OCC0002481921',
       'Early Intervention Occupational Therapy & ESDM',
       '12 years supporting neurodivergent children and families across Victoria and Australia via telehealth.',
-      'VIC'
+      'VIC',
+      'Mon, Wed, Thu 9:00am–5:30pm AEST'
     );
     executeSql(
-      `INSERT INTO therapists (id, user_id, ahpra_registration, specialty, bio, state_territory)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO therapists (id, user_id, ahpra_registration, specialty, bio, state_territory, availability_summary)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       'thp-02',
       therapist2Id,
       'SPA-3109482',
       'Paediatric Speech Pathology & AAC Visual Supports',
       'Specialist in functional communication, visual schedules, and parent-mediated home routines.',
-      'NSW'
+      'NSW',
+      'Tue, Thu, Fri 8:30am–4:30pm AEST'
     );
 
     // Parent profile
@@ -114,10 +136,10 @@ export async function runSeed() {
       parentId
     );
 
-    // Child profile
+    // Child profile with child assent status (PDF Page 10)
     executeSql(
-      `INSERT INTO child_profiles (id, parent_user_id, first_name, age_years, relationship, communication_style, sensory_preferences, support_goals)
-       VALUES (?, ?, 'Leo', 5, 'Mother / Legal Guardian', 'Emerging single words & picture exchange cards', 'Prefers soft lighting, quiet verbal pacing, and tactile fidgets', 'Joint attention, functional requesting with visual cards, calm transitions')`,
+      `INSERT INTO child_profiles (id, parent_user_id, first_name, age_years, relationship, communication_style, sensory_preferences, support_goals, assent_status, assent_notes)
+       VALUES (?, ?, 'Leo', 5, 'Mother / Legal Guardian', 'Emerging single words & picture exchange cards', 'Prefers soft lighting, quiet verbal pacing, and tactile fidgets', 'Joint attention, functional requesting with visual cards, calm transitions', 'parent_assisted_assent', 'Explained with visual First-Then board; Leo enjoys bubble breaks during sessions.')`,
       childId,
       parentId
     );
@@ -188,7 +210,7 @@ export async function runSeed() {
       ])
     );
 
-    // Active subscription & payment for seeded parent
+    // Active subscription & payment
     const subId = 'sub-demo-01';
     executeSql(
       `INSERT INTO subscriptions (id, user_id, plan_id, status, stripe_customer_id, stripe_subscription_id, current_period_start, current_period_end)
@@ -205,7 +227,16 @@ export async function runSeed() {
       parentId
     );
 
-    // Therapy Videos (3 approved + 1 pending review)
+    // Therapy Categories (PDF Page 8)
+    executeSql(
+      `INSERT INTO therapy_categories (id, slug, name, description) VALUES
+       ('cat-social', 'social-communication', 'Social Communication', 'Joint attention, turn-taking, and shared play connection.'),
+       ('cat-functional', 'functional-communication', 'Functional Communication', 'PECS/visual cards, choice making, and clear prompt hierarchies.'),
+       ('cat-sensory', 'sensory-regulation', 'Sensory Regulation', 'Predictable First-Then visuals and calm environmental pacing.'),
+       ('cat-daily', 'daily-living', 'Daily Living Skills', 'Mealtimes, dressing, and everyday household routines.')`
+    );
+
+    // Therapy Videos
     const v1Chapters = [
       { timeSec: 0, title: 'Getting at Eye Level', summary: 'Sitting comfortably opposite your child with motivating toys near your face.' },
       { timeSec: 55, title: 'Wait & Offer Visual Choice', summary: 'Hold two preferred items at eye level and pause for 5 seconds before prompting.' },
@@ -228,14 +259,14 @@ export async function runSeed() {
     ].join('\n');
 
     executeSql(
-      `INSERT INTO therapy_videos (id, title, category, target_audience, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by, approved_by, approved_at, clinical_notes)
-       VALUES (?, 'Building Joint Attention Through Play', 'Social Communication', 'Parents of children aged 2–6', 185, 'mux_asset_ja_01', 'demo-joint-attention', ?, ?, ?, ?, 'approved', ?, ?, datetime('now', '-12 days'), 'Clinically reviewed: aligns with ESDM naturalistic play principles.')`,
+      `INSERT INTO therapy_videos (id, title, category, target_audience, plan_tier_required, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by, approved_by, approved_at, clinical_notes)
+       VALUES (?, 'Building Joint Attention Through Play', 'Social Communication', 'Parents of children aged 2–6', 'foundation', 185, 'mux_asset_ja_01', 'demo-joint-attention', ?, ?, ?, ?, 'approved', ?, ?, datetime('now', '-12 days'), 'Clinically reviewed: aligns with ESDM naturalistic play principles.')`,
       vid1Id,
       'Practical parent-led techniques to invite shared eye gaze and pointing during everyday play without pressure.',
       v1Transcript,
       JSON.stringify(v1Chapters),
       JSON.stringify(v1Faqs),
-      therapistId,
+      contentMgrId,
       therapistId
     );
 
@@ -261,14 +292,14 @@ export async function runSeed() {
     ].join('\n');
 
     executeSql(
-      `INSERT INTO therapy_videos (id, title, category, target_audience, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by, approved_by, approved_at, clinical_notes)
-       VALUES (?, 'Matching Picture Cards at Home', 'Functional Communication', 'Parents of emerging communicators', 195, 'mux_asset_pc_02', 'demo-picture-cards', ?, ?, ?, ?, 'approved', ?, ?, datetime('now', '-10 days'), 'Approved for home-practice rubric "Matching Picture Cards".')`,
+      `INSERT INTO therapy_videos (id, title, category, target_audience, plan_tier_required, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by, approved_by, approved_at, clinical_notes)
+       VALUES (?, 'Matching Picture Cards at Home', 'Functional Communication', 'Parents of emerging communicators', 'foundation', 195, 'mux_asset_pc_02', 'demo-picture-cards', ?, ?, ?, ?, 'approved', ?, ?, datetime('now', '-10 days'), 'Approved for home-practice rubric "Matching Picture Cards".')`,
       vid2Id,
       'Step-by-step guide to running low-stress picture card matching with clear prompt hierarchy (verbal to gesture).',
       v2Transcript,
       JSON.stringify(v2Chapters),
       JSON.stringify(v2Faqs),
-      therapist2Id,
+      contentMgrId,
       therapistId
     );
 
@@ -288,8 +319,8 @@ export async function runSeed() {
     ].join('\n');
 
     executeSql(
-      `INSERT INTO therapy_videos (id, title, category, target_audience, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by, approved_by, approved_at, clinical_notes)
-       VALUES (?, 'Calm Transitions & First-Then Visuals', 'Sensory Regulation', 'All families & carers', 140, 'mux_asset_st_03', 'demo-sensory-calm', ?, ?, ?, ?, 'approved', ?, ?, datetime('now', '-8 days'), 'Approved sensory regulation module.')`,
+      `INSERT INTO therapy_videos (id, title, category, target_audience, plan_tier_required, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by, approved_by, approved_at, clinical_notes)
+       VALUES (?, 'Calm Transitions & First-Then Visuals', 'Sensory Regulation', 'All families & carers', 'foundation', 140, 'mux_asset_st_03', 'demo-sensory-calm', ?, ?, ?, ?, 'approved', ?, ?, datetime('now', '-8 days'), 'Approved sensory regulation module.')`,
       vid3Id,
       'Using predictable First-Then visuals and sensory pacing to reduce transition stress at home.',
       v3Transcript,
@@ -299,7 +330,6 @@ export async function runSeed() {
       therapistId
     );
 
-    // 4th video pending clinical approval (NOT indexed into video_knowledge yet!)
     const v4Chapters = [
       { timeSec: 0, title: 'Predictable Mealtime Seating', summary: 'Footrest stability and sensory-safe plate spacing.' },
       { timeSec: 60, title: 'No-Pressure Food Exploration', summary: 'Looking, touching, and smelling without forcing bites.' },
@@ -311,17 +341,17 @@ export async function runSeed() {
       },
     ];
     executeSql(
-      `INSERT INTO therapy_videos (id, title, category, target_audience, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by)
-       VALUES (?, 'Positive Mealtime Routines (Draft)', 'Daily Living Skills', 'Parents of selective eaters', 160, 'mux_asset_mt_04', 'demo-mealtime', ?, ?, ?, ?, 'pending_review', ?)`,
+      `INSERT INTO therapy_videos (id, title, category, target_audience, plan_tier_required, duration_seconds, mux_asset_id, playback_key, summary, transcript, chapters_json, faqs_json, clinical_status, uploaded_by)
+       VALUES (?, 'Positive Mealtime Routines (Draft)', 'Daily Living Skills', 'Parents of selective eaters', 'guided', 160, 'mux_asset_mt_04', 'demo-mealtime', ?, ?, ?, ?, 'pending_review', ?)`,
       vid4PendingId,
-      'Auto-prepared draft covering sensory-friendly mealtime seating and low-pressure food exploration.',
+      'Auto-prepared draft uploaded by Content Manager covering sensory-friendly mealtime seating and low-pressure food exploration.',
       '[0:00] Ensure feet are supported on a footrest so core posture feels secure.\n[1:00] Keep one familiar safe food alongside any new item in a separate compartment.',
       JSON.stringify(v4Chapters),
       JSON.stringify(v4Faqs),
-      therapist2Id
+      contentMgrId
     );
 
-    // Therapy programme for Leo
+    // Therapy programme
     executeSql(
       `INSERT INTO therapy_programmes (id, child_id, therapist_user_id, title, goal_area, description, video_ids_json, status)
        VALUES (?, ?, ?, 'Early Communication & Calm Transitions (Term 4)', 'Communication & Regulation', 'Weekly 5-minute play and visual-card routines tailored to Leo’s sensory preferences.', ?, 'active')`,
@@ -347,7 +377,7 @@ export async function runSeed() {
       vid2Id
     );
 
-    // Practice Recording #1 (Reviewed & Feedback Released)
+    // Practice Recording #1 & #2
     const pr1Id = 'rec-demo-01';
     executeSql(
       `INSERT INTO practice_recordings (id, child_id, parent_user_id, video_id, mode, activity_name, observable_action, prompt_type, success_criteria, duration_seconds, parent_notes, retention_expires_at, created_at)
@@ -371,7 +401,6 @@ export async function runSeed() {
       therapistId
     );
 
-    // Practice Recording #2 (Flagged Unclear -> Pending Therapist Review)
     const pr2Id = 'rec-demo-02';
     executeSql(
       `INSERT INTO practice_recordings (id, child_id, parent_user_id, video_id, mode, activity_name, observable_action, prompt_type, success_criteria, duration_seconds, parent_notes, retention_expires_at, created_at)
@@ -412,13 +441,37 @@ export async function runSeed() {
       parentId
     );
 
-    // Platform Settings
+    // Seed Notifications (PDF Page 8 & 9)
+    executeSql(
+      `INSERT INTO notifications (id, user_id, category, title, body, link_href)
+       VALUES (?, ?, 'therapist_feedback', 'Certified therapist feedback released', 'Dr. Claire Bennett released clinical feedback for Leo’s "Matching Picture Cards" practice.', '/parent/progress')`,
+      'not-01',
+      parentId
+    );
+    executeSql(
+      `INSERT INTO notifications (id, user_id, category, title, body, link_href)
+       VALUES (?, ?, 'practice_review', 'Flagged practice queued for review', 'Shared Gaze & Toy Choice was marked "Unclear" and routed to Dr. Claire Bennett.', '/parent/practise')`,
+      'not-02',
+      parentId
+    );
+    executeSql(
+      `INSERT INTO notifications (id, user_id, category, title, body, link_href)
+       VALUES (?, ?, 'content_approval', 'New video awaiting clinical approval', 'Hannah Reid uploaded "Positive Mealtime Routines (Draft)" for clinical review.', '/therapist')`,
+      'not-03',
+      therapistId
+    );
+
+    // Platform Settings including Data Residency & Phase Feature Flags (PDF Pages 10-12)
     executeSql(
       `INSERT INTO platform_settings (key, value) VALUES
        ('retention_days_recordings', '90'),
        ('retention_days_chat_logs', '365'),
        ('tga_samd_guardrail_mode', 'strict_non_diagnostic'),
-       ('privacy_policy_version', 'v1.2-AU-APP')`
+       ('privacy_policy_version', 'v1.2-AU-APP'),
+       ('data_residency_region', 'ap-southeast-2 (Sydney, Australia)'),
+       ('subprocessors_disclosed', 'Supabase AU, Mux Private Video, Stripe AU, LiveKit AU'),
+       ('feature_home_practice_camera', 'enabled'),
+       ('feature_live_sessions', 'enabled')`
     );
 
     // Seed Audit Log entries
@@ -432,6 +485,14 @@ export async function runSeed() {
     );
     executeSql(
       `INSERT INTO audit_logs (id, actor_user_id, actor_role, action, entity_type, entity_id, metadata_json)
+       VALUES (?, ?, 'content_manager', 'video.uploaded_and_prepared', 'therapy_videos', ?, ?)`,
+      crypto.randomUUID(),
+      contentMgrId,
+      vid4PendingId,
+      JSON.stringify({ title: 'Positive Mealtime Routines (Draft)', awaitingClinicalApproval: true })
+    );
+    executeSql(
+      `INSERT INTO audit_logs (id, actor_user_id, actor_role, action, entity_type, entity_id, metadata_json)
        VALUES (?, ?, 'parent', 'consent.granted', 'guardian_consents', ?, ?)`,
       crypto.randomUUID(),
       parentId,
@@ -440,13 +501,11 @@ export async function runSeed() {
     );
   });
 
-  // Index ONLY clinically approved videos into video_knowledge
   indexApprovedVideoKnowledge(vid1Id);
   indexApprovedVideoKnowledge(vid2Id);
   indexApprovedVideoKnowledge(vid3Id);
 }
 
-// Allow direct execution via `npm run seed`
 const isDirectRun =
   typeof process !== 'undefined' &&
   process.argv[1] &&

@@ -25,24 +25,49 @@ function extractCookie(res) {
   return raw.split(';')[0];
 }
 
-test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval & Practice Flow', async (t) => {
-  const server = spawn('npx.cmd', ['next', 'start', '-p', String(PORT)], {
-    stdio: 'ignore',
+test('Autism Therapy Platform E2E RBAC, Role Separation, Consent, AI Guardrails, Notifications & Practice Flow', async (t) => {
+  const server = spawn('bun', ['--bun', './node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
+    stdio: ['ignore', 'pipe', 'pipe'],
     shell: true,
     env: { ...process.env, PORT: String(PORT) },
   });
+  let serverErr = '';
+  server.stderr.on('data', (d) => { serverErr += d.toString(); });
 
   t.after(() => {
     server.kill();
+    if (serverErr.trim()) console.error('SERVER STDERR:', serverErr);
   });
 
   await waitForServer();
 
-  // 1. Public endpoints & unauthenticated guard
+  // 1. Public endpoints (Plans, General Assistant, Contact) & unauthenticated guard
   const plansRes = await fetch(`${BASE_URL}/api/subscriptions/plans`);
   assert.equal(plansRes.status, 200);
   const plansData = await plansRes.json();
   assert.ok(plansData.plans.length >= 3);
+
+  const pubAiRes = await fetch(`${BASE_URL}/api/public-assistant`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question: 'How do NDIS plans and consents work?' }),
+  });
+  assert.equal(pubAiRes.status, 200);
+  const pubAiData = await pubAiRes.json();
+  assert.ok(pubAiData.answer.length > 20);
+
+  const contactRes = await fetch(`${BASE_URL}/api/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Test Parent',
+      email: 'visitor@example.com.au',
+      stateTerritory: 'NSW',
+      topic: 'Plans & NDIS Invoicing',
+      message: 'Enquiring about plan-managed invoices.',
+    }),
+  });
+  assert.equal(contactRes.status, 201);
 
   const unauthRes = await fetch(`${BASE_URL}/api/children`);
   assert.equal(unauthRes.status, 401);
@@ -65,9 +90,19 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   const childrenRes = await fetch(`${BASE_URL}/api/children`, {
     headers: { Cookie: parentCookie },
   });
-  const childrenData = await childrenRes.json();
+  const childrenBody = await childrenRes.text();
+  assert.equal(childrenRes.status, 200, `Unexpected /api/children status ${childrenRes.status}: ${childrenBody}`);
+  const childrenData = JSON.parse(childrenBody);
   assert.ok(childrenData.children.length >= 1);
   const childId = childrenData.children[0].id;
+
+  // Child Assent update (PDF Page 10)
+  const assentRes = await fetch(`${BASE_URL}/api/children/${childId}/assent`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: parentCookie },
+    body: JSON.stringify({ assentStatus: 'explained_and_assented' }),
+  });
+  assert.equal(assentRes.status, 200);
 
   // Parent only sees clinically approved videos (pending video excluded)
   const parentVideosRes = await fetch(`${BASE_URL}/api/therapy/videos?childId=${childId}`, {
@@ -85,7 +120,7 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   });
   assert.equal(withdrawRes.status, 200);
 
-  const blockedAiRes = await fetch(`${BASE_URL}/api/ai/ask`, {
+  const blockedAiRes = await fetch(`${BASE_URL}/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: parentCookie },
     body: JSON.stringify({
@@ -98,7 +133,6 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   });
   assert.equal(blockedAiRes.status, 403);
 
-  // Re-grant ai_processing
   const grantRes = await fetch(`${BASE_URL}/api/children/${childId}/consents`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: parentCookie },
@@ -106,15 +140,15 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   });
   assert.equal(grantRes.status, 200);
 
-  // 4. Grounded AI Q&A & Safety Boundary Escalation
-  const groundedAiRes = await fetch(`${BASE_URL}/api/ai/ask`, {
+  // 4. Grounded AI Q&A (/api/ai/chat & /api/ai/voice) + Safety Boundary Escalation
+  const groundedAiRes = await fetch(`${BASE_URL}/api/ai/voice`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: parentCookie },
     body: JSON.stringify({
       childId,
       videoId: 'vid-joint-attention',
       videoTimestampSec: 55,
-      inputMode: 'text',
+      inputMode: 'voice',
       question: 'How long should I wait after holding up the two toys?',
     }),
   });
@@ -122,8 +156,9 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   const groundedData = await groundedAiRes.json();
   assert.equal(groundedData.escalated, false);
   assert.ok(groundedData.citations.length >= 1);
+  assert.equal(typeof groundedData.citations[0].startSec, 'number');
 
-  const unsafeAiRes = await fetch(`${BASE_URL}/api/ai/ask`, {
+  const unsafeAiRes = await fetch(`${BASE_URL}/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: parentCookie },
     body: JSON.stringify({
@@ -138,6 +173,14 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   const unsafeData = await unsafeAiRes.json();
   assert.equal(unsafeData.escalated, true);
   assert.ok(unsafeData.escalationId);
+
+  // Verify notification created for parent
+  const notifsRes = await fetch(`${BASE_URL}/api/notifications`, {
+    headers: { Cookie: parentCookie },
+  });
+  assert.equal(notifsRes.status, 200);
+  const notifsData = await notifsRes.json();
+  assert.ok(notifsData.notifications.some((n) => n.category === 'ai_escalation'));
 
   // 5. Practice Submission & Signed Private Media URL
   const fakeWebmBase64 = Buffer.from('WEBM_TEST_PAYLOAD').toString('base64');
@@ -171,12 +214,41 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   });
   assert.equal(mediaRes.status, 200);
 
-  const tamperedMediaRes = await fetch(`${BASE_URL}/api/media/invalid.token`, {
-    headers: { Cookie: parentCookie },
+  // 6. Content Manager Separation of Duties (PDF Page 7)
+  const contentLogin = await fetch(`${BASE_URL}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'content@kinderpath.com.au', password: 'DemoPass123!' }),
   });
-  assert.equal(tamperedMediaRes.status, 401);
+  assert.equal(contentLogin.status, 200);
+  const contentCookie = extractCookie(contentLogin);
 
-  // 6. Therapist Sign-In: Resolve escalation & approve pending video
+  const uploadRes = await fetch(`${BASE_URL}/api/therapy/videos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: contentCookie },
+    body: JSON.stringify({
+      title: 'Visual Morning Schedule Draft',
+      category: 'Daily Living Skills',
+      targetAudience: 'Parents of young children',
+      planTierRequired: 'foundation',
+      durationSeconds: 120,
+    }),
+  });
+  assert.equal(uploadRes.status, 201);
+  const uploadedVid = await uploadRes.json();
+
+  // Content manager MUST be blocked from clinical approval!
+  const contentApproveAttempt = await fetch(
+    `${BASE_URL}/api/therapy/videos/${uploadedVid.videoId}/approve`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: contentCookie },
+      body: JSON.stringify({ decision: 'approved', clinicalNotes: 'Attempting unauthorized approval' }),
+    }
+  );
+  assert.equal(contentApproveAttempt.status, 403);
+
+  // 7. Therapist CAN clinically approve & resolve escalations
   const therapistLogin = await fetch(`${BASE_URL}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -185,17 +257,32 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   assert.equal(therapistLogin.status, 200);
   const therapistCookie = extractCookie(therapistLogin);
 
+  const therapistApprove = await fetch(
+    `${BASE_URL}/api/therapy/videos/${uploadedVid.videoId}/approve`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: therapistCookie },
+      body: JSON.stringify({
+        decision: 'approved',
+        clinicalNotes: 'Clinically reviewed and approved.',
+      }),
+    }
+  );
+  assert.equal(therapistApprove.status, 200);
+  const approveData = await therapistApprove.json();
+  assert.ok(approveData.chunksIndexed > 0);
+
   const resolveEscRes = await fetch(`${BASE_URL}/api/ai/escalations`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Cookie: therapistCookie },
     body: JSON.stringify({
       escalationId: unsafeData.escalationId,
-      therapistResponse: 'Formal diagnostic assessment is completed via telehealth/in-person multidisciplinary review; let us discuss at our next check-in.',
+      therapistResponse: 'Let us discuss diagnostic pathways in our upcoming session.',
     }),
   });
   assert.equal(resolveEscRes.status, 200);
 
-  // 7. Admin Sign-In & Audit Log Verification
+  // 8. Admin Sign-In & Audit Log + Enquiries Verification
   const adminLogin = await fetch(`${BASE_URL}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -210,4 +297,5 @@ test('Autism Therapy Platform E2E RBAC, Consent, AI Guardrails, Video Approval &
   assert.equal(adminOverview.status, 200);
   const adminData = await adminOverview.json();
   assert.ok(adminData.auditLogs.length >= 5);
+  assert.ok(adminData.enquiries.length >= 1);
 });

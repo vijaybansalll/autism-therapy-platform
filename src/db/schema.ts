@@ -7,8 +7,9 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   full_name TEXT NOT NULL,
   phone TEXT,
-  role TEXT NOT NULL CHECK (role IN ('parent', 'therapist', 'admin')),
+  role TEXT NOT NULL CHECK (role IN ('parent', 'therapist', 'content_manager', 'admin', 'super_admin')),
   email_verified INTEGER NOT NULL DEFAULT 0,
+  verification_code TEXT,
   terms_accepted_at TEXT,
   privacy_accepted_at TEXT,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
@@ -34,6 +35,12 @@ CREATE TABLE IF NOT EXISTS child_profiles (
   communication_style TEXT NOT NULL,
   sensory_preferences TEXT NOT NULL,
   support_goals TEXT NOT NULL,
+  assent_status TEXT NOT NULL DEFAULT 'parent_assisted_assent' CHECK (assent_status IN (
+    'explained_and_assented',
+    'parent_assisted_assent',
+    'too_young_guardian_only'
+  )),
+  assent_notes TEXT DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -64,6 +71,7 @@ CREATE TABLE IF NOT EXISTS therapists (
   specialty TEXT NOT NULL,
   bio TEXT NOT NULL,
   state_territory TEXT NOT NULL DEFAULT 'VIC',
+  availability_summary TEXT NOT NULL DEFAULT 'Mon–Fri 9:00am–5:00pm AEST',
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -98,6 +106,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   plan_id TEXT NOT NULL REFERENCES subscription_plans(id),
   status TEXT NOT NULL CHECK (status IN ('pending', 'active', 'past_due', 'cancelled')),
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
   stripe_customer_id TEXT,
   stripe_subscription_id TEXT,
   current_period_start TEXT,
@@ -117,11 +126,19 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS therapy_categories (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS therapy_videos (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   category TEXT NOT NULL,
   target_audience TEXT NOT NULL,
+  plan_tier_required TEXT NOT NULL DEFAULT 'foundation',
   duration_seconds INTEGER NOT NULL,
   mux_asset_id TEXT NOT NULL,
   playback_key TEXT NOT NULL,
@@ -254,6 +271,27 @@ CREATE TABLE IF NOT EXISTS ai_escalations (
   therapist_response TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   resolved_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  link_href TEXT,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS contact_enquiries (
+  id TEXT PRIMARY KEY,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  state_territory TEXT NOT NULL DEFAULT 'VIC',
+  topic TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (

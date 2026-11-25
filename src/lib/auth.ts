@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
 import { queryAll, queryOne } from '@/db/client';
-import type { ConsentType, SessionUser, UserRole } from './types';
+import { isAdminRole, type ConsentType, type SessionUser, type UserRole } from './types';
 
 const COOKIE_NAME = 'kp_session';
 
@@ -114,7 +114,7 @@ export async function requireAuth(allowedRoles?: UserRole[]): Promise<
 }
 
 export function canAccessChild(user: SessionUser, childId: string): boolean {
-  if (user.role === 'admin') return true;
+  if (isAdminRole(user.role)) return true;
   if (user.role === 'parent') {
     const child = queryOne<{ id: string }>(
       `SELECT id FROM child_profiles WHERE id = ? AND parent_user_id = ?`,
