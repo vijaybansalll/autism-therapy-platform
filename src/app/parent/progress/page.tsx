@@ -45,10 +45,10 @@ export default function ParentProgressPage() {
   }, [selectedChildId]);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Progress</h1>
-        <p className="text-xs text-muted-foreground">
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Progress</h1>
+        <p className="text-sm text-muted-foreground">
           Certified therapist evaluations separated from automated observations.
         </p>
       </div>

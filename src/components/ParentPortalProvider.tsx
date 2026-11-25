@@ -193,7 +193,7 @@ export function ParentPortalProvider({ children }: { children: React.ReactNode }
                   ? 'border-red-200 bg-red-50/95 text-red-900'
                   : t.tone === 'warning'
                     ? 'border-amber-200 bg-amber-50/95 text-amber-900'
-                    : 'border-teal-200 bg-card/95 text-foreground'
+                    : 'border-blue-200 bg-card/95 text-foreground'
               }`}
             >
               {t.text}

@@ -85,11 +85,11 @@ export default function AdminPortalPage() {
     <div className="min-h-screen bg-background">
       <PortalNav userName={user.fullName} role={user.role} />
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">Governance & Admin</h1>
-            <p className="text-xs text-muted-foreground">Users, caseloads, feature flags, and audit log.</p>
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Governance & Admin</h1>
+            <p className="text-sm text-muted-foreground">Users, caseloads, feature flags, and audit log.</p>
           </div>
           <Button
             variant="outline"

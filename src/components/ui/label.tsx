@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
     <label
-      className={cn('text-xs font-medium leading-none text-foreground', className)}
+      className={cn('block text-xs font-medium leading-none text-slate-700', className)}
       {...props}
     />
   );

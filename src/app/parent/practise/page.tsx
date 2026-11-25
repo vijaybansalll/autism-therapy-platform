@@ -227,10 +227,10 @@ export default function ParentPractisePage() {
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Practise & Live Sessions</h1>
-          <p className="text-xs text-muted-foreground">Parent-controlled camera practice and LiveKit telehealth.</p>
+      <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Practise & Live Sessions</h1>
+          <p className="text-sm text-muted-foreground">Parent-controlled camera practice and LiveKit telehealth.</p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-12">

@@ -149,12 +149,12 @@ export default function ParentLearnPage() {
     const w = canvas.width;
     const h = canvas.height;
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#0f3f3a');
-    grad.addColorStop(1, '#115e59');
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e3a8a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = '#99f6e4';
+    ctx.fillStyle = '#93c5fd';
     ctx.font = '600 12px sans-serif';
     ctx.fillText(`APPROVED • ${activeVideo.category.toUpperCase()}`, 24, 34);
 
@@ -167,10 +167,10 @@ export default function ParentLearnPage() {
     if (activeChapter) {
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.fillRect(24, 88, w - 48, 84);
-      ctx.fillStyle = '#5eead4';
+      ctx.fillStyle = '#60a5fa';
       ctx.font = '600 12px sans-serif';
       ctx.fillText(`${formatSec(activeChapter.timeSec)} — ${activeChapter.title}`, 38, 114);
-      ctx.fillStyle = '#f0fdfa';
+      ctx.fillStyle = '#eff6ff';
       ctx.font = '400 13px sans-serif';
       ctx.fillText(activeChapter.summary.slice(0, 82), 38, 142);
     }
@@ -181,14 +181,14 @@ export default function ParentLearnPage() {
         lines.length - 1,
         Math.floor((currentTime / Math.max(1, activeVideo.duration_seconds)) * lines.length)
       );
-      ctx.fillStyle = 'rgba(0,0,0,0.68)';
+      ctx.fillStyle = 'rgba(15,23,42,0.75)';
       ctx.fillRect(24, h - 72, w - 48, 38);
       ctx.fillStyle = '#ffffff';
       ctx.font = '500 12px sans-serif';
       ctx.fillText((lines[lineIdx] || '').slice(0, 88), 36, h - 49);
     }
 
-    ctx.fillStyle = '#ccfbf1';
+    ctx.fillStyle = '#bfdbfe';
     ctx.font = '500 11px monospace';
     ctx.fillText(`${playing ? 'PLAYING' : 'PAUSED'} ${formatSec(currentTime)} / ${formatSec(activeVideo.duration_seconds)}`, 24, h - 12);
   }, [activeVideo, currentTime, playing, captionsOn]);
@@ -298,11 +298,11 @@ export default function ParentLearnPage() {
   const categories = ['all', ...Array.from(new Set(videos.map((v) => v.category)))];
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Learn & AI Assistant</h1>
-          <p className="text-xs text-muted-foreground">Clinically approved modules with grounded Q&A.</p>
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Learn & AI Assistant</h1>
+          <p className="text-sm text-muted-foreground">Clinically approved modules with grounded Q&A.</p>
         </div>
         {!canUseTherapy && (
           <Link href="/parent/consents" className="text-xs font-semibold text-primary underline">

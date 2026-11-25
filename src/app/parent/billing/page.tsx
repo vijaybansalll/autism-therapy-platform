@@ -94,11 +94,11 @@ export default function ParentBillingPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Subscription & Invoices</h1>
-          <p className="text-xs text-muted-foreground">AUD plans with NDIS-ready invoices.</p>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Subscription & Invoices</h1>
+          <p className="text-sm text-muted-foreground">AUD plans with NDIS-ready tax invoices.</p>
         </div>
         {activeSub && (
           <Button variant="outline" size="sm" onClick={toggleRenewal}>

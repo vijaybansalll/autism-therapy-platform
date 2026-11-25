@@ -62,7 +62,7 @@ export default function ParentDashboardPage() {
   const isHydrating = selectedChildId && loadedChild !== selectedChildId && videos.length === 0;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
       {(!activeChild || !entitlements?.hasActiveSubscription) && (
         <Alert variant="warning" className="items-center justify-between">
           <span>
@@ -77,14 +77,14 @@ export default function ParentDashboardPage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{user.fullName}</h1>
-          <p className="text-xs text-muted-foreground">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{user.fullName}</h1>
+          <p className="text-sm text-muted-foreground">
             {entitlements?.hasActiveSubscription ? entitlements.planName : 'No active plan'}
           </p>
         </div>
         {childrenList.length > 0 && (
-          <Select value={selectedChildId} onChange={(e) => setSelectedChildId(e.target.value)} className="w-44">
+          <Select value={selectedChildId} onChange={(e) => setSelectedChildId(e.target.value)} className="w-48">
             {childrenList.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.first_name} ({c.age_years}y)
@@ -94,60 +94,60 @@ export default function ParentDashboardPage() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="transition-shadow hover:shadow-sm">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="transition-shadow hover:shadow-md">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
             <CardDescription>Videos</CardDescription>
-            <Video className="h-4 w-4 text-muted-foreground" />
+            <Video className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             {isHydrating ? (
               <Skeleton className="h-8 w-16" />
             ) : (
-              <div className="text-2xl font-bold">
+              <div className="tabular-nums text-2xl font-bold text-slate-900">
                 {completedCount}/{videos.length}
               </div>
             )}
-            <Link href="/parent/learn" prefetch={true} className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+            <Link href="/parent/learn" prefetch={true} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
               Open library <ArrowRight className="h-3 w-3" />
             </Link>
           </CardContent>
         </Card>
 
-        <Card className="transition-shadow hover:shadow-sm">
+        <Card className="transition-shadow hover:shadow-md">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
             <CardDescription>Consents</CardDescription>
-            <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+            <CheckCircle2 className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{grantedCount}/6</div>
-            <Link href="/parent/consents" prefetch={true} className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+            <div className="tabular-nums text-2xl font-bold text-slate-900">{grantedCount}/6</div>
+            <Link href="/parent/consents" prefetch={true} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
               Manage <ArrowRight className="h-3 w-3" />
             </Link>
           </CardContent>
         </Card>
 
-        <Card className="transition-shadow hover:shadow-sm">
+        <Card className="transition-shadow hover:shadow-md">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
             <CardDescription>Live Sessions</CardDescription>
-            <Calendar className="h-4 w-4 text-muted-foreground" />
+            <Calendar className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{sessions.filter((s) => s.status === 'scheduled').length}</div>
-            <Link href="/parent/practise" prefetch={true} className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+            <div className="tabular-nums text-2xl font-bold text-slate-900">{sessions.filter((s) => s.status === 'scheduled').length}</div>
+            <Link href="/parent/practise" prefetch={true} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
               Schedule <ArrowRight className="h-3 w-3" />
             </Link>
           </CardContent>
         </Card>
 
-        <Card className="transition-shadow hover:shadow-sm">
+        <Card className="transition-shadow hover:shadow-md">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
             <CardDescription>AI Assistant</CardDescription>
-            <Sparkles className="h-4 w-4 text-muted-foreground" />
+            <Sparkles className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-lg font-semibold">{activeChild?.consents.ai_processing ? 'Active' : 'Paused'}</div>
-            <Link href="/parent/learn" prefetch={true} className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+            <div className="text-xl font-semibold text-slate-900">{activeChild?.consents.ai_processing ? 'Active' : 'Paused'}</div>
+            <Link href="/parent/learn" prefetch={true} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
               Ask question <ArrowRight className="h-3 w-3" />
             </Link>
           </CardContent>

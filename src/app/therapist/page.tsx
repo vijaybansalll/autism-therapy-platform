@@ -270,13 +270,13 @@ export default function TherapistPortalPage() {
     <div className="min-h-screen bg-background">
       <PortalNav userName={user.fullName} role={user.role} />
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
               {user.role === 'content_manager' ? 'Content Studio' : 'Clinical Workspace'}
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {user.role === 'content_manager'
                 ? 'Draft and prepare videos (clinical approval reserved for Therapists).'
                 : `Assigned caseload: ${children.length} clients`}

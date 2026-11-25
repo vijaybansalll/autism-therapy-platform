@@ -101,14 +101,14 @@ export default function ParentConsentsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Child & Consents</h1>
-          <p className="text-xs text-muted-foreground">Manage child profile, participation assent, and feature permissions.</p>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Child & Consents</h1>
+          <p className="text-sm text-muted-foreground">Manage child profile, participation assent, and feature permissions.</p>
         </div>
         {childrenList.length > 0 && (
-          <Select value={selectedChildId} onChange={(e) => setSelectedChildId(e.target.value)} className="w-44">
+          <Select value={selectedChildId} onChange={(e) => setSelectedChildId(e.target.value)} className="w-48">
             {childrenList.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.first_name} ({c.age_years}y)

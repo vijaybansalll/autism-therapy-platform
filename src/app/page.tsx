@@ -10,10 +10,10 @@ import { Separator } from '@/components/ui/separator';
 export const revalidate = 60;
 
 const PILLARS = [
-  { icon: Video, title: 'Therapist-Approved Videos', desc: 'Reviewed and signed off before parent release.' },
-  { icon: Sparkles, title: 'Grounded AI Coaching', desc: 'Answers from approved transcripts; escalates uncertainty.' },
-  { icon: Lock, title: 'Granular Consent', desc: 'Independent opt-in for AI, voice, camera & sharing.' },
-  { icon: Stethoscope, title: 'Separated Reviews', desc: 'Clinician feedback kept distinct from AI observations.' },
+  { icon: Video, title: 'Therapist-Approved Videos', desc: 'Clinically reviewed before parent release.' },
+  { icon: Sparkles, title: 'Grounded AI Coaching', desc: 'Answers strictly from approved transcripts.' },
+  { icon: Lock, title: 'Granular Consent', desc: 'Independent controls for AI, voice & camera.' },
+  { icon: Stethoscope, title: 'Separated Reviews', desc: 'Clinician notes kept distinct from automation.' },
 ];
 
 export default async function HomePage() {
@@ -30,24 +30,26 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-slate-900">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
               <ShieldCheck className="h-4 w-4" />
             </span>
-            KinderPath AU
+            KinderPath Australia
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Link
               href="/auth/login"
-              className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-secondary"
+              prefetch={true}
+              className="inline-flex h-9 items-center rounded-lg border border-border bg-card px-4 text-xs font-medium text-slate-700 transition-colors hover:bg-secondary"
             >
               Sign In
             </Link>
             <Link
               href="/auth/register"
-              className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+              prefetch={true}
+              className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs transition-colors hover:bg-blue-800"
             >
               Get Started
             </Link>
@@ -55,44 +57,50 @@ export default async function HomePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-16 px-4 py-14 sm:px-6">
-        {/* Minimal Hero */}
+      <main className="mx-auto max-w-6xl space-y-20 px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+        {/* Hero */}
         <section className="mx-auto max-w-2xl text-center">
-          <Badge variant="secondary">Australian Privacy & Clinical Governance</Badge>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+          <Badge variant="secondary" className="px-3 py-1 text-xs font-medium text-primary">
+            Australian Privacy & Clinical Governance
+          </Badge>
+          <h1 className="mt-5 text-3xl font-semibold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.12]">
             Therapist-approved autism coaching for families.
           </h1>
-          <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-            Approved video pathways, grounded voice/text AI support, live telehealth, and rubric-structured home practice.
+          <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-slate-600">
+            Approved video pathways, grounded voice and text AI support, live telehealth sessions, and structured home practice.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/auth/register"
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+              prefetch={true}
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-xs transition-all active:scale-[0.98] hover:bg-blue-800"
             >
               Start Onboarding <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/auth/login"
-              className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-secondary"
+              prefetch={true}
+              className="inline-flex h-11 items-center rounded-lg border border-border bg-card px-6 text-sm font-medium text-slate-700 shadow-xs transition-all active:scale-[0.98] hover:bg-secondary"
             >
-              Demo Portals
+              Explore Demo Portals
             </Link>
           </div>
         </section>
 
         {/* 4 Core Pillars */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {PILLARS.map((item) => {
             const Icon = item.icon;
             return (
-              <Card key={item.title}>
-                <CardHeader className="pb-2">
-                  <Icon className="h-4 w-4 text-primary" />
-                  <CardTitle className="pt-2 text-sm">{item.title}</CardTitle>
+              <Card key={item.title} className="transition-shadow hover:shadow-md">
+                <CardHeader className="pb-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-primary">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <CardTitle className="pt-3 text-[15px]">{item.title}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-xs text-muted-foreground">{item.desc}</p>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
                 </CardContent>
               </Card>
             );
@@ -100,48 +108,58 @@ export default async function HomePage() {
         </section>
 
         {/* Subscription Plans */}
-        <section className="space-y-6">
-          <div className="text-center">
-            <h2 className="text-xl font-semibold tracking-tight">Plans (AUD)</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Itemised NDIS-ready tax invoices via Stripe.
+        <section className="space-y-8">
+          <div className="mx-auto max-w-lg text-center">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Transparent Plans (AUD)</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Itemised NDIS-ready tax invoices issued automatically via Stripe.
             </p>
           </div>
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-3">
             {plans.map((plan) => {
               const features = JSON.parse(plan.features_json || '[]') as string[];
               const featured = plan.code === 'guided';
               return (
-                <Card key={plan.id} className={featured ? 'border-primary ring-1 ring-primary/20' : ''}>
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle>{plan.name}</CardTitle>
-                      {featured && <Badge>Popular</Badge>}
-                    </div>
-                    <CardDescription>{plan.description}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <p className="text-2xl font-bold">
-                      ${(plan.price_aud_cents / 100).toFixed(0)}
-                      <span className="text-xs font-normal text-muted-foreground"> AUD / mo</span>
-                    </p>
-                    <Separator />
-                    <ul className="space-y-2 text-xs text-muted-foreground">
-                      {features.map((f) => (
-                        <li key={f} className="flex items-start gap-2">
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
+                <Card
+                  key={plan.id}
+                  className={
+                    featured
+                      ? 'flex flex-col justify-between border-primary/60 ring-1 ring-primary/20 shadow-md'
+                      : 'flex flex-col justify-between'
+                  }
+                >
+                  <div>
+                    <CardHeader>
+                      <div className="flex items-center justify-between gap-2">
+                        <CardTitle>{plan.name}</CardTitle>
+                        {featured && <Badge>Recommended</Badge>}
+                      </div>
+                      <CardDescription>{plan.description}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      <p className="tabular-nums text-3xl font-bold tracking-tight text-slate-900">
+                        ${(plan.price_aud_cents / 100).toFixed(0)}
+                        <span className="text-sm font-normal text-muted-foreground"> AUD / month</span>
+                      </p>
+                      <Separator />
+                      <ul className="space-y-2.5 text-sm text-slate-600">
+                        {features.map((f) => (
+                          <li key={f} className="flex items-start gap-2.5">
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </div>
                   <CardFooter>
                     <Link
                       href="/auth/register"
-                      className={`inline-flex h-9 w-full items-center justify-center rounded-md text-xs font-medium ${
+                      prefetch={true}
+                      className={`inline-flex h-10 w-full items-center justify-center rounded-lg text-sm font-medium transition-all active:scale-[0.98] ${
                         featured
-                          ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                          : 'border border-border bg-card hover:bg-secondary'
+                          ? 'bg-primary text-primary-foreground hover:bg-blue-800'
+                          : 'border border-border bg-card text-slate-700 hover:bg-secondary'
                       }`}
                     >
                       Choose {plan.name}
@@ -157,7 +175,7 @@ export default async function HomePage() {
         <PublicLandingWidgets />
       </main>
 
-      <footer className="border-t border-border bg-card py-6 text-center text-xs text-muted-foreground">
+      <footer className="border-t border-border bg-card py-8 text-center text-xs text-muted-foreground">
         Australian Privacy Principles (APP) aligned • Educational coaching platform, not a diagnostic medical device.
       </footer>
     </div>
