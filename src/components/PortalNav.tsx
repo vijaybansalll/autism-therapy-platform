@@ -3,21 +3,19 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  ShieldCheck,
-  LogOut,
-  HeartHandshake,
-  Stethoscope,
-  Settings,
-  Bell,
-  FileEdit,
-} from 'lucide-react';
+import { ShieldCheck, LogOut, Bell, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { TopNavProgress } from '@/components/TopNavProgress';
+import { cn } from '@/lib/utils';
+import { clearClientCache, setCached } from '@/lib/client-cache';
 import type { UserRole } from '@/lib/types';
 
 interface PortalNavProps {
   userName: string;
   role: UserRole;
   activeChildName?: string;
+  activeChildId?: string;
 }
 
 interface NotificationItem {
@@ -26,170 +24,212 @@ interface NotificationItem {
   body: string;
   link_href: string | null;
   is_read: number;
-  created_at: string;
 }
 
-export function PortalNav({ userName, role, activeChildName }: PortalNavProps) {
+export function PortalNav({ userName, role, activeChildName, activeChildId }: PortalNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [showNotifs, setShowNotifs] = useState(false);
+  const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    setNavigatingTo(null);
+  }, [pathname]);
 
   useEffect(() => {
     fetch('/api/notifications')
       .then((r) => (r.ok ? r.json() : { notifications: [] }))
       .then((d) => setNotifications(d.notifications || []))
       .catch(() => {});
-  }, [pathname]);
+  }, []);
+
+  function warmRoute(href: string) {
+    router.prefetch(href);
+    if (!activeChildId) return;
+    if (href === '/parent/learn') {
+      fetch(`/api/therapy/videos?childId=${activeChildId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setCached(`videos:${activeChildId}`, d))
+        .catch(() => {});
+    } else if (href === '/parent/practise') {
+      Promise.all([
+        fetch(`/api/practice?childId=${activeChildId}`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`/api/live-sessions?childId=${activeChildId}`).then((r) => (r.ok ? r.json() : null)),
+      ])
+        .then(([p, s]) => {
+          if (p) setCached(`practice:${activeChildId}`, p);
+          if (s) setCached(`sessions:${activeChildId}`, s);
+        })
+        .catch(() => {});
+    } else if (href === '/parent/progress') {
+      fetch(`/api/children/${activeChildId}/progress`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setCached(`progress:${activeChildId}`, d))
+        .catch(() => {});
+    } else if (href === '/parent/billing') {
+      Promise.all([
+        fetch('/api/subscriptions/plans').then((r) => (r.ok ? r.json() : null)),
+        fetch('/api/subscriptions/checkout').then((r) => (r.ok ? r.json() : null)),
+      ])
+        .then(([p, b]) => {
+          if (p) setCached('plans', p);
+          if (b) setCached('billing', b);
+        })
+        .catch(() => {});
+    }
+  }
 
   async function markAllRead() {
-    await fetch('/api/notifications', { method: 'PATCH' });
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+    await fetch('/api/notifications', { method: 'PATCH' });
   }
 
   async function handleLogout() {
+    setSigningOut(true);
+    clearClientCache();
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/auth/login');
-    router.refresh();
   }
 
   const parentLinks = [
     { href: '/parent', label: 'Dashboard' },
     { href: '/parent/learn', label: 'Learn & AI' },
-    { href: '/parent/practise', label: 'Practise & Live' },
+    { href: '/parent/practise', label: 'Practise' },
     { href: '/parent/progress', label: 'Progress' },
-    { href: '/parent/consents', label: 'Child & Consents' },
-    { href: '/parent/billing', label: 'Subscription' },
+    { href: '/parent/consents', label: 'Consents' },
+    { href: '/parent/billing', label: 'Billing' },
   ];
-
-  const therapistLinks = [{ href: '/therapist', label: 'Caseload & Clinical Queue' }];
-  const contentLinks = [{ href: '/therapist', label: 'Content Publishing' }];
-  const adminLinks = [{ href: '/admin', label: 'Governance & Audit' }];
 
   const links =
     role === 'parent'
       ? parentLinks
       : role === 'therapist'
-        ? therapistLinks
+        ? [{ href: '/therapist', label: 'Clinical Workspace' }]
         : role === 'content_manager'
-          ? contentLinks
-          : adminLinks;
-
-  const RoleIcon =
-    role === 'parent'
-      ? HeartHandshake
-      : role === 'therapist'
-        ? Stethoscope
-        : role === 'content_manager'
-          ? FileEdit
-          : Settings;
+          ? [{ href: '/therapist', label: 'Content Studio' }]
+          : [{ href: '/admin', label: 'Governance' }];
 
   const unreadCount = notifications.filter((n) => n.is_read === 0).length;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-teal-900/10 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 font-semibold text-teal-900">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </span>
-            <span className="text-base tracking-tight">KinderPath AU</span>
-          </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800 ring-1 ring-teal-700/15">
-            <RoleIcon className="h-3.5 w-3.5" />
-            {role.replace('_', ' ').toUpperCase()}
-          </span>
-          {activeChildName && (
-            <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-600/20 md:inline-flex">
-              Child: {activeChildName}
-            </span>
-          )}
-        </div>
-
-        <nav className="flex flex-wrap items-center gap-1">
-          {links.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  active
-                    ? 'bg-teal-700 text-white'
-                    : 'text-slate-700 hover:bg-teal-50 hover:text-teal-900'
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="relative flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setShowNotifs((s) => !s)}
-            aria-label="Notifications"
-            className="relative rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
-          >
-            <Bell className="h-4 w-4" />
-            {unreadCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-600 text-[10px] font-bold text-white">
-                {unreadCount}
+    <>
+      <TopNavProgress navigatingTo={navigatingTo} />
+      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              prefetch={true}
+              onClick={() => setNavigatingTo('/')}
+              className="flex items-center gap-2 text-sm font-semibold tracking-tight transition-opacity hover:opacity-80"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <ShieldCheck className="h-4 w-4" />
               </span>
+              KinderPath AU
+            </Link>
+            <Badge variant="secondary" className="hidden uppercase sm:inline-flex">
+              {role.replace('_', ' ')}
+            </Badge>
+            {activeChildName && (
+              <Badge variant="outline" className="hidden md:inline-flex">
+                {activeChildName}
+              </Badge>
             )}
-          </button>
+          </div>
 
-          {showNotifs && (
-            <div className="absolute right-0 top-12 z-40 w-80 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-teal-950">Notifications</span>
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllRead}
-                    className="text-[11px] font-semibold text-teal-700 hover:underline"
-                  >
-                    Mark all read
-                  </button>
-                )}
-              </div>
-              <div className="mt-2.5 max-h-64 space-y-2 overflow-y-auto">
-                {notifications.length === 0 ? (
-                  <p className="text-xs text-slate-500">No notifications yet.</p>
-                ) : (
-                  notifications.map((n) => (
-                    <Link
-                      key={n.id}
-                      href={n.link_href || '#'}
-                      onClick={() => setShowNotifs(false)}
-                      className={`block rounded-xl border p-2.5 text-xs ${
-                        n.is_read === 0
-                          ? 'border-teal-200 bg-teal-50/60'
-                          : 'border-slate-100 bg-slate-50/50'
-                      }`}
+          <nav className="flex items-center gap-1 overflow-x-auto">
+            {links.map((item) => {
+              const active = pathname === item.href;
+              const isPending = navigatingTo === item.href && !active;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  prefetch={true}
+                  onMouseEnter={() => warmRoute(item.href)}
+                  onFocus={() => warmRoute(item.href)}
+                  onClick={() => {
+                    if (!active) setNavigatingTo(item.href);
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.97] whitespace-nowrap',
+                    active || isPending
+                      ? 'bg-primary/10 text-primary font-semibold'
+                      : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
+                  )}
+                >
+                  {isPending && <Loader2 className="h-3 w-3 animate-spin" />}
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="relative flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              className="relative h-8 w-8"
+              onClick={() => setShowNotifs((s) => !s)}
+              aria-label="Notifications"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
+                  {unreadCount}
+                </span>
+              )}
+            </Button>
+
+            {showNotifs && (
+              <div className="animate-toast-in absolute right-0 top-11 z-40 w-72 rounded-xl border border-border bg-card p-3 shadow-lg">
+                <div className="flex items-center justify-between pb-2">
+                  <span className="text-xs font-semibold">Notifications</span>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="text-[11px] font-medium text-primary hover:underline"
                     >
-                      <p className="font-semibold text-teal-950">{n.title}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-600">{n.body}</p>
-                    </Link>
-                  ))
-                )}
+                      Mark read
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-56 space-y-1.5 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <p className="py-2 text-xs text-muted-foreground">No notifications.</p>
+                  ) : (
+                    notifications.map((n) => (
+                      <Link
+                        key={n.id}
+                        href={n.link_href || '#'}
+                        prefetch={true}
+                        onClick={() => setShowNotifs(false)}
+                        className={cn(
+                          'block rounded-md border p-2 text-xs transition-colors hover:bg-secondary/50',
+                          n.is_read === 0 ? 'border-primary/30 bg-accent/60' : 'border-border'
+                        )}
+                      >
+                        <p className="font-medium">{n.title}</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">{n.body}</p>
+                      </Link>
+                    ))
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <span className="hidden text-sm text-slate-600 sm:inline">{userName}</span>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
-          </button>
+            <span className="hidden text-xs text-muted-foreground lg:inline">{userName}</span>
+            <Button variant="ghost" size="sm" onClick={handleLogout} disabled={signingOut} className="h-8 px-2.5 text-xs">
+              {signingOut ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{signingOut ? 'Signing out…' : 'Sign out'}</span>
+            </Button>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

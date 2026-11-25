@@ -1,19 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { Sparkles, Send, Mail } from 'lucide-react';
+import { Send } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Select } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
 
 export function PublicLandingWidgets() {
+  const [tab, setTab] = useState<'assistant' | 'contact'>('assistant');
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<string | null>(
-    'Ask me about our Australian subscription plans, NDIS invoicing, consent controls, or how therapists review videos.'
-  );
+  const [answer, setAnswer] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [stateTerritory, setStateTerritory] = useState('VIC');
-  const [topic, setTopic] = useState('Plans & NDIS Invoicing');
+  const [topic, setTopic] = useState('Plans & NDIS');
   const [message, setMessage] = useState('');
   const [contactNotice, setContactNotice] = useState<string | null>(null);
 
@@ -54,131 +60,89 @@ export function PublicLandingWidgets() {
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* General Platform Assistant */}
-        <div className="rounded-2xl border border-teal-900/15 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-teal-700" />
-            <h2 className="text-lg font-bold text-teal-950">General Platform Assistant</h2>
-          </div>
-          <p className="mt-1 text-xs text-slate-600">
-            Step 1 (Discover): Ask general questions about plans, privacy, consent, or how the service works. Clinical advice requires registration.
-          </p>
-
-          <form onSubmit={askPublicAssistant} className="mt-4 flex gap-2">
-            <input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="e.g. How do NDIS invoices and consent withdrawals work?"
-              className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-xs"
-            />
-            <button
-              type="submit"
-              disabled={asking}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-            >
-              <Send className="h-3.5 w-3.5" /> Ask
-            </button>
-          </form>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {[
-              'What plans are available in AUD?',
-              'How do camera and voice consents work?',
-              'How are videos clinically approved?',
-            ].map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => setQuestion(q)}
-                className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-200"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-
-          {answer && (
-            <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/60 p-4 text-xs leading-relaxed text-teal-950">
-              {answer}
-            </div>
-          )}
+    <Card className="mx-auto max-w-3xl">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-3">
+        <div>
+          <CardTitle>Platform Help & Support</CardTitle>
+          <CardDescription>Ask general questions or reach our Australian team.</CardDescription>
         </div>
-
-        {/* Contact & Australian Support */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Mail className="h-5 w-5 text-teal-700" />
-            <h2 className="text-lg font-bold text-teal-950">Contact Our Australian Team</h2>
-          </div>
-          <p className="mt-1 text-xs text-slate-600">
-            Questions about NDIS plan-managed billing, clinic onboarding, or privacy governance? Send us an enquiry.
-          </p>
-
-          {contactNotice && (
-            <div className="mt-3 rounded-xl border border-teal-300 bg-teal-50 p-3 text-xs font-medium text-teal-900">
-              {contactNotice}
+        <TabsList>
+          <TabsTrigger active={tab === 'assistant'} onClick={() => setTab('assistant')}>
+            Platform Q&A
+          </TabsTrigger>
+          <TabsTrigger active={tab === 'contact'} onClick={() => setTab('contact')}>
+            Contact
+          </TabsTrigger>
+        </TabsList>
+      </CardHeader>
+      <CardContent>
+        {tab === 'assistant' ? (
+          <div className="space-y-3">
+            <form onSubmit={askPublicAssistant} className="flex gap-2">
+              <Input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="Ask about AUD plans, NDIS invoices, or consent…"
+              />
+              <Button type="submit" disabled={asking} size="default">
+                <Send className="h-3.5 w-3.5" />
+                Ask
+              </Button>
+            </form>
+            <div className="flex flex-wrap gap-1.5">
+              {['What plans exist?', 'How does consent work?', 'How are videos approved?'].map((q) => (
+                <Button key={q} variant="secondary" size="sm" type="button" onClick={() => setQuestion(q)}>
+                  {q}
+                </Button>
+              ))}
             </div>
-          )}
-
-          <form onSubmit={submitContact} className="mt-4 space-y-3">
+            {answer && <Alert variant="info">{answer}</Alert>}
+          </div>
+        ) : (
+          <form onSubmit={submitContact} className="space-y-3">
+            {contactNotice && <Alert variant="info">{contactNotice}</Alert>}
             <div className="grid gap-3 sm:grid-cols-2">
-              <input
+              <Input
                 required
-                placeholder="Your Full Name"
+                placeholder="Full name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
-              <input
+              <Input
                 type="email"
                 required
-                placeholder="Email Address"
+                placeholder="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <select
-                value={stateTerritory}
-                onChange={(e) => setStateTerritory(e.target.value)}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
-              >
+              <Select value={stateTerritory} onChange={(e) => setStateTerritory(e.target.value)}>
                 {['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'].map((st) => (
                   <option key={st} value={st}>
                     {st}
                   </option>
                 ))}
-              </select>
-              <select
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
-              >
-                <option>Plans & NDIS Invoicing</option>
-                <option>Clinical Governance & Privacy</option>
-                <option>Therapist / Clinic Partnership</option>
-              </select>
+              </Select>
+              <Select value={topic} onChange={(e) => setTopic(e.target.value)}>
+                <option>Plans & NDIS</option>
+                <option>Privacy & Consent</option>
+                <option>Clinic Onboarding</option>
+              </Select>
             </div>
-            <textarea
+            <Textarea
               required
               rows={2}
-              placeholder="How can we help?"
+              placeholder="Message"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
             />
-            <button
-              type="submit"
-              className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-            >
+            <Button type="submit" size="sm">
               Send Enquiry
-            </button>
+            </Button>
           </form>
-        </div>
-      </div>
-    </section>
+        )}
+      </CardContent>
+    </Card>
   );
 }

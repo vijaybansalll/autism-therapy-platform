@@ -2,68 +2,30 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Users, CreditCard, FileText, Trash2, Globe, Mail } from 'lucide-react';
+import { Trash2, Loader2 } from 'lucide-react';
 import { PortalNav } from '@/components/PortalNav';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Alert } from '@/components/ui/alert';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PortalPageSkeleton } from '@/components/ui/skeleton';
 import { isAdminRole, type UserRole } from '@/lib/types';
 
 export default function AdminPortalPage() {
   const router = useRouter();
   const [user, setUser] = useState<{ fullName: string; role: UserRole } | null>(null);
   const [data, setData] = useState<{
-    users: {
-      id: string;
-      email: string;
-      full_name: string;
-      role: UserRole;
-      status: 'active' | 'suspended';
-      ahpra_registration: string | null;
-      availability_summary: string | null;
-    }[];
-    children: {
-      id: string;
-      first_name: string;
-      age_years: number;
-      assent_status: string;
-      parent_name: string;
-      therapist_user_id: string | null;
-      therapist_name: string | null;
-    }[];
-    plans: {
-      id: string;
-      name: string;
-      code: string;
-      price_aud_cents: number;
-      active: number;
-    }[];
-    payments: {
-      id: string;
-      invoice_number: string;
-      user_name: string;
-      amount_aud_cents: number;
-      status: string;
-      created_at: string;
-    }[];
+    users: { id: string; email: string; full_name: string; role: UserRole; status: 'active' | 'suspended'; ahpra_registration: string | null }[];
+    children: { id: string; first_name: string; age_years: number; parent_name: string; therapist_user_id: string | null }[];
+    payments: { id: string; invoice_number: string; user_name: string; amount_aud_cents: number }[];
     settings: { key: string; value: string }[];
-    enquiries: {
-      id: string;
-      full_name: string;
-      email: string;
-      state_territory: string;
-      topic: string;
-      message: string;
-      created_at: string;
-    }[];
-    auditLogs: {
-      id: string;
-      actor_name: string | null;
-      actor_role: string | null;
-      action: string;
-      entity_type: string;
-      metadata_json: string;
-      created_at: string;
-    }[];
+    enquiries: { id: string; full_name: string; email: string; state_territory: string; topic: string; message: string }[];
+    auditLogs: { id: string; actor_name: string | null; actor_role: string | null; action: string; entity_type: string; created_at: string }[];
   } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState(false);
 
   async function loadOverview() {
     const meRes = await fetch('/api/auth/me');
@@ -73,18 +35,12 @@ export default function AdminPortalPage() {
       return;
     }
     if (!isAdminRole(meData.user.role)) {
-      router.push(
-        meData.user.role === 'therapist' || meData.user.role === 'content_manager'
-          ? '/therapist'
-          : '/parent'
-      );
+      router.push(meData.user.role === 'therapist' || meData.user.role === 'content_manager' ? '/therapist' : '/parent');
       return;
     }
     setUser(meData.user);
     const res = await fetch('/api/admin/overview');
-    if (res.ok) {
-      setData(await res.json());
-    }
+    if (res.ok) setData(await res.json());
   }
 
   useEffect(() => {
@@ -94,16 +50,18 @@ export default function AdminPortalPage() {
 
   async function sendAction(payload: Record<string, unknown>, msg: string) {
     setBanner(null);
+    setBusyAction(true);
     const res = await fetch('/api/admin/actions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const out = await res.json();
+    setBusyAction(false);
     if (res.ok) {
       setBanner(
         out.deletedExpiredRecordings !== undefined
-          ? `Retention purge executed: ${out.deletedExpiredRecordings} expired recordings removed.`
+          ? `Purged ${out.deletedExpiredRecordings} expired recordings.`
           : msg
       );
       await loadOverview();
@@ -113,91 +71,79 @@ export default function AdminPortalPage() {
   }
 
   if (!user || !data) {
-    return <div className="p-8 text-center text-sm text-slate-500">Loading admin governance console…</div>;
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="h-14 border-b border-border bg-card" />
+        <PortalPageSkeleton />
+      </div>
+    );
   }
 
   const therapists = data.users.filter((u) => u.role === 'therapist');
 
   return (
-    <div className="min-h-screen bg-[#f6f8f7]">
+    <div className="min-h-screen bg-background">
       <PortalNav userName={user.fullName} role={user.role} />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-teal-950">
-              Platform Administration, Roles & Australian Governance
-            </h1>
-            <p className="text-sm text-slate-600">
-              Manage all 5 RBAC roles, therapist caseloads, AUD plans, data residency, feature flags, and audit logs.
-            </p>
+            <h1 className="text-xl font-semibold tracking-tight">Governance & Admin</h1>
+            <p className="text-xs text-muted-foreground">Users, caseloads, feature flags, and audit log.</p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busyAction}
             onClick={() => sendAction({ action: 'run_retention_purge' }, 'Retention purge complete.')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100"
           >
-            <Trash2 className="h-4 w-4" /> Run Data Retention Purge
-          </button>
+            {busyAction ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            Retention Purge
+          </Button>
         </div>
 
-        {banner && (
-          <div className="rounded-xl border border-teal-300 bg-teal-50 p-3.5 text-sm font-medium text-teal-900">
-            {banner}
-          </div>
-        )}
+        {banner && <Alert variant="info">{banner}</Alert>}
 
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Users & Role Assignments */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 lg:col-span-7">
-            <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-teal-700" />
-              <h2 className="text-base font-bold text-teal-950">User Accounts & Role Assignments</h2>
-            </div>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3">Name & Details</th>
-                    <th className="py-2 pr-3">Role</th>
-                    <th className="py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
+          <Card className="lg:col-span-7">
+            <CardHeader>
+              <CardTitle>Users & Roles</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.users.map((u) => (
-                    <tr key={u.id} className="border-b border-slate-100">
-                      <td className="py-2.5 pr-3">
-                        <p className="font-semibold text-teal-950">{u.full_name}</p>
-                        <p className="text-[11px] text-slate-500">
-                          {u.email}
-                          {u.ahpra_registration ? ` • AHPRA: ${u.ahpra_registration}` : ''}
-                          {u.availability_summary ? ` • ${u.availability_summary}` : ''}
-                        </p>
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <select
+                    <TableRow key={u.id}>
+                      <TableCell>
+                        <p className="font-medium">{u.full_name}</p>
+                        <p className="text-[11px] text-muted-foreground">{u.email}</p>
+                      </TableCell>
+                      <TableCell>
+                        <Select
                           value={u.role}
                           onChange={(e) =>
                             sendAction(
-                              {
-                                action: 'update_user',
-                                userId: u.id,
-                                role: e.target.value,
-                                status: u.status,
-                              },
-                              `Updated ${u.full_name} role.`
+                              { action: 'update_user', userId: u.id, role: e.target.value, status: u.status },
+                              `Updated ${u.full_name}.`
                             )
                           }
-                          className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          className="h-8 text-xs"
                         >
                           <option value="parent">parent</option>
                           <option value="therapist">therapist</option>
                           <option value="content_manager">content_manager</option>
                           <option value="admin">admin</option>
                           <option value="super_admin">super_admin</option>
-                        </select>
-                      </td>
-                      <td className="py-2.5">
+                        </Select>
+                      </TableCell>
+                      <TableCell>
                         <button
                           type="button"
                           onClick={() =>
@@ -208,184 +154,113 @@ export default function AdminPortalPage() {
                                 role: u.role,
                                 status: u.status === 'active' ? 'suspended' : 'active',
                               },
-                              `Updated ${u.full_name} status.`
+                              `Updated ${u.full_name}.`
                             )
                           }
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            u.status === 'active'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-red-100 text-red-800'
-                          }`}
                         >
-                          {u.status}
+                          <Badge variant={u.status === 'active' ? 'success' : 'destructive'}>{u.status}</Badge>
                         </button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
 
-          {/* Caseload, Data Residency & Feature Flags */}
           <div className="space-y-6 lg:col-span-5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-teal-700" />
-                <h2 className="text-base font-bold text-teal-950">Child–Therapist Assignments</h2>
-              </div>
-              <div className="mt-4 space-y-3">
+            <Card>
+              <CardHeader>
+                <CardTitle>Therapist Assignments</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
                 {data.children.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-xs">
+                  <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2.5 text-xs">
                     <div>
-                      <p className="font-bold text-teal-950">
-                        {c.first_name} ({c.age_years}y)
-                      </p>
-                      <p className="text-slate-500">
-                        Parent: {c.parent_name} • Assent: {c.assent_status}
-                      </p>
+                      <p className="font-medium">{c.first_name} ({c.age_years}y)</p>
+                      <p className="text-[11px] text-muted-foreground">{c.parent_name}</p>
                     </div>
-                    <select
+                    <Select
                       value={c.therapist_user_id || ''}
                       onChange={(e) =>
                         sendAction(
-                          {
-                            action: 'assign_therapist',
-                            childId: c.id,
-                            therapistUserId: e.target.value,
-                          },
-                          `Reassigned therapist for ${c.first_name}.`
+                          { action: 'assign_therapist', childId: c.id, therapistUserId: e.target.value },
+                          `Reassigned ${c.first_name}.`
                         )
                       }
-                      className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                      className="h-8 w-44 text-xs"
                     >
                       {therapists.map((t) => (
                         <option key={t.id} value={t.id}>
                           {t.full_name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 ))}
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <div className="flex items-center gap-2">
-                <Globe className="h-5 w-5 text-teal-700" />
-                <h2 className="text-base font-bold text-teal-950">
-                  Data Residency, Release Flags & Governance
-                </h2>
-              </div>
-              <div className="mt-3 space-y-2 text-xs">
+            <Card>
+              <CardHeader>
+                <CardTitle>Governance & Flags</CardTitle>
+                <CardDescription>Data residency & MVP feature toggles.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
                 {data.settings.map((s) => (
-                  <div key={s.key} className="flex items-center justify-between gap-2 rounded-lg bg-[#f9fbfa] px-3 py-2">
-                    <span className="font-mono text-slate-600">{s.key}</span>
+                  <div key={s.key} className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-2.5 py-1.5">
+                    <span className="font-mono text-[11px] text-muted-foreground">{s.key}</span>
                     {s.key.startsWith('feature_') ? (
                       <button
                         type="button"
                         onClick={() =>
                           sendAction(
-                            {
-                              action: 'update_setting',
-                              key: s.key,
-                              value: s.value === 'enabled' ? 'deferred_mvp' : 'enabled',
-                            },
+                            { action: 'update_setting', key: s.key, value: s.value === 'enabled' ? 'deferred_mvp' : 'enabled' },
                             `Toggled ${s.key}.`
                           )
                         }
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          s.value === 'enabled'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-900'
-                        }`}
                       >
-                        {s.value}
+                        <Badge variant={s.value === 'enabled' ? 'success' : 'warning'}>{s.value}</Badge>
                       </button>
                     ) : (
-                      <span className="text-right font-semibold text-teal-900">{s.value}</span>
+                      <span className="text-right font-medium">{s.value}</span>
                     )}
                   </div>
                 ))}
-              </div>
-              <div className="mt-4">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <CreditCard className="h-3.5 w-3.5" /> Recent AUD Payments
-                </div>
-                <div className="mt-2 space-y-1.5 text-xs">
-                  {data.payments.slice(0, 4).map((p) => (
-                    <div key={p.id} className="flex justify-between border-b border-slate-100 pb-1">
-                      <span className="font-mono">{p.invoice_number}</span>
-                      <span>
-                        {p.user_name} • ${(p.amount_aud_cents / 100).toFixed(2)} AUD
-                      </span>
-                    </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Audit Logs</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="max-h-80 overflow-y-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Actor</TableHead>
+                    <TableHead>Action</TableHead>
+                    <TableHead>Entity</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.auditLogs.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell className="font-mono text-[11px] text-muted-foreground">{log.created_at}</TableCell>
+                      <TableCell>{log.actor_name || 'System'}</TableCell>
+                      <TableCell className="font-mono font-medium">{log.action}</TableCell>
+                      <TableCell className="text-muted-foreground">{log.entity_type}</TableCell>
+                    </TableRow>
                   ))}
-                </div>
-              </div>
+                </TableBody>
+              </Table>
             </div>
-          </div>
-        </div>
-
-        {/* Public Contact Enquiries */}
-        {data.enquiries.length > 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="flex items-center gap-2">
-              <Mail className="h-5 w-5 text-teal-700" />
-              <h2 className="text-base font-bold text-teal-950">Public Contact Enquiries</h2>
-            </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {data.enquiries.map((eq) => (
-                <div key={eq.id} className="rounded-xl border border-slate-200 bg-[#f9fbfa] p-3.5 text-xs">
-                  <div className="flex justify-between font-bold text-teal-950">
-                    <span>{eq.full_name} ({eq.state_territory})</span>
-                    <span className="text-teal-700">{eq.topic}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">{eq.email}</p>
-                  <p className="mt-1.5 text-slate-700">{eq.message}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Immutable System Audit Logs */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
-          <div className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-teal-700" />
-            <h2 className="text-base font-bold text-teal-950">System-Wide Audit Logs</h2>
-          </div>
-          <div className="mt-4 max-h-96 overflow-y-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-3">Timestamp</th>
-                  <th className="py-2 pr-3">Actor</th>
-                  <th className="py-2 pr-3">Action</th>
-                  <th className="py-2 pr-3">Entity</th>
-                  <th className="py-2">Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.auditLogs.map((log) => (
-                  <tr key={log.id} className="border-b border-slate-100">
-                    <td className="py-2 pr-3 font-mono text-[11px] text-slate-500">
-                      {log.created_at}
-                    </td>
-                    <td className="py-2 pr-3">
-                      {log.actor_name || 'System'} ({log.actor_role || 'system'})
-                    </td>
-                    <td className="py-2 pr-3 font-mono font-semibold text-teal-900">{log.action}</td>
-                    <td className="py-2 pr-3 text-slate-600">{log.entity_type}</td>
-                    <td className="py-2 font-mono text-[11px] text-slate-500">
-                      {log.metadata_json}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </main>
     </div>
   );

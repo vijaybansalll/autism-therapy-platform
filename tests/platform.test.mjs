@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 
 const PORT = 3199;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
+const TEST_DB_PATH = './data/test-platform.db';
 
 async function waitForServer(timeoutMs = 30000) {
   const start = Date.now();
@@ -26,16 +28,28 @@ function extractCookie(res) {
 }
 
 test('Autism Therapy Platform E2E RBAC, Role Separation, Consent, AI Guardrails, Notifications & Practice Flow', async (t) => {
+  for (const suffix of ['', '-wal', '-shm']) {
+    fs.rmSync(`${TEST_DB_PATH}${suffix}`, { force: true });
+  }
+
   const server = spawn('bun', ['--bun', './node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
     stdio: ['ignore', 'pipe', 'pipe'],
-    shell: true,
-    env: { ...process.env, PORT: String(PORT) },
+    shell: false,
+    env: { ...process.env, PORT: String(PORT), DATABASE_PATH: TEST_DB_PATH },
   });
   let serverErr = '';
   server.stderr.on('data', (d) => { serverErr += d.toString(); });
 
-  t.after(() => {
+  t.after(async () => {
     server.kill();
+    await new Promise((r) => setTimeout(r, 250));
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        fs.rmSync(`${TEST_DB_PATH}${suffix}`, { force: true });
+      } catch {
+        // Windows file handle may take a moment to release
+      }
+    }
     if (serverErr.trim()) console.error('SERVER STDERR:', serverErr);
   });
 
