@@ -18,6 +18,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import type { FrogMascotState } from "@/components/ui/ai-bot";
+import FrogMascotDemo from "@/components/ui/demo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionTooltip } from "@/components/ui/tooltip";
@@ -53,12 +55,20 @@ interface SpeechRecognitionEventLike {
 
 const BAR_WEIGHTS = [0.45, 0.75, 0.6, 0.95, 0.8, 1.0, 0.7, 0.9, 0.55, 0.65];
 
+const VOICE_MASCOT_LABELS: Partial<Record<FrogMascotState, string | null>> = {
+  idle: null,
+  working: "Listening…",
+  thinking: "Thinking…",
+  done: "Speaking…",
+  limit: "Check mic",
+};
+
 export function AiSupportSection({
   video,
   currentTime,
   onSeek,
 }: AiSupportSectionProps) {
-  const [mode, setMode] = React.useState<SupportMode>("chat");
+  const [mode, setMode] = React.useState<SupportMode>("voice");
   const [input, setInput] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
   const [autoSpeak, setAutoSpeak] = React.useState(true);
@@ -562,8 +572,8 @@ export function AiSupportSection({
           <div className="relative inline-flex rounded-full border border-slate-200 bg-slate-100 p-1">
             {(
               [
-                { id: "chat", label: "Chat", icon: MessageSquare },
                 { id: "voice", label: "Voice", icon: AudioLines },
+                { id: "chat", label: "Chat", icon: MessageSquare },
               ] as const
             ).map((tab) => {
               const active = mode === tab.id;
@@ -605,7 +615,26 @@ export function AiSupportSection({
                 transition={{ duration: 0.18 }}
                 className="grid h-full grid-cols-1 gap-4 lg:grid-cols-12"
               >
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center lg:col-span-5">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-5 text-center lg:col-span-5">
+                  <FrogMascotDemo
+                    embedded
+                    name="Voice AI"
+                    size={168}
+                    statusLabels={VOICE_MASCOT_LABELS}
+                    state={
+                      voiceStatus === "listening"
+                        ? "working"
+                        : voiceStatus === "thinking"
+                          ? "thinking"
+                          : voiceStatus === "speaking"
+                            ? "done"
+                            : voiceNotice
+                              ? "limit"
+                              : "idle"
+                    }
+                    className="mb-2"
+                  />
+
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.06 }}
@@ -617,7 +646,7 @@ export function AiSupportSection({
                         : "Start voice input"
                     }
                     className={cn(
-                      "flex h-24 w-24 items-center justify-center rounded-full border-2 shadow-sm cursor-pointer",
+                      "flex h-16 w-16 items-center justify-center rounded-full border-2 shadow-sm cursor-pointer",
                       voiceStatus === "listening"
                         ? "border-rose-500 bg-rose-50 text-rose-600"
                         : voiceStatus === "speaking"
@@ -626,18 +655,18 @@ export function AiSupportSection({
                     )}
                   >
                     {voiceStatus === "thinking" ? (
-                      <Loader2 className="h-8 w-8 animate-spin" />
+                      <Loader2 className="h-6 w-6 animate-spin" />
                     ) : voiceStatus === "listening" ? (
-                      <Square className="h-7 w-7 fill-rose-600" />
+                      <Square className="h-5 w-5 fill-rose-600" />
                     ) : voiceStatus === "speaking" ? (
-                      <Volume2 className="h-8 w-8" />
+                      <Volume2 className="h-6 w-6" />
                     ) : (
-                      <Mic className="h-8 w-8" />
+                      <Mic className="h-6 w-6" />
                     )}
                   </motion.button>
 
                   {/* Reactive Microphone Audio Level Bars */}
-                  <div className="my-4 flex h-10 items-center justify-center gap-1.5">
+                  <div className="my-3 flex h-8 items-center justify-center gap-1.5">
                     {BAR_WEIGHTS.map((weight, idx) => {
                       const activeHeight =
                         voiceStatus === "listening"

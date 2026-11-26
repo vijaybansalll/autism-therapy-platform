@@ -8,7 +8,7 @@ import { Film, ShieldCheck, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Lessons", icon: UserCheck },
+  { href: "/", label: "User", icon: UserCheck },
   { href: "/admin", label: "Admin", icon: ShieldCheck },
 ] as const;
 
