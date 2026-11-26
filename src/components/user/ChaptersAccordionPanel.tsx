@@ -1,0 +1,210 @@
+"use client";
+
+import * as React from "react";
+import { motion } from "motion/react";
+import { CheckCircle2, Flag } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import type { Chapter } from "@/lib/types";
+import { cn, formatTimestamp } from "@/lib/utils";
+
+interface ChaptersAccordionPanelProps {
+  chapters: Chapter[];
+  currentTime: number;
+  activeChapterId?: string;
+  onSeek: (timestamp: number) => void;
+}
+
+export function ChaptersAccordionPanel({
+  chapters,
+  currentTime,
+  activeChapterId,
+  onSeek,
+}: ChaptersAccordionPanelProps) {
+  const [autoSync, setAutoSync] = React.useState(true);
+  const [openValue, setOpenValue] = React.useState<string>(
+    activeChapterId || chapters[0]?.id || ""
+  );
+
+  React.useEffect(() => {
+    if (autoSync && activeChapterId) {
+      setOpenValue(activeChapterId);
+    }
+  }, [autoSync, activeChapterId]);
+
+  React.useEffect(() => {
+    if (chapters.length > 0 && !chapters.some((c) => c.id === openValue)) {
+      setOpenValue(chapters[0].id);
+    }
+  }, [chapters, openValue]);
+
+  return (
+    <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {/* Bold Minimal Header */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <div>
+          <h2 className="text-sm font-extrabold tracking-tight text-slate-950">
+            Chapters &amp; Breakpoints
+          </h2>
+          <p className="text-[11px] font-medium text-slate-500">
+            {chapters.length} steps · click to jump
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAutoSync((prev) => !prev)}
+          className={cn(
+            "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
+            autoSync
+              ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+              : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-800"
+          )}
+        >
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              autoSync ? "bg-indigo-600 animate-pulse" : "bg-slate-400"
+            )}
+          />
+          Sync
+        </button>
+      </div>
+
+      {/* Accordion Steps */}
+      <ScrollArea className="max-h-[580px] flex-1 p-3">
+        <Accordion
+          type="single"
+          collapsible
+          value={openValue}
+          onValueChange={(val) => setOpenValue(val)}
+          className="space-y-2"
+        >
+          {chapters.map((chapter, idx) => {
+            const isActive = chapter.id === activeChapterId;
+            const isCompleted = currentTime > chapter.endTime;
+            const span = Math.max(0.5, chapter.endTime - chapter.startTime);
+            const chapterProgress = isCompleted
+              ? 100
+              : isActive
+                ? Math.min(
+                    100,
+                    Math.max(0, ((currentTime - chapter.startTime) / span) * 100)
+                  )
+                : 0;
+
+            return (
+              <motion.div
+                key={chapter.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: idx * 0.03 }}
+              >
+                <AccordionItem
+                  value={chapter.id}
+                  className={cn(
+                    "overflow-hidden transition-all",
+                    isActive
+                      ? "border-indigo-300 bg-indigo-50/40 ring-1 ring-indigo-200"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  )}
+                >
+                  <AccordionTrigger
+                    onClick={() => onSeek(chapter.startTime)}
+                    className="px-3 py-2.5 hover:bg-transparent"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span
+                        className={cn(
+                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold tabular-nums",
+                          isActive
+                            ? "bg-indigo-600 text-white"
+                            : isCompleted
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-slate-100 text-slate-700"
+                        )}
+                      >
+                        {isCompleted ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : (
+                          String(chapter.index).padStart(2, "0")
+                        )}
+                      </span>
+
+                      <div className="min-w-0 flex-1 text-left">
+                        <div className="truncate text-xs font-extrabold text-slate-950 sm:text-sm">
+                          {chapter.title}
+                        </div>
+                        <div className="mt-0.5 text-[11px] font-bold text-slate-500 tabular-nums">
+                          {formatTimestamp(chapter.startTime)} –{" "}
+                          {formatTimestamp(chapter.endTime)}
+                        </div>
+                      </div>
+                    </div>
+                  </AccordionTrigger>
+
+                  <AccordionContent className="px-3 pb-3">
+                    <div className="space-y-2.5 border-t border-slate-200/80 pt-2.5">
+                      {/* Clickable Breakpoint Pills */}
+                      <div className="flex flex-wrap gap-1.5">
+                        {chapter.breakpoints.map((bp) => {
+                          const bpActive =
+                            Math.abs(currentTime - bp.timestamp) <= 2.2;
+                          return (
+                            <button
+                              key={bp.id}
+                              type="button"
+                              onClick={() => onSeek(bp.timestamp)}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-bold transition cursor-pointer",
+                                bpActive
+                                  ? "border-indigo-400 bg-indigo-600 text-white"
+                                  : "border-slate-200 bg-slate-50 text-slate-800 hover:border-indigo-300 hover:bg-indigo-50"
+                              )}
+                            >
+                              <Flag className="h-3 w-3" />
+                              <span className="tabular-nums">
+                                {formatTimestamp(bp.timestamp)}
+                              </span>
+                              <span>· {bp.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Minimal Bulleted Key Points */}
+                      {chapter.keyPoints.length > 0 && (
+                        <ul className="space-y-1 text-xs font-medium text-slate-700">
+                          {chapter.keyPoints.slice(0, 2).map((kp) => (
+                            <li key={kp} className="flex items-start gap-2">
+                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-600" />
+                              <span>{kp}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </AccordionContent>
+
+                  {chapterProgress > 0 && (
+                    <div className="h-0.5 w-full bg-slate-200">
+                      <div
+                        style={{ width: `${chapterProgress}%` }}
+                        className="h-full bg-indigo-600 transition-all duration-300"
+                      />
+                    </div>
+                  )}
+                </AccordionItem>
+              </motion.div>
+            );
+          })}
+        </Accordion>
+      </ScrollArea>
+    </div>
+  );
+}

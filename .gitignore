@@ -1,8 +1,22 @@
-node_modules/
-.next/
-data/
-.env
-.env.local
-*.db
-*.db-wal
-*.db-shm
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# local env files
+.env*
+
+# uploaded media & metadata
+/storage/
+/data/
