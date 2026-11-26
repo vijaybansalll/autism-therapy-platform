@@ -7,10 +7,8 @@ import {
   Cpu,
   FileVideo,
   Film,
-  Globe,
   Loader2,
   Sparkles,
-  Tag,
   UploadCloud,
   Wand2,
 } from "lucide-react";
@@ -26,17 +24,10 @@ import { cn, formatBytes } from "@/lib/utils";
 interface AdminUploadPanelProps {
   onUploaded: (video: VideoRecord) => void;
   onAnalyzingChange?: (analyzing: boolean) => void;
+  variant?: "hero" | "compact";
 }
 
 type StageId = "idle" | "telemetry" | "uploading" | "analyzing" | "done" | "error";
-
-const CATEGORIES = [
-  "Therapy & Coaching",
-  "Guided Walkthrough",
-  "Product Demo",
-  "Training Module",
-  "Educational Lesson",
-];
 
 async function createSampleDemoVideoFile(): Promise<File> {
   const canvas = document.createElement("canvas");
@@ -110,14 +101,13 @@ async function createSampleDemoVideoFile(): Promise<File> {
 export function AdminUploadPanel({
   onUploaded,
   onAnalyzingChange,
+  variant = "compact",
 }: AdminUploadPanelProps) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const [title, setTitle] = React.useState("");
-  const [category, setCategory] = React.useState(CATEGORIES[0]);
-  const [published, setPublished] = React.useState(true);
 
   const [stage, setStage] = React.useState<StageId>("idle");
   const [progress, setProgress] = React.useState(0);
@@ -176,9 +166,9 @@ export function AdminUploadPanel({
       const formData = new FormData();
       formData.append("file", fileToUpload);
       formData.append("title", title.trim() || fileToUpload.name.replace(/\.[^/.]+$/, ""));
-      formData.append("category", category);
+      formData.append("category", "Therapy & Coaching");
       formData.append("description", "");
-      formData.append("published", String(published));
+      formData.append("published", "true");
       formData.append("duration", String(duration));
       formData.append("width", String(width));
       formData.append("height", String(height));
@@ -251,14 +241,17 @@ export function AdminUploadPanel({
   };
 
   const isBusy = stage === "telemetry" || stage === "uploading" || stage === "analyzing";
+  const isHero = variant === "hero";
 
   return (
-    <Card className="border-slate-200 bg-white">
-      <CardContent className="space-y-4 p-4 sm:p-5">
+    <Card className={cn("border-slate-200 bg-white", isHero && "shadow-md")}>
+      <CardContent className={cn("space-y-4", isHero ? "p-6 sm:p-8" : "space-y-3 p-4")}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <UploadCloud className="h-4 w-4 text-indigo-600" />
-            <span className="text-sm font-extrabold text-slate-950">Upload</span>
+            <UploadCloud className={cn("text-indigo-600", isHero ? "h-5 w-5" : "h-4 w-4")} />
+            <span className={cn("font-extrabold text-slate-950", isHero ? "text-base" : "text-sm")}>
+              Upload Video
+            </span>
           </div>
           <Button
             type="button"
@@ -273,7 +266,7 @@ export function AdminUploadPanel({
           </Button>
         </div>
 
-        {/* 21st.dev-style Interactive Dropzone */}
+        {/* Interactive Dropzone */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -294,7 +287,10 @@ export function AdminUploadPanel({
             }
           }}
           className={cn(
-            "relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center transition-all",
+            "relative flex cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed transition-all",
+            isHero
+              ? "flex-col items-center justify-center gap-3 p-10 text-center"
+              : "items-center gap-3 rounded-xl p-3.5",
             isDragging
               ? "border-indigo-500 bg-indigo-50/70"
               : selectedFile
@@ -312,32 +308,43 @@ export function AdminUploadPanel({
           />
 
           <motion.div
-            animate={isBusy ? { y: [0, -4, 0] } : {}}
+            animate={isBusy ? { y: [0, -3, 0] } : {}}
             transition={{ repeat: Infinity, duration: 1.4 }}
             className={cn(
-              "mb-2 flex h-11 w-11 items-center justify-center rounded-xl border",
+              "flex shrink-0 items-center justify-center rounded-2xl border",
+              isHero ? "h-16 w-16" : "h-10 w-10 rounded-xl",
               selectedFile
                 ? "border-emerald-200 bg-emerald-100 text-emerald-700"
                 : "border-indigo-200 bg-indigo-50 text-indigo-600"
             )}
           >
-            {selectedFile ? <FileVideo className="h-5 w-5" /> : <Film className="h-5 w-5" />}
+            {selectedFile ? (
+              <FileVideo className={isHero ? "h-8 w-8" : "h-5 w-5"} />
+            ) : (
+              <Film className={isHero ? "h-8 w-8" : "h-5 w-5"} />
+            )}
           </motion.div>
 
-          {selectedFile ? (
-            <p className="text-xs font-extrabold text-slate-950">
-              {selectedFile.name} ·{" "}
-              <span className="text-slate-500">{formatBytes(selectedFile.size)}</span>
-            </p>
-          ) : (
-            <p className="text-xs font-bold text-slate-600">
-              Drop video or <span className="text-indigo-600">browse</span>
-            </p>
-          )}
+          <div className={cn("min-w-0", isHero ? "space-y-1" : "flex-1 text-left")}>
+            {selectedFile ? (
+              <>
+                <p className={cn("truncate font-extrabold text-slate-950", isHero ? "text-sm" : "text-xs")}>
+                  {selectedFile.name}
+                </p>
+                <p className="text-xs font-bold text-slate-500">
+                  {formatBytes(selectedFile.size)}
+                </p>
+              </>
+            ) : (
+              <p className={cn("font-bold text-slate-600", isHero ? "text-sm" : "text-xs")}>
+                Drop video or <span className="text-indigo-600">browse</span>
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <div className="relative sm:col-span-6">
+        <div className="flex items-center gap-2.5">
+          <div className="relative min-w-0 flex-1">
             <Film className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <Input
               value={title}
@@ -345,59 +352,24 @@ export function AdminUploadPanel({
               placeholder="Title"
               aria-label="Lesson title"
               disabled={isBusy}
-              className="pl-8"
+              className={cn("pl-8 font-bold", isHero ? "h-10 text-sm" : "h-9 text-xs")}
             />
           </div>
 
-          <div className="relative sm:col-span-4">
-            <Tag className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              disabled={isBusy}
-              aria-label="Category"
-              className="flex h-10 w-full rounded-xl border border-slate-300 bg-white pl-8 pr-3 text-xs font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 sm:col-span-2 sm:justify-end">
-            <button
-              type="button"
-              onClick={() => setPublished((p) => !p)}
-              disabled={isBusy}
-              title={published ? "Published" : "Hidden"}
-              aria-label="Toggle publish"
-              className={cn(
-                "flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition cursor-pointer",
-                published
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-slate-200 bg-slate-50 text-slate-500"
-              )}
-            >
-              <Globe className="h-3.5 w-3.5" />
-            </button>
-
-            <Button
-              type="button"
-              size="default"
-              disabled={!selectedFile || isBusy}
-              onClick={() => selectedFile && runUploadAndAnalyze(selectedFile)}
-              className="h-10"
-            >
-              {isBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-              Analyze
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size={isHero ? "default" : "sm"}
+            disabled={!selectedFile || isBusy}
+            onClick={() => selectedFile && runUploadAndAnalyze(selectedFile)}
+            className={cn("shrink-0", isHero ? "h-10 px-5" : "h-9")}
+          >
+            {isBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            Analyze
+          </Button>
         </div>
 
         {/* Live Progress + Skeleton Preview while analyzing */}
