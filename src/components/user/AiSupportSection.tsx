@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import type { ChatMessage, SupportCitation, VideoRecord } from "@/lib/types";
 import { cn, formatTimestamp } from "@/lib/utils";
 
@@ -824,20 +825,21 @@ export function AiSupportSection({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAutoSpeak((v) => !v)}
-                  aria-label="Toggle auto speak"
-                  title={autoSpeak ? "Auto-speak On" : "Auto-speak Off"}
-                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 cursor-pointer"
-                >
-                  {autoSpeak ? (
-                    <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-                  )}
-                  {autoSpeak ? "On" : "Off"}
-                </button>
+                <ActionTooltip label={autoSpeak ? "Auto-speak On" : "Auto-speak Off"}>
+                  <button
+                    type="button"
+                    onClick={() => setAutoSpeak((v) => !v)}
+                    aria-label="Toggle auto speak"
+                    className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 cursor-pointer"
+                  >
+                    {autoSpeak ? (
+                      <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                    )}
+                    {autoSpeak ? "On" : "Off"}
+                  </button>
+                </ActionTooltip>
                 {voiceStatus === "speaking" && (
                   <Button type="button" variant="outline" size="sm" onClick={stopSpeaking}>
                     Stop
@@ -892,39 +894,43 @@ export function AiSupportSection({
                   }
                   className="min-h-[40px] max-h-[120px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm focus-visible:ring-0"
                 />
-                <Button
-                  type="button"
-                  variant={voiceStatus === "listening" ? "destructive" : "outline"}
-                  size="icon"
-                  onClick={() => startVoiceCapture("chat")}
-                  aria-label={
-                    voiceStatus === "listening"
-                      ? "Stop voice dictation"
-                      : "Voice dictation"
-                  }
-                  title={
+                <ActionTooltip
+                  label={
                     voiceStatus === "listening"
                       ? "Stop dictation"
                       : "Dictate with mic"
                   }
-                  className="shrink-0"
                 >
-                  {voiceStatus === "listening" ? (
-                    <Square className="h-3.5 w-3.5 fill-white" />
-                  ) : (
-                    <Mic className="h-4 w-4 text-indigo-600" />
-                  )}
-                </Button>
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={!input.trim() || isLoading}
-                  aria-label="Send message"
-                  title="Send"
-                  className="h-9 w-9 shrink-0"
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
+                  <Button
+                    type="button"
+                    variant={voiceStatus === "listening" ? "destructive" : "outline"}
+                    size="icon"
+                    onClick={() => startVoiceCapture("chat")}
+                    aria-label={
+                      voiceStatus === "listening"
+                        ? "Stop voice dictation"
+                        : "Voice dictation"
+                    }
+                    className="shrink-0"
+                  >
+                    {voiceStatus === "listening" ? (
+                      <Square className="h-3.5 w-3.5 fill-white" />
+                    ) : (
+                      <Mic className="h-4 w-4 text-indigo-600" />
+                    )}
+                  </Button>
+                </ActionTooltip>
+                <ActionTooltip label="Send message">
+                  <Button
+                    type="submit"
+                    size="icon"
+                    disabled={!input.trim() || isLoading}
+                    aria-label="Send message"
+                    className="h-9 w-9 shrink-0"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </ActionTooltip>
               </form>
             </div>
           )}

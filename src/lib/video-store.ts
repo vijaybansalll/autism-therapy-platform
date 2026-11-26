@@ -6,6 +6,8 @@ const STORAGE_ROOT = path.join(process.cwd(), "storage");
 const UPLOADS_DIR = path.join(STORAGE_ROOT, "uploads");
 const INDEX_FILE = path.join(STORAGE_ROOT, "videos.json");
 
+let cachedVideos: VideoRecord[] | null = null;
+
 async function ensureStorage(): Promise<void> {
   await fs.mkdir(UPLOADS_DIR, { recursive: true });
   try {
@@ -16,13 +18,16 @@ async function ensureStorage(): Promise<void> {
 }
 
 async function readIndex(): Promise<VideoRecord[]> {
+  if (cachedVideos) return cachedVideos;
   await ensureStorage();
   try {
     const raw = await fs.readFile(INDEX_FILE, "utf8");
     const parsed = JSON.parse(raw) as { videos?: VideoRecord[] };
-    return Array.isArray(parsed.videos) ? parsed.videos : [];
+    cachedVideos = Array.isArray(parsed.videos) ? parsed.videos : [];
+    return cachedVideos;
   } catch {
-    return [];
+    cachedVideos = [];
+    return cachedVideos;
   }
 }
 
@@ -31,6 +36,7 @@ async function writeIndex(videos: VideoRecord[]): Promise<void> {
   const tempFile = `${INDEX_FILE}.${Date.now()}.tmp`;
   await fs.writeFile(tempFile, JSON.stringify({ videos }, null, 2), "utf8");
   await fs.rename(tempFile, INDEX_FILE);
+  cachedVideos = videos;
 }
 
 export async function listVideos(options?: { publishedOnly?: boolean }): Promise<VideoRecord[]> {
@@ -39,6 +45,24 @@ export async function listVideos(options?: { publishedOnly?: boolean }): Promise
   return [...filtered].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
+}
+
+/**
+ * Strips heavy frame-telemetry base64 payloads not needed for UI rendering,
+ * keeping SSR/RSC navigation payloads small and fast.
+ */
+export async function listVideosForUI(options?: {
+  publishedOnly?: boolean;
+}): Promise<VideoRecord[]> {
+  const videos = await listVideos(options);
+  return videos.map((v) => ({
+    ...v,
+    sceneSamples: [],
+    chapters: v.chapters.map((c) => ({
+      ...c,
+      thumbnailDataUrl: undefined,
+    })),
+  }));
 }
 
 export async function getVideoById(id: string): Promise<VideoRecord | null> {
@@ -65,7 +89,7 @@ export function resolveVideoFilePath(storedFileName: string): string {
 }
 
 export async function createVideoRecord(record: VideoRecord): Promise<VideoRecord> {
-  const videos = await readIndex();
+  const videos = [...(await readIndex())];
   videos.unshift(record);
   await writeIndex(videos);
   return record;
@@ -75,7 +99,7 @@ export async function updateVideoRecord(
   id: string,
   updater: (current: VideoRecord) => VideoRecord
 ): Promise<VideoRecord | null> {
-  const videos = await readIndex();
+  const videos = [...(await readIndex())];
   const index = videos.findIndex((v) => v.id === id);
   if (index === -1) return null;
   const updated = updater(videos[index]);

@@ -1,6 +1,6 @@
 import { UserPortalClient } from "@/components/user/UserPortalClient";
 import { listPracticeSubmissions } from "@/lib/practice-store";
-import { listVideos } from "@/lib/video-store";
+import { listVideosForUI } from "@/lib/video-store";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export default async function UserHomePage(props: {
 }) {
   const searchParams = await props.searchParams;
   const [videos, submissions] = await Promise.all([
-    listVideos({ publishedOnly: true }),
+    listVideosForUI({ publishedOnly: true }),
     listPracticeSubmissions(),
   ]);
 

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { extractClientVideoTelemetry } from "@/lib/client-video-analyzer";
 import type { PracticeSubmission, VideoRecord } from "@/lib/types";
 import { formatTimestamp } from "@/lib/utils";
@@ -412,30 +413,33 @@ export function PracticePanel({
 
             {recordedFile && (
               <>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  aria-label="Retake"
-                  title="Retake"
-                  onClick={handleResetRecording}
-                  disabled={isSubmitting}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleSubmitPractice}
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-3.5 w-3.5" />
-                  )}
-                  Send &amp; Rate
-                </Button>
+                <ActionTooltip label="Retake practice video">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    aria-label="Retake"
+                    onClick={handleResetRecording}
+                    disabled={isSubmitting}
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </Button>
+                </ActionTooltip>
+                <ActionTooltip label="Send to Admin & compare with lesson">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSubmitPractice}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" />
+                    )}
+                    Send &amp; Rate
+                  </Button>
+                </ActionTooltip>
               </>
             )}
           </div>

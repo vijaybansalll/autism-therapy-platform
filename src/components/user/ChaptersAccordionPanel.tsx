@@ -10,6 +10,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { getRatingBadgeClasses, getRatingEmoji } from "@/lib/rating-ui";
 import type { Chapter, ChapterRating } from "@/lib/types";
 import { cn, formatTimestamp } from "@/lib/utils";
@@ -59,22 +60,23 @@ export function ChaptersAccordionPanel({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setAutoSync((prev) => !prev)}
-          title="Auto-sync steps with playback"
-          className={cn(
-            "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
-            autoSync
-              ? "border-indigo-200 bg-indigo-50 text-indigo-700"
-              : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-800"
-          )}
-        >
-          <RefreshCw
-            className={cn("h-3 w-3", autoSync && "text-indigo-600")}
-          />
-          Sync
-        </button>
+        <ActionTooltip label="Auto-sync steps with playback">
+          <button
+            type="button"
+            onClick={() => setAutoSync((prev) => !prev)}
+            className={cn(
+              "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
+              autoSync
+                ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-800"
+            )}
+          >
+            <RefreshCw
+              className={cn("h-3 w-3", autoSync && "text-indigo-600")}
+            />
+            Sync
+          </button>
+        </ActionTooltip>
       </div>
 
       <ScrollArea className="max-h-[460px] min-h-0 flex-1 p-3 lg:max-h-none">
@@ -149,15 +151,16 @@ export function ChaptersAccordionPanel({
                             {chapter.title}
                           </span>
                           {stepRating && (
-                            <span
-                              title={stepRating.rating}
-                              className={cn(
-                                "shrink-0 rounded-full border px-1.5 py-0.5 text-[11px] leading-none",
-                                getRatingBadgeClasses(stepRating.rating)
-                              )}
-                            >
-                              {getRatingEmoji(stepRating.rating)}
-                            </span>
+                            <ActionTooltip label={`Step rating: ${stepRating.rating}`}>
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded-full border px-1.5 py-0.5 text-[11px] leading-none",
+                                  getRatingBadgeClasses(stepRating.rating)
+                                )}
+                              >
+                                {getRatingEmoji(stepRating.rating)}
+                              </span>
+                            </ActionTooltip>
                           )}
                         </div>
                         <div className="mt-0.5 text-[11px] font-bold text-slate-500 tabular-nums">

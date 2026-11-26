@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import type { Chapter, VideoRecord } from "@/lib/types";
 import { cn, formatTimestamp } from "@/lib/utils";
 
@@ -340,54 +341,58 @@ export function VideoPlayerPanel({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={togglePlay}
-                aria-label={isPlaying ? "Pause" : "Play"}
-                title={isPlaying ? "Pause" : "Play"}
-                className="h-8 w-8 text-slate-950"
-              >
-                {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => handleSkip(-10)}
-                aria-label="Rewind 10s"
-                title="-10s"
-                className="h-8 w-8"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => handleSkip(10)}
-                aria-label="Forward 10s"
-                title="+10s"
-                className="h-8 w-8"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={toggleMute}
-                aria-label={isMuted ? "Unmute" : "Mute"}
-                title={isMuted ? "Unmute" : "Mute"}
-                className="h-8 w-8"
-              >
-                {isMuted ? (
-                  <VolumeX className="h-4 w-4 text-slate-400" />
-                ) : (
-                  <Volume2 className="h-4 w-4" />
-                )}
-              </Button>
+              <ActionTooltip label={isPlaying ? "Pause" : "Play"}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={togglePlay}
+                  aria-label={isPlaying ? "Pause" : "Play"}
+                  className="h-8 w-8 text-slate-950"
+                >
+                  {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                </Button>
+              </ActionTooltip>
+              <ActionTooltip label="Rewind 10s">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleSkip(-10)}
+                  aria-label="Rewind 10s"
+                  className="h-8 w-8"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+              </ActionTooltip>
+              <ActionTooltip label="Forward 10s">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleSkip(10)}
+                  aria-label="Forward 10s"
+                  className="h-8 w-8"
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                </Button>
+              </ActionTooltip>
+              <ActionTooltip label={isMuted ? "Unmute" : "Mute"}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleMute}
+                  aria-label={isMuted ? "Unmute" : "Mute"}
+                  className="h-8 w-8"
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-4 w-4 text-slate-400" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </ActionTooltip>
               <span className="ml-1 text-xs font-extrabold text-slate-800 tabular-nums">
                 {formatTimestamp(currentTime)}
                 <span className="font-medium text-slate-400">
@@ -398,25 +403,27 @@ export function VideoPlayerPanel({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={cycleSpeed}
-                title="Playback speed"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800 transition hover:bg-slate-100 tabular-nums cursor-pointer"
-              >
-                {playbackRate}x
-              </button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleFullscreen}
-                aria-label="Fullscreen"
-                title="Fullscreen"
-                className="h-8 w-8"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </Button>
+              <ActionTooltip label="Playback speed">
+                <button
+                  type="button"
+                  onClick={cycleSpeed}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800 transition hover:bg-slate-100 tabular-nums cursor-pointer"
+                >
+                  {playbackRate}x
+                </button>
+              </ActionTooltip>
+              <ActionTooltip label="Fullscreen">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleFullscreen}
+                  aria-label="Fullscreen"
+                  className="h-8 w-8"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </Button>
+              </ActionTooltip>
             </div>
           </div>
         </div>
@@ -428,40 +435,46 @@ export function VideoPlayerPanel({
           <h1 className="truncate text-base font-extrabold tracking-tight text-slate-950 sm:text-lg">
             {video.title}
           </h1>
-          <Badge variant="secondary" className="shrink-0 tabular-nums">
-            <Layers className="h-3 w-3 text-indigo-600" />
-            {video.chapters.length}
-          </Badge>
+          <ActionTooltip label={`${video.chapters.length} chapters`}>
+            <Badge variant="secondary" className="shrink-0 tabular-nums">
+              <Layers className="h-3 w-3 text-indigo-600" />
+              {video.chapters.length}
+            </Badge>
+          </ActionTooltip>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            disabled={!prevChapter}
-            aria-label="Previous step"
-            title="Previous step"
-            onClick={() => prevChapter && onSeek(prevChapter.startTime)}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            disabled={!nextChapter}
-            aria-label="Next step"
-            title="Next step"
-            onClick={() => nextChapter && onSeek(nextChapter.startTime)}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          {onStartPractice && (
-            <Button type="button" size="sm" onClick={onStartPractice}>
-              <Video className="h-3.5 w-3.5" />
-              Practice
+          <ActionTooltip label="Previous step">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={!prevChapter}
+              aria-label="Previous step"
+              onClick={() => prevChapter && onSeek(prevChapter.startTime)}
+            >
+              <ChevronLeft className="h-4 w-4" />
             </Button>
+          </ActionTooltip>
+          <ActionTooltip label="Next step">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={!nextChapter}
+              aria-label="Next step"
+              onClick={() => nextChapter && onSeek(nextChapter.startTime)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
+          {onStartPractice && (
+            <ActionTooltip label="Record practice & get rated">
+              <Button type="button" size="sm" onClick={onStartPractice}>
+                <Video className="h-3.5 w-3.5" />
+                Practice
+              </Button>
+            </ActionTooltip>
           )}
         </div>
       </div>

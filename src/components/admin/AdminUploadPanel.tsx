@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { extractClientVideoTelemetry } from "@/lib/client-video-analyzer";
 import type { VideoRecord } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
@@ -253,17 +254,18 @@ export function AdminUploadPanel({
               Upload Video
             </span>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isBusy}
-            onClick={handleGenerateSample}
-            title="Generate sample therapy video"
-          >
-            <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
-            Demo
-          </Button>
+          <ActionTooltip label="Generate & upload sample therapy video">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={handleGenerateSample}
+            >
+              <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
+              Demo
+            </Button>
+          </ActionTooltip>
         </div>
 
         {/* Interactive Dropzone */}
