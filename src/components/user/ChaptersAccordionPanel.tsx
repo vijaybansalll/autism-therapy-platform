@@ -52,10 +52,10 @@ export function ChaptersAccordionPanel({
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2">
           <ListVideo className="h-4 w-4 text-indigo-600" />
-          <h2 className="text-sm font-extrabold tracking-tight text-slate-950">
+          <h2 className="text-sm font-semibold tracking-tight text-slate-950">
             Steps
           </h2>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 tabular-nums">
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums">
             {chapters.length}
           </span>
         </div>
@@ -65,7 +65,7 @@ export function ChaptersAccordionPanel({
             type="button"
             onClick={() => setAutoSync((prev) => !prev)}
             className={cn(
-              "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
+              "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer",
               autoSync
                 ? "border-indigo-200 bg-indigo-50 text-indigo-700"
                 : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-800"
@@ -130,7 +130,7 @@ export function ChaptersAccordionPanel({
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <span
                         className={cn(
-                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold tabular-nums transition-colors",
+                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-semibold tabular-nums transition-colors",
                           isActive
                             ? "bg-indigo-600 text-white"
                             : isCompleted
@@ -147,7 +147,7 @@ export function ChaptersAccordionPanel({
 
                       <div className="min-w-0 flex-1 text-left">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-extrabold text-slate-950 sm:text-sm">
+                          <span className="truncate text-xs font-semibold text-slate-950 sm:text-sm">
                             {chapter.title}
                           </span>
                           {stepRating && (
@@ -163,7 +163,7 @@ export function ChaptersAccordionPanel({
                             </ActionTooltip>
                           )}
                         </div>
-                        <div className="mt-0.5 text-[11px] font-bold text-slate-500 tabular-nums">
+                        <div className="mt-0.5 text-[11px] font-semibold text-slate-500 tabular-nums">
                           {formatTimestamp(chapter.startTime)} –{" "}
                           {formatTimestamp(chapter.endTime)}
                         </div>
@@ -184,7 +184,7 @@ export function ChaptersAccordionPanel({
                             whileTap={{ scale: 0.97 }}
                             onClick={() => onSeek(bp.timestamp)}
                             className={cn(
-                              "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-bold transition cursor-pointer",
+                              "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-semibold transition cursor-pointer",
                               bpActive
                                 ? "border-indigo-400 bg-indigo-600 text-white"
                                 : "border-slate-200 bg-slate-50 text-slate-800 hover:border-indigo-300 hover:bg-indigo-50"

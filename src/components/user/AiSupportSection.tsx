@@ -559,7 +559,7 @@ export function AiSupportSection({
             </div>
             <h2
               id="ai-support-heading"
-              className="text-base font-extrabold tracking-tight text-slate-950"
+              className="text-base font-semibold tracking-tight text-slate-950"
             >
               AI Support
             </h2>
@@ -584,7 +584,7 @@ export function AiSupportSection({
                   type="button"
                   onClick={() => setMode(tab.id)}
                   className={cn(
-                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
                     active ? "text-slate-950" : "text-slate-500 hover:text-slate-800"
                   )}
                 >
@@ -699,7 +699,7 @@ export function AiSupportSection({
                   )}
 
                   {interimTranscript && (
-                    <p className="mt-2 max-w-xs text-xs font-bold text-slate-700">
+                    <p className="mt-2 max-w-xs text-xs font-semibold text-slate-700">
                       &ldquo;{interimTranscript}&rdquo;
                     </p>
                   )}
@@ -713,7 +713,7 @@ export function AiSupportSection({
                   )}
 
                   {voiceNotice && (
-                    <p className="mt-2 max-w-xs text-xs font-bold text-amber-700">
+                    <p className="mt-2 max-w-xs text-xs font-semibold text-amber-700">
                       {voiceNotice}
                     </p>
                   )}
@@ -741,7 +741,7 @@ export function AiSupportSection({
                                 key={`${msg.id}-vc-${idx}`}
                                 type="button"
                                 onClick={() => onSeek(c.timestamp)}
-                                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
+                                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
                               >
                                 {formatTimestamp(c.timestamp)}
                               </button>
@@ -798,7 +798,7 @@ export function AiSupportSection({
                               key={`${msg.id}-cite-${idx}`}
                               type="button"
                               onClick={() => onSeek(c.timestamp)}
-                              className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
+                              className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
                             >
                               {formatTimestamp(c.timestamp)}
                             </button>
@@ -814,7 +814,7 @@ export function AiSupportSection({
                             key={q}
                             type="button"
                             onClick={() => sendMessage(q, "text")}
-                            className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
+                            className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
                           >
                             {q}
                           </button>
@@ -846,7 +846,7 @@ export function AiSupportSection({
                     key={prompt}
                     type="button"
                     onClick={() => sendMessage(prompt, "voice")}
-                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
+                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
                   >
                     {prompt}
                   </button>
@@ -859,7 +859,7 @@ export function AiSupportSection({
                     type="button"
                     onClick={() => setAutoSpeak((v) => !v)}
                     aria-label="Toggle auto speak"
-                    className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 cursor-pointer"
+                    className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 cursor-pointer"
                   >
                     {autoSpeak ? (
                       <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
@@ -892,7 +892,7 @@ export function AiSupportSection({
           ) : (
             <div className="space-y-1.5">
               {voiceNotice && (
-                <p className="px-1 text-[11px] font-bold text-amber-700">
+                <p className="px-1 text-[11px] font-semibold text-amber-700">
                   {voiceNotice}
                 </p>
               )}

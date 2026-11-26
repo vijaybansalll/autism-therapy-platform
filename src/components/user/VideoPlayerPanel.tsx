@@ -230,7 +230,7 @@ export function VideoPlayerPanel({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18 }}
-                className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-slate-950 shadow-md"
+                className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-950 shadow-md"
               >
                 <span className="h-2 w-2 rounded-full bg-indigo-600" />
                 <span className="text-indigo-600 tabular-nums">
@@ -267,7 +267,7 @@ export function VideoPlayerPanel({
             {hoveredPin && (
               <div
                 style={{ left: `${Math.min(92, Math.max(8, hoveredPin.percent))}%` }}
-                className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-0.5 text-[11px] font-bold text-white shadow-md"
+                className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-0.5 text-[11px] font-semibold text-white shadow-md"
               >
                 <span className="text-indigo-300 tabular-nums">
                   {formatTimestamp(hoveredPin.time)}
@@ -393,7 +393,7 @@ export function VideoPlayerPanel({
                   )}
                 </Button>
               </ActionTooltip>
-              <span className="ml-1 text-xs font-extrabold text-slate-800 tabular-nums">
+              <span className="ml-1 text-xs font-semibold text-slate-800 tabular-nums">
                 {formatTimestamp(currentTime)}
                 <span className="font-medium text-slate-400">
                   {" "}
@@ -407,7 +407,7 @@ export function VideoPlayerPanel({
                 <button
                   type="button"
                   onClick={cycleSpeed}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800 transition hover:bg-slate-100 tabular-nums cursor-pointer"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 tabular-nums cursor-pointer"
                 >
                   {playbackRate}x
                 </button>
@@ -432,7 +432,7 @@ export function VideoPlayerPanel({
       {/* Minimal Icon-First Title Bar */}
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
         <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="truncate text-base font-extrabold tracking-tight text-slate-950 sm:text-lg">
+          <h1 className="truncate text-base font-semibold tracking-tight text-slate-950 sm:text-lg">
             {video.title}
           </h1>
           <ActionTooltip label={`${video.chapters.length} chapters`}>

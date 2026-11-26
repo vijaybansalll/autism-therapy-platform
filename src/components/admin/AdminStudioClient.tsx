@@ -468,7 +468,7 @@ export function AdminStudioClient({
                     setSavedNotice(null);
                   }}
                   className={cn(
-                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition-colors cursor-pointer sm:text-sm",
+                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer sm:text-sm",
                     active ? "text-slate-950" : "text-slate-500 hover:text-slate-800"
                   )}
                 >
@@ -497,7 +497,7 @@ export function AdminStudioClient({
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800"
+            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
           >
             <span className="flex items-center gap-1.5">
               <Check className="h-4 w-4 text-emerald-600" />
@@ -537,7 +537,7 @@ export function AdminStudioClient({
 
                 <Card className="border-slate-200 bg-white">
                   <CardHeader className="flex flex-row items-center justify-between pb-3">
-                    <CardTitle className="flex items-center gap-2 text-sm font-extrabold">
+                    <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                       <Film className="h-4 w-4 text-indigo-600" />
                       Lessons
                     </CardTitle>
@@ -566,7 +566,7 @@ export function AdminStudioClient({
                               )}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="truncate text-xs font-extrabold text-slate-950 sm:text-sm">
+                                <span className="truncate text-xs font-semibold text-slate-950 sm:text-sm">
                                   {video.title}
                                 </span>
                                 <span
@@ -576,7 +576,7 @@ export function AdminStudioClient({
                                   )}
                                 />
                               </div>
-                              <div className="mt-1 flex items-center gap-2 text-[11px] font-bold text-slate-500 tabular-nums">
+                              <div className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-slate-500 tabular-nums">
                                 <span className="flex items-center gap-1">
                                   <Clock className="h-3 w-3" />
                                   {formatTimestamp(video.duration)}
@@ -596,7 +596,7 @@ export function AdminStudioClient({
                 <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <Layers className="h-4 w-4 shrink-0 text-indigo-600" />
-                    <CardTitle className="truncate text-sm font-extrabold sm:text-base">
+                    <CardTitle className="truncate text-sm font-semibold sm:text-base">
                       {selectedVideo.title}
                     </CardTitle>
                     <Badge
@@ -732,7 +732,7 @@ export function AdminStudioClient({
                               <Badge variant="default" className="tabular-nums">
                                 {String(chapter.index).padStart(2, "0")}
                               </Badge>
-                              <span className="text-xs font-bold text-slate-500 tabular-nums">
+                              <span className="text-xs font-semibold text-slate-500 tabular-nums">
                                 {formatTimestamp(chapter.startTime)} –{" "}
                                 {formatTimestamp(chapter.endTime)}
                               </span>
@@ -741,7 +741,7 @@ export function AdminStudioClient({
                               <button
                                 type="button"
                                 onClick={() => addBreakpoint(chapter)}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                                 <Flag className="h-3 w-3" />
@@ -755,14 +755,14 @@ export function AdminStudioClient({
                               updateChapterTitle(chapter.id, e.target.value)
                             }
                             aria-label={`Step ${chapter.index} title`}
-                            className="h-9 bg-white text-xs font-bold sm:text-sm"
+                            className="h-9 bg-white text-xs font-semibold sm:text-sm"
                           />
 
                           <div className="mt-2.5 flex flex-wrap gap-1.5">
                             {chapter.breakpoints.map((bp) => (
                               <div
                                 key={bp.id}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-800"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800"
                               >
                                 <Flag className="h-3 w-3 text-indigo-600" />
                                 <span className="tabular-nums text-indigo-600">
@@ -824,7 +824,7 @@ export function AdminStudioClient({
                 <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-200 py-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <Video className="h-4 w-4 shrink-0 text-indigo-600" />
-                    <CardTitle className="truncate text-sm font-extrabold">
+                    <CardTitle className="truncate text-sm font-semibold">
                       {selectedPractice
                         ? `${selectedPractice.learnerName} · ${selectedPractice.videoTitle}`
                         : "Review Video"}
@@ -871,7 +871,7 @@ export function AdminStudioClient({
                         value={selectedPractice?.id || ""}
                         onChange={(e) => setSelectedPracticeId(e.target.value)}
                         aria-label="Select practice recording"
-                        className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-extrabold text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                       >
                         {submissions.map((sub) => (
                           <option key={sub.id} value={sub.id}>
@@ -880,7 +880,7 @@ export function AdminStudioClient({
                         ))}
                       </select>
                     ) : (
-                      <CardTitle className="truncate text-sm font-extrabold">
+                      <CardTitle className="truncate text-sm font-semibold">
                         {selectedPractice ? selectedPractice.learnerName : "Review"}
                       </CardTitle>
                     )}
@@ -941,7 +941,7 @@ export function AdminStudioClient({
                         </div>
                         <span
                           className={cn(
-                            "shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase",
+                            "shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase",
                             getRatingBadgeClasses(selectedPractice.overallRating)
                           )}
                         >
@@ -962,10 +962,10 @@ export function AdminStudioClient({
                               className="flex items-center justify-between gap-2 py-2.5"
                             >
                               <div className="flex min-w-0 items-center gap-2">
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[10px] font-extrabold text-slate-700 tabular-nums">
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[10px] font-semibold text-slate-700 tabular-nums">
                                   {String(cr.chapterIndex).padStart(2, "0")}
                                 </span>
-                                <span className="truncate text-xs font-bold text-slate-900">
+                                <span className="truncate text-xs font-semibold text-slate-900">
                                   {cr.chapterTitle}
                                 </span>
                               </div>
@@ -1009,7 +1009,7 @@ export function AdminStudioClient({
                           onChange={(e) => setAdminNote(e.target.value)}
                           placeholder="Note..."
                           aria-label="Therapist note"
-                          className="h-9 pl-8 text-xs font-bold"
+                          className="h-9 pl-8 text-xs font-semibold"
                         />
                       </div>
                     </div>
@@ -1030,7 +1030,7 @@ export function AdminStudioClient({
               <History className="h-4 w-4 text-indigo-600" />
               <CardTitle
                 id="uploaded-therapies-history"
-                className="text-sm font-extrabold sm:text-base"
+                className="text-sm font-semibold sm:text-base"
               >
                 Uploaded Therapies History
               </CardTitle>
@@ -1047,7 +1047,7 @@ export function AdminStudioClient({
                   onChange={(e) => setHistoryQuery(e.target.value)}
                   placeholder="Filter..."
                   aria-label="Filter uploaded therapies"
-                  className="h-8 pl-8 text-xs font-bold"
+                  className="h-8 pl-8 text-xs font-semibold"
                 />
               </div>
               <Button
@@ -1074,7 +1074,7 @@ export function AdminStudioClient({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <th className="px-4 py-3">Video</th>
                       <th className="px-3 py-3">Category</th>
                       <th className="px-3 py-3">Uploaded</th>
@@ -1120,10 +1120,10 @@ export function AdminStudioClient({
                                   value={editRowTitle}
                                   onChange={(e) => setEditRowTitle(e.target.value)}
                                   aria-label="Edit title"
-                                  className="h-8 min-w-[160px] text-xs font-bold"
+                                  className="h-8 min-w-[160px] text-xs font-semibold"
                                 />
                               ) : (
-                                <span className="max-w-[200px] truncate font-extrabold text-slate-950">
+                                <span className="max-w-[200px] truncate font-semibold text-slate-950">
                                   {video.title}
                                 </span>
                               )}
@@ -1137,7 +1137,7 @@ export function AdminStudioClient({
                                 value={editRowCategory}
                                 onChange={(e) => setEditRowCategory(e.target.value)}
                                 aria-label="Edit category"
-                                className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold text-slate-950"
+                                className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-950"
                               >
                                 {HISTORY_CATEGORIES.map((cat) => (
                                   <option key={cat} value={cat}>
@@ -1153,18 +1153,18 @@ export function AdminStudioClient({
                           </td>
 
                           {/* Uploaded Timestamp */}
-                          <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-500 tabular-nums">
+                          <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-500 tabular-nums">
                             {formatUploadDate(video.createdAt)}
                           </td>
 
                           {/* Duration & File Size */}
-                          <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-600 tabular-nums">
+                          <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-600 tabular-nums">
                             {formatTimestamp(video.duration)} ·{" "}
                             {formatBytes(video.fileSize)}
                           </td>
 
                           {/* Chapters & Breakpoints */}
-                          <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-700 tabular-nums">
+                          <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-700 tabular-nums">
                             <span className="inline-flex items-center gap-1 mr-2">
                               <Layers className="h-3 w-3 text-indigo-600" />
                               {video.chapters.length}
@@ -1182,7 +1182,7 @@ export function AdminStudioClient({
                                 type="button"
                                 onClick={() => setEditRowPublished((p) => !p)}
                                 className={cn(
-                                  "rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase cursor-pointer",
+                                  "rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase cursor-pointer",
                                   editRowPublished
                                     ? "border-emerald-300 bg-emerald-50 text-emerald-700"
                                     : "border-slate-300 bg-slate-100 text-slate-600"
@@ -1372,7 +1372,7 @@ export function AdminStudioClient({
                 <History className="h-4 w-4 text-indigo-600" />
                 <CardTitle
                   id="practice-submissions-history"
-                  className="text-sm font-extrabold sm:text-base"
+                  className="text-sm font-semibold sm:text-base"
                 >
                   Practice Submissions History
                 </CardTitle>
@@ -1388,7 +1388,7 @@ export function AdminStudioClient({
                   onChange={(e) => setPracticeQuery(e.target.value)}
                   placeholder="Filter..."
                   aria-label="Filter practice submissions"
-                  className="h-8 pl-8 text-xs font-bold"
+                  className="h-8 pl-8 text-xs font-semibold"
                 />
               </div>
             </CardHeader>
@@ -1402,7 +1402,7 @@ export function AdminStudioClient({
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         <th className="px-4 py-3">Learner</th>
                         <th className="px-3 py-3">Lesson</th>
                         <th className="px-3 py-3">Submitted</th>
@@ -1425,23 +1425,23 @@ export function AdminStudioClient({
                               sub.id === selectedPractice?.id && "bg-indigo-50/30"
                             )}
                           >
-                            <td className="px-4 py-3 font-extrabold text-slate-950">
+                            <td className="px-4 py-3 font-semibold text-slate-950">
                               {sub.learnerName}
                             </td>
-                            <td className="max-w-[180px] truncate px-3 py-3 font-bold text-slate-700">
+                            <td className="max-w-[180px] truncate px-3 py-3 font-semibold text-slate-700">
                               {sub.videoTitle}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-500 tabular-nums">
+                            <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-500 tabular-nums">
                               {formatUploadDate(sub.createdAt)}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-600 tabular-nums">
+                            <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-600 tabular-nums">
                               {formatTimestamp(sub.duration)} ·{" "}
                               {formatBytes(sub.fileSize)}
                             </td>
                             <td className="px-3 py-3">
                               <span
                                 className={cn(
-                                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase",
+                                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
                                   getRatingBadgeClasses(sub.overallRating)
                                 )}
                               >
@@ -1457,7 +1457,7 @@ export function AdminStudioClient({
                                     setEditPracticeNote(e.target.value)
                                   }
                                   aria-label="Edit therapist note"
-                                  className="h-8 min-w-[160px] text-xs font-bold"
+                                  className="h-8 min-w-[160px] text-xs font-semibold"
                                 />
                               ) : (
                                 <span className="block max-w-[180px] truncate font-medium text-slate-500">

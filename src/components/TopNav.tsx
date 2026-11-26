@@ -49,7 +49,7 @@ export function TopNav() {
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-white shadow-sm">
             <Film className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
           </div>
-          <span className="text-base font-extrabold tracking-tight text-slate-950">
+          <span className="text-base font-semibold tracking-tight text-slate-950">
             KindStep
           </span>
         </Link>
@@ -71,7 +71,7 @@ export function TopNav() {
                 prefetch
                 onClick={() => setPendingHref(item.href)}
                 className={cn(
-                  "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition-colors sm:text-sm",
+                  "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:text-sm",
                   active ? "text-slate-950" : "text-slate-500 hover:text-slate-800"
                 )}
               >

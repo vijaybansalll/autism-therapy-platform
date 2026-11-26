@@ -71,7 +71,7 @@ async function createSamplePracticeFile(): Promise<File> {
       ctx.fill();
 
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 20px sans-serif";
+      ctx.font = "600 20px sans-serif";
       ctx.fillText(`STEP ${step}`, 36, 64);
 
       requestAnimationFrame(draw);
@@ -387,7 +387,7 @@ export function PracticePanel({
               onChange={(e) => setLearnerName(e.target.value)}
               placeholder="Name"
               aria-label="Child name"
-              className="h-9 pl-8 text-xs font-bold"
+              className="h-9 pl-8 text-xs font-semibold"
             />
           </div>
 
@@ -446,7 +446,7 @@ export function PracticePanel({
         </div>
 
         {error && (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
             {error}
           </p>
         )}

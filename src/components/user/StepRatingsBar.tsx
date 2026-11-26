@@ -71,7 +71,7 @@ export function StepRatingsBar({ submission, isComparing }: StepRatingsBarProps)
 
         <span
           className={cn(
-            "shrink-0 rounded-full border px-3 py-0.5 text-xs font-extrabold uppercase",
+            "shrink-0 rounded-full border px-3 py-0.5 text-xs font-semibold uppercase",
             getRatingBadgeClasses(submission.overallRating)
           )}
         >

@@ -83,7 +83,7 @@ async function createSampleDemoVideoFile(): Promise<File> {
       ctx.fill();
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 26px sans-serif";
+      ctx.font = "600 26px sans-serif";
       ctx.fillText(scene.label, 48, 150);
 
       requestAnimationFrame(draw);
@@ -250,7 +250,7 @@ export function AdminUploadPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <UploadCloud className={cn("text-indigo-600", isHero ? "h-5 w-5" : "h-4 w-4")} />
-            <span className={cn("font-extrabold text-slate-950", isHero ? "text-base" : "text-sm")}>
+            <span className={cn("font-semibold text-slate-950", isHero ? "text-base" : "text-sm")}>
               Upload Video
             </span>
           </div>
@@ -330,15 +330,15 @@ export function AdminUploadPanel({
           <div className={cn("min-w-0", isHero ? "space-y-1" : "flex-1 text-left")}>
             {selectedFile ? (
               <>
-                <p className={cn("truncate font-extrabold text-slate-950", isHero ? "text-sm" : "text-xs")}>
+                <p className={cn("truncate font-semibold text-slate-950", isHero ? "text-sm" : "text-xs")}>
                   {selectedFile.name}
                 </p>
-                <p className="text-xs font-bold text-slate-500">
+                <p className="text-xs font-semibold text-slate-500">
                   {formatBytes(selectedFile.size)}
                 </p>
               </>
             ) : (
-              <p className={cn("font-bold text-slate-600", isHero ? "text-sm" : "text-xs")}>
+              <p className={cn("font-semibold text-slate-600", isHero ? "text-sm" : "text-xs")}>
                 Drop video or <span className="text-indigo-600">browse</span>
               </p>
             )}
@@ -354,7 +354,7 @@ export function AdminUploadPanel({
               placeholder="Title"
               aria-label="Lesson title"
               disabled={isBusy}
-              className={cn("pl-8 font-bold", isHero ? "h-10 text-sm" : "h-9 text-xs")}
+              className={cn("pl-8 font-semibold", isHero ? "h-10 text-sm" : "h-9 text-xs")}
             />
           </div>
 
@@ -383,7 +383,7 @@ export function AdminUploadPanel({
               exit={{ opacity: 0, height: 0 }}
               className="space-y-2.5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3.5"
             >
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
                 <span className="flex items-center gap-1.5">
                   {stage === "done" ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -419,7 +419,7 @@ export function AdminUploadPanel({
         </AnimatePresence>
 
         {errorMessage && (
-          <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+          <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
             {errorMessage}
           </p>
         )}

@@ -92,7 +92,7 @@ export function UserPortalClient({
             >
               <UploadCloud className="h-7 w-7" />
             </motion.div>
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-950">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-950">
               No Lessons Yet
             </h1>
             <Link href="/admin">
@@ -128,7 +128,7 @@ export function UserPortalClient({
                   type="button"
                   onClick={() => handleSelectVideo(vid.id)}
                   className={cn(
-                    "flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer",
+                    "flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer",
                     active
                       ? "border-slate-950 bg-slate-950 text-white"
                       : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
@@ -143,7 +143,7 @@ export function UserPortalClient({
             })}
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-500">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
             <Film className="h-4 w-4 text-indigo-600" />
           </div>
         )}
