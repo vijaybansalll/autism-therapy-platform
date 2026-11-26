@@ -17,7 +17,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen bg-slate-50 text-slate-950 antialiased selection:bg-indigo-100 selection:text-indigo-900">
         <TopNav />
-        <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-0 sm:px-6 lg:px-8">
           {children}
         </main>
       </body>

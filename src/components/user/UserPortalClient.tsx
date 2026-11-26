@@ -114,7 +114,7 @@ export function UserPortalClient({
     ) ?? selectedVideo.chapters[0];
 
   return (
-    <div className="space-y-5 pb-10">
+    <div className="space-y-5 pb-0">
       {/* Top Controls Bar: Lesson Switcher + Watch / Practice Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {videos.length > 1 ? (

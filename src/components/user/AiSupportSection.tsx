@@ -16,8 +16,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChatMessage, SupportCitation, VideoRecord } from "@/lib/types";
@@ -224,7 +223,7 @@ export function AiSupportSection({
         setIsLoading(false);
       }
     },
-    [autoSpeak, currentTime, isLoading, messages, speakText, video.id]
+    [autoSpeak, currentTime, isLoading, messages, speakText, video.id],
   );
 
   const toggleVoiceCapture = () => {
@@ -277,7 +276,7 @@ export function AiSupportSection({
     recognition.onerror = (event) => {
       setVoiceStatus("idle");
       setVoiceNotice(
-        event.error === "not-allowed" ? "Mic denied." : "Audio capture failed."
+        event.error === "not-allowed" ? "Mic denied." : "Audio capture failed.",
       );
     };
 
@@ -297,72 +296,78 @@ export function AiSupportSection({
   };
 
   return (
-    <section aria-labelledby="ai-support-heading" className="mt-6">
-      <Card className="border-slate-200 bg-white">
-        <CardContent className="p-4 sm:p-5">
-          {/* Minimal Icon-First Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-950 text-white">
-                <Bot className="h-4 w-4" />
-              </div>
-              <h2
-                id="ai-support-heading"
-                className="text-base font-extrabold tracking-tight text-slate-950"
-              >
-                AI Support
-              </h2>
-              <Badge variant="default" className="tabular-nums">
-                <Clock className="h-3 w-3" />
-                {formatTimestamp(currentTime)}
-              </Badge>
+    <section
+      aria-labelledby="ai-support-heading"
+      className="sticky top-14 z-30 mt-6 h-[calc(100dvh-3.5rem)] min-h-[480px] pb-3">
+      <Card className="flex h-full flex-col overflow-hidden border-slate-200 bg-white shadow-sm">
+        {/* Sticky AI Support Header */}
+        <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur-md sm:px-5">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-950 text-white">
+              <Bot className="h-4 w-4" />
             </div>
-
-            <div className="relative inline-flex rounded-full border border-slate-200 bg-slate-100 p-1">
-              {(
-                [
-                  { id: "chat", label: "Chat", icon: MessageSquare },
-                  { id: "voice", label: "Voice", icon: AudioLines },
-                ] as const
-              ).map((tab) => {
-                const active = mode === tab.id;
-                const Icon = tab.icon;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setMode(tab.id)}
-                    className={cn(
-                      "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition-colors cursor-pointer",
-                      active ? "text-slate-950" : "text-slate-500 hover:text-slate-800"
-                    )}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="ai-support-mode-pill"
-                        transition={{ type: "spring", stiffness: 450, damping: 34 }}
-                        className="absolute inset-0 -z-10 rounded-full bg-white shadow-sm ring-1 ring-slate-200"
-                      />
-                    )}
-                    <Icon className="h-3.5 w-3.5" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <h2
+              id="ai-support-heading"
+              className="text-base font-extrabold tracking-tight text-slate-950">
+              AI Support
+            </h2>
+            <Badge variant="default" className="tabular-nums">
+              <Clock className="h-3 w-3" />
+              {formatTimestamp(currentTime)}
+            </Badge>
           </div>
 
+          <div className="relative inline-flex rounded-full border border-slate-200 bg-slate-100 p-1">
+            {(
+              [
+                { id: "chat", label: "Chat", icon: MessageSquare },
+                { id: "voice", label: "Voice", icon: AudioLines },
+              ] as const
+            ).map((tab) => {
+              const active = mode === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMode(tab.id)}
+                  className={cn(
+                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                    active
+                      ? "text-slate-950"
+                      : "text-slate-500 hover:text-slate-800",
+                  )}>
+                  {active && (
+                    <motion.span
+                      layoutId="ai-support-mode-pill"
+                      transition={{
+                        type: "spring",
+                        stiffness: 450,
+                        damping: 34,
+                      }}
+                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-sm ring-1 ring-slate-200"
+                    />
+                  )}
+                  <Icon className="h-3.5 w-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        {/* Scrollable Full-Height Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
           <AnimatePresence mode="wait">
             {mode === "voice" ? (
               <motion.div
-                key="voice-panel"
+                key="voice-body"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18 }}
-                className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12"
-              >
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center lg:col-span-5">
+                className="grid h-full grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center lg:col-span-5">
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.06 }}
@@ -370,35 +375,35 @@ export function AiSupportSection({
                     onClick={toggleVoiceCapture}
                     aria-label="Toggle voice support"
                     className={cn(
-                      "flex h-20 w-20 items-center justify-center rounded-full border-2 shadow-sm cursor-pointer",
+                      "flex h-24 w-24 items-center justify-center rounded-full border-2 shadow-sm cursor-pointer",
                       voiceStatus === "listening"
                         ? "border-rose-500 bg-rose-50 text-rose-600"
                         : voiceStatus === "speaking"
                           ? "border-indigo-500 bg-indigo-50 text-indigo-600"
-                          : "border-slate-300 bg-white text-slate-950"
-                    )}
-                  >
+                          : "border-slate-300 bg-slate-50 text-slate-950",
+                    )}>
                     {voiceStatus === "thinking" ? (
-                      <Loader2 className="h-7 w-7 animate-spin" />
+                      <Loader2 className="h-8 w-8 animate-spin" />
                     ) : voiceStatus === "listening" ? (
-                      <MicOff className="h-7 w-7" />
+                      <MicOff className="h-8 w-8" />
                     ) : voiceStatus === "speaking" ? (
-                      <Volume2 className="h-7 w-7" />
+                      <Volume2 className="h-8 w-8" />
                     ) : (
-                      <Mic className="h-7 w-7" />
+                      <Mic className="h-8 w-8" />
                     )}
                   </motion.button>
 
-                  <div className="my-3 flex h-8 items-center justify-center gap-1.5">
+                  <div className="my-4 flex h-9 items-center justify-center gap-1.5">
                     {VOICE_BARS.map((heightFactor, idx) => (
                       <motion.span
                         key={idx}
                         animate={{
                           height:
-                            voiceStatus === "listening" || voiceStatus === "speaking"
+                            voiceStatus === "listening" ||
+                            voiceStatus === "speaking"
                               ? [
                                   `${Math.round(heightFactor * 12)}px`,
-                                  `${Math.round(heightFactor * 30)}px`,
+                                  `${Math.round(heightFactor * 34)}px`,
                                   `${Math.round(heightFactor * 10)}px`,
                                 ]
                               : "6px",
@@ -409,12 +414,12 @@ export function AiSupportSection({
                           delay: idx * 0.06,
                         }}
                         className={cn(
-                          "w-1 rounded-full",
+                          "w-1.5 rounded-full",
                           voiceStatus === "listening"
                             ? "bg-rose-500"
                             : voiceStatus === "speaking"
                               ? "bg-indigo-600"
-                              : "bg-slate-300"
+                              : "bg-slate-300",
                         )}
                       />
                     ))}
@@ -432,28 +437,6 @@ export function AiSupportSection({
                     </p>
                   )}
 
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAutoSpeak((v) => !v)}
-                      aria-label="Toggle auto speak"
-                      title={autoSpeak ? "Auto-speak On" : "Auto-speak Off"}
-                      className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 cursor-pointer"
-                    >
-                      {autoSpeak ? (
-                        <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
-                      ) : (
-                        <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-                      )}
-                      {autoSpeak ? "On" : "Off"}
-                    </button>
-                    {voiceStatus === "speaking" && (
-                      <Button type="button" variant="outline" size="sm" onClick={stopSpeaking}>
-                        Stop
-                      </Button>
-                    )}
-                  </div>
-
                   {voiceNotice && (
                     <p className="mt-2 text-xs font-bold text-amber-700">
                       {voiceNotice}
@@ -461,186 +444,215 @@ export function AiSupportSection({
                   )}
                 </div>
 
-                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 lg:col-span-7">
-                  <ScrollArea className="h-[210px] pr-2">
-                    <div className="space-y-2.5">
-                      {messages.map((msg) => (
-                        <div
-                          key={msg.id}
-                          className={cn(
-                            "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm",
-                            msg.role === "user"
-                              ? "ml-8 bg-slate-950 font-medium text-white"
-                              : "mr-4 border border-slate-200 bg-white font-medium text-slate-800"
-                          )}
-                        >
-                          <p className="whitespace-pre-line leading-relaxed">
-                            {msg.content.replace(/\*\*/g, "")}
-                          </p>
-                          {msg.citations && msg.citations.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {msg.citations.map((c, idx) => (
-                                <button
-                                  key={`${msg.id}-vc-${idx}`}
-                                  type="button"
-                                  onClick={() => onSeek(c.timestamp)}
-                                  className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
-                                >
-                                  {formatTimestamp(c.timestamp)}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                      {isLoading && (
-                        <div className="mr-4 space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-                          <Skeleton className="h-3 w-3/4" />
-                          <Skeleton className="h-3 w-1/2" />
-                        </div>
-                      )}
-                      <div ref={bottomRef} />
-                    </div>
-                  </ScrollArea>
-
-                  <div className="flex flex-wrap gap-1.5 border-t border-slate-200 pt-2.5">
-                    {["Summarize", "Current step", "Breakpoints"].map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => sendMessage(prompt, "voice")}
-                        className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
-                      >
-                        {prompt}
-                      </button>
+                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-7">
+                  <div className="space-y-3">
+                    {messages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={cn(
+                          "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm",
+                          msg.role === "user"
+                            ? "ml-8 bg-slate-950 font-medium text-white"
+                            : "mr-4 border border-slate-200 bg-slate-50 font-medium text-slate-800",
+                        )}>
+                        <p className="whitespace-pre-line leading-relaxed">
+                          {msg.content.replace(/\*\*/g, "")}
+                        </p>
+                        {msg.citations && msg.citations.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {msg.citations.map((c, idx) => (
+                              <button
+                                key={`${msg.id}-vc-${idx}`}
+                                type="button"
+                                onClick={() => onSeek(c.timestamp)}
+                                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums">
+                                {formatTimestamp(c.timestamp)}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     ))}
+                    {isLoading && (
+                      <div className="mr-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <Skeleton className="h-3 w-3/4" />
+                        <Skeleton className="h-3 w-1/2" />
+                      </div>
+                    )}
+                    <div ref={bottomRef} />
                   </div>
                 </div>
               </motion.div>
             ) : (
               <motion.div
-                key="chat-panel"
+                key="chat-body"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18 }}
-                className="mt-4 flex flex-col gap-3"
-              >
-                <ScrollArea className="h-[240px] rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                  <div className="space-y-3">
-                    {messages.map((msg) => (
-                      <motion.div
-                        key={msg.id}
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className={cn(
-                          "flex flex-col gap-1.5",
-                          msg.role === "user" ? "items-end" : "items-start"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed sm:max-w-[75%] sm:text-sm",
-                            msg.role === "user"
-                              ? "bg-slate-950 font-medium text-white"
-                              : "border border-slate-200 bg-white font-medium text-slate-800 shadow-xs"
-                          )}
-                        >
-                          <div className="whitespace-pre-line">
-                            {msg.content.replace(/\*\*/g, "")}
-                          </div>
+                className="space-y-3">
+                {messages.map((msg) => (
+                  <motion.div
+                    key={msg.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className={cn(
+                      "flex flex-col gap-1.5",
+                      msg.role === "user" ? "items-end" : "items-start",
+                    )}>
+                    <div
+                      className={cn(
+                        "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed sm:max-w-[75%] sm:text-sm",
+                        msg.role === "user"
+                          ? "bg-slate-950 font-medium text-white"
+                          : "border border-slate-200 bg-white font-medium text-slate-800 shadow-xs",
+                      )}>
+                      <div className="whitespace-pre-line">
+                        {msg.content.replace(/\*\*/g, "")}
+                      </div>
 
-                          {msg.citations && msg.citations.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
-                              {msg.citations.map((c, idx) => (
-                                <button
-                                  key={`${msg.id}-cite-${idx}`}
-                                  type="button"
-                                  onClick={() => onSeek(c.timestamp)}
-                                  className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
-                                >
-                                  {formatTimestamp(c.timestamp)}
-                                </button>
-                              ))}
-                            </div>
-                          )}
+                      {msg.citations && msg.citations.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+                          {msg.citations.map((c, idx) => (
+                            <button
+                              key={`${msg.id}-cite-${idx}`}
+                              type="button"
+                              onClick={() => onSeek(c.timestamp)}
+                              className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums">
+                              {formatTimestamp(c.timestamp)}
+                            </button>
+                          ))}
                         </div>
+                      )}
+                    </div>
 
-                        {msg.followUps && msg.followUps.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {msg.followUps.map((q) => (
-                              <button
-                                key={q}
-                                type="button"
-                                onClick={() => sendMessage(q, "text")}
-                                className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
-                              >
-                                {q}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </motion.div>
-                    ))}
-
-                    {isLoading && (
-                      <div className="max-w-[65%] space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5">
-                        <Skeleton className="h-3 w-48" />
-                        <Skeleton className="h-3 w-32" />
+                    {msg.followUps && msg.followUps.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {msg.followUps.map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            onClick={() => sendMessage(q, "text")}
+                            className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer">
+                            {q}
+                          </button>
+                        ))}
                       </div>
                     )}
-                    <div ref={bottomRef} />
-                  </div>
-                </ScrollArea>
+                  </motion.div>
+                ))}
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    sendMessage(input, "text");
-                  }}
-                  className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500"
-                >
-                  <Textarea
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        sendMessage(input, "text");
-                      }
-                    }}
-                    placeholder="Ask..."
-                    className="min-h-[40px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm focus-visible:ring-0"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => {
-                      setMode("voice");
-                      toggleVoiceCapture();
-                    }}
-                    aria-label="Voice input"
-                    title="Voice input"
-                    className="shrink-0"
-                  >
-                    <Mic className="h-4 w-4 text-indigo-600" />
-                  </Button>
-                  <Button
-                    type="submit"
-                    size="icon"
-                    disabled={!input.trim() || isLoading}
-                    aria-label="Send message"
-                    title="Send"
-                    className="h-9 w-9 shrink-0"
-                  >
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </form>
+                {isLoading && (
+                  <div className="max-w-[65%] space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5">
+                    <Skeleton className="h-3 w-48" />
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                )}
+                <div ref={bottomRef} />
               </motion.div>
             )}
           </AnimatePresence>
-        </CardContent>
+        </div>
+
+        {/* Sticky AI Support Footer */}
+        <footer className="z-20 shrink-0 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-5">
+          {mode === "voice" ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {["Summarize", "Current step", "Breakpoints"].map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => sendMessage(prompt, "voice")}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer">
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAutoSpeak((v) => !v)}
+                  aria-label="Toggle auto speak"
+                  title={autoSpeak ? "Auto-speak On" : "Auto-speak Off"}
+                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 cursor-pointer">
+                  {autoSpeak ? (
+                    <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                  )}
+                  {autoSpeak ? "On" : "Off"}
+                </button>
+                {voiceStatus === "speaking" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={stopSpeaking}>
+                    Stop
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={toggleVoiceCapture}
+                  variant={
+                    voiceStatus === "listening" ? "destructive" : "default"
+                  }>
+                  {voiceStatus === "listening" ? (
+                    <MicOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Mic className="h-3.5 w-3.5" />
+                  )}
+                  {voiceStatus === "listening" ? "Stop" : "Speak"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage(input, "text");
+              }}
+              className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500">
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage(input, "text");
+                  }
+                }}
+                placeholder="Ask..."
+                className="min-h-[40px] max-h-[120px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm focus-visible:ring-0"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => {
+                  setMode("voice");
+                  toggleVoiceCapture();
+                }}
+                aria-label="Voice input"
+                title="Voice input"
+                className="shrink-0">
+                <Mic className="h-4 w-4 text-indigo-600" />
+              </Button>
+              <Button
+                type="submit"
+                size="icon"
+                disabled={!input.trim() || isLoading}
+                aria-label="Send message"
+                title="Send"
+                className="h-9 w-9 shrink-0">
+                <Send className="h-4 w-4" />
+              </Button>
+            </form>
+          )}
+        </footer>
       </Card>
     </section>
   );

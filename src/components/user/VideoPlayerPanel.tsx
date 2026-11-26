@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  Loader2,
   Maximize2,
   Pause,
   Play,
@@ -17,7 +18,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { Chapter, VideoRecord } from "@/lib/types";
 import { cn, formatTimestamp } from "@/lib/utils";
 
@@ -46,7 +46,7 @@ export function VideoPlayerPanel({
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const progressBarRef = React.useRef<HTMLDivElement | null>(null);
 
-  const [isReady, setIsReady] = React.useState(false);
+  const [isBuffering, setIsBuffering] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [isMuted, setIsMuted] = React.useState(false);
   const [playbackRate, setPlaybackRate] = React.useState<number>(1);
@@ -57,18 +57,31 @@ export function VideoPlayerPanel({
     percent: number;
   } | null>(null);
 
+  // Sync metadata if browser finished loading before React hydration completed
   React.useEffect(() => {
     setDuration(video.duration || 1);
     setIsPlaying(false);
-    setIsReady(false);
+    setIsBuffering(false);
+
+    const el = videoRef.current;
+    if (!el) return;
+
+    if (el.readyState >= 1) {
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        setDuration(el.duration);
+      }
+      setIsBuffering(false);
+    } else {
+      el.load();
+    }
   }, [video.id, video.duration]);
 
   React.useEffect(() => {
     if (!seekRequest || !videoRef.current) return;
     const el = videoRef.current;
-    const clamped = Math.max(0, Math.min(seekRequest.time, el.duration || duration));
-    el.currentTime = clamped;
-    onTimeUpdate(clamped);
+    const target = Math.max(0, Math.min(seekRequest.time, el.duration || duration));
+    el.currentTime = target;
+    onTimeUpdate(target);
     el.play()
       .then(() => setIsPlaying(true))
       .catch(() => undefined);
@@ -152,38 +165,43 @@ export function VideoPlayerPanel({
             src={`/api/videos/${video.id}/stream`}
             poster={video.posterDataUrl}
             playsInline
-            preload="metadata"
+            preload="auto"
             onClick={togglePlay}
             onLoadedMetadata={(e) => {
               const d = e.currentTarget.duration;
               if (Number.isFinite(d) && d > 0) setDuration(d);
-              setIsReady(true);
+              setIsBuffering(false);
             }}
-            onLoadedData={() => setIsReady(true)}
-            onError={() => setIsReady(true)}
+            onCanPlay={() => setIsBuffering(false)}
+            onWaiting={() => setIsBuffering(true)}
+            onPlaying={() => {
+              setIsPlaying(true);
+              setIsBuffering(false);
+            }}
             onTimeUpdate={(e) => onTimeUpdate(e.currentTarget.currentTime)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             onEnded={() => setIsPlaying(false)}
+            onError={() => setIsBuffering(false)}
             className="h-full w-full cursor-pointer object-contain"
           />
 
-          {/* Shimmer Loader Overlay while video initializes */}
+          {/* Compact non-blocking buffering indicator */}
           <AnimatePresence>
-            {!isReady && (
+            {isBuffering && (
               <motion.div
-                initial={{ opacity: 1 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.25 }}
-                className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-slate-100/90"
+                className="pointer-events-none absolute right-3 top-3 z-20 flex items-center justify-center rounded-full bg-white/90 p-2 text-indigo-600 shadow-md"
               >
-                <Skeleton className="h-full w-full rounded-none" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               </motion.div>
             )}
           </AnimatePresence>
 
           <AnimatePresence mode="wait">
-            {activeChapter && isReady && (
+            {activeChapter && (
               <motion.div
                 key={activeChapter.id}
                 initial={{ opacity: 0, y: -4 }}
@@ -204,7 +222,7 @@ export function VideoPlayerPanel({
           </AnimatePresence>
 
           <AnimatePresence>
-            {isReady && !isPlaying && (
+            {!isPlaying && (
               <motion.button
                 type="button"
                 aria-label="Play video"
