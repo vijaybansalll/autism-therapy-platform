@@ -5,16 +5,19 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   ChevronLeft,
   ChevronRight,
+  Layers,
   Maximize2,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
+  Video,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Chapter, VideoRecord } from "@/lib/types";
 import { cn, formatTimestamp } from "@/lib/utils";
 
@@ -25,6 +28,7 @@ interface VideoPlayerPanelProps {
   seekRequest: { time: number; nonce: number } | null;
   onTimeUpdate: (time: number) => void;
   onSeek: (time: number) => void;
+  onStartPractice?: () => void;
 }
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -36,11 +40,13 @@ export function VideoPlayerPanel({
   seekRequest,
   onTimeUpdate,
   onSeek,
+  onStartPractice,
 }: VideoPlayerPanelProps) {
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const progressBarRef = React.useRef<HTMLDivElement | null>(null);
 
+  const [isReady, setIsReady] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [isMuted, setIsMuted] = React.useState(false);
   const [playbackRate, setPlaybackRate] = React.useState<number>(1);
@@ -54,6 +60,7 @@ export function VideoPlayerPanel({
   React.useEffect(() => {
     setDuration(video.duration || 1);
     setIsPlaying(false);
+    setIsReady(false);
   }, [video.id, video.duration]);
 
   React.useEffect(() => {
@@ -138,7 +145,6 @@ export function VideoPlayerPanel({
         ref={containerRef}
         className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
       >
-        {/* Video Viewport */}
         <div className="relative aspect-video w-full bg-slate-950">
           <video
             ref={videoRef}
@@ -151,7 +157,10 @@ export function VideoPlayerPanel({
             onLoadedMetadata={(e) => {
               const d = e.currentTarget.duration;
               if (Number.isFinite(d) && d > 0) setDuration(d);
+              setIsReady(true);
             }}
+            onLoadedData={() => setIsReady(true)}
+            onError={() => setIsReady(true)}
             onTimeUpdate={(e) => onTimeUpdate(e.currentTarget.currentTime)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
@@ -159,39 +168,53 @@ export function VideoPlayerPanel({
             className="h-full w-full cursor-pointer object-contain"
           />
 
-          {/* Floating Active Step Pill */}
+          {/* Shimmer Loader Overlay while video initializes */}
+          <AnimatePresence>
+            {!isReady && (
+              <motion.div
+                initial={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-slate-100/90"
+              >
+                <Skeleton className="h-full w-full rounded-none" />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <AnimatePresence mode="wait">
-            {activeChapter && (
+            {activeChapter && isReady && (
               <motion.div
                 key={activeChapter.id}
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18 }}
-                className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-slate-950 shadow-md"
+                className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-slate-950 shadow-md"
               >
                 <span className="h-2 w-2 rounded-full bg-indigo-600" />
-                <span className="text-indigo-600">
-                  Step {String(activeChapter.index).padStart(2, "0")}
+                <span className="text-indigo-600 tabular-nums">
+                  {String(activeChapter.index).padStart(2, "0")}
                 </span>
-                <span className="max-w-[220px] truncate sm:max-w-[340px]">
+                <span className="max-w-[200px] truncate sm:max-w-[300px]">
                   {activeChapter.title}
                 </span>
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* Center Play Button when paused */}
           <AnimatePresence>
-            {!isPlaying && (
+            {isReady && !isPlaying && (
               <motion.button
                 type="button"
                 aria-label="Play video"
                 onClick={togglePlay}
-                initial={{ opacity: 0, scale: 0.92 }}
+                initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                className="absolute inset-0 m-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-slate-950 shadow-xl transition-transform hover:scale-105 cursor-pointer"
+                exit={{ opacity: 0, scale: 0.9 }}
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.95 }}
+                className="absolute inset-0 m-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-slate-950 shadow-xl cursor-pointer"
               >
                 <Play className="ml-0.5 h-6 w-6 fill-slate-950" />
               </motion.button>
@@ -199,7 +222,6 @@ export function VideoPlayerPanel({
           </AnimatePresence>
         </div>
 
-        {/* Light-Mode Breakpoint Timeline & Minimal Controls */}
         <div className="border-t border-slate-200 bg-white px-4 py-3">
           <div className="relative mb-2.5 pt-1.5">
             {hoveredPin && (
@@ -258,7 +280,7 @@ export function VideoPlayerPanel({
                     }}
                     onMouseEnter={() =>
                       setHoveredPin({
-                        label: `Step ${ch.index}: ${ch.title}`,
+                        label: ch.title,
                         time: ch.startTime,
                         percent: pct,
                       })
@@ -285,6 +307,7 @@ export function VideoPlayerPanel({
                 size="icon"
                 onClick={togglePlay}
                 aria-label={isPlaying ? "Pause" : "Play"}
+                title={isPlaying ? "Pause" : "Play"}
                 className="h-8 w-8 text-slate-950"
               >
                 {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -294,7 +317,8 @@ export function VideoPlayerPanel({
                 variant="ghost"
                 size="icon"
                 onClick={() => handleSkip(-10)}
-                aria-label="Rewind 10 seconds"
+                aria-label="Rewind 10s"
+                title="-10s"
                 className="h-8 w-8"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -304,7 +328,8 @@ export function VideoPlayerPanel({
                 variant="ghost"
                 size="icon"
                 onClick={() => handleSkip(10)}
-                aria-label="Forward 10 seconds"
+                aria-label="Forward 10s"
+                title="+10s"
                 className="h-8 w-8"
               >
                 <RotateCw className="h-3.5 w-3.5" />
@@ -315,6 +340,7 @@ export function VideoPlayerPanel({
                 size="icon"
                 onClick={toggleMute}
                 aria-label={isMuted ? "Unmute" : "Mute"}
+                title={isMuted ? "Unmute" : "Mute"}
                 className="h-8 w-8"
               >
                 {isMuted ? (
@@ -323,9 +349,10 @@ export function VideoPlayerPanel({
                   <Volume2 className="h-4 w-4" />
                 )}
               </Button>
-              <span className="ml-1 text-xs font-bold text-slate-800 tabular-nums">
-                {formatTimestamp(currentTime)}{" "}
+              <span className="ml-1 text-xs font-extrabold text-slate-800 tabular-nums">
+                {formatTimestamp(currentTime)}
                 <span className="font-medium text-slate-400">
+                  {" "}
                   / {formatTimestamp(duration)}
                 </span>
               </span>
@@ -335,6 +362,7 @@ export function VideoPlayerPanel({
               <button
                 type="button"
                 onClick={cycleSpeed}
+                title="Playback speed"
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800 transition hover:bg-slate-100 tabular-nums cursor-pointer"
               >
                 {playbackRate}x
@@ -345,6 +373,7 @@ export function VideoPlayerPanel({
                 size="icon"
                 onClick={handleFullscreen}
                 aria-label="Fullscreen"
+                title="Fullscreen"
                 className="h-8 w-8"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -354,41 +383,47 @@ export function VideoPlayerPanel({
         </div>
       </div>
 
-      {/* Minimal Bold Title Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2">
-            <Badge variant="default">{video.category}</Badge>
-            <span className="text-xs font-bold text-slate-500 tabular-nums">
-              {video.chapters.length} Chapters · {video.analysis.totalBreakpoints} Breakpoints
-            </span>
-          </div>
-          <h1 className="truncate text-lg font-extrabold tracking-tight text-slate-950 sm:text-xl">
+      {/* Minimal Icon-First Title Bar */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <h1 className="truncate text-base font-extrabold tracking-tight text-slate-950 sm:text-lg">
             {video.title}
           </h1>
+          <Badge variant="secondary" className="shrink-0 tabular-nums">
+            <Layers className="h-3 w-3 text-indigo-600" />
+            {video.chapters.length}
+          </Badge>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="icon"
             disabled={!prevChapter}
+            aria-label="Previous step"
+            title="Previous step"
             onClick={() => prevChapter && onSeek(prevChapter.startTime)}
           >
             <ChevronLeft className="h-4 w-4" />
-            Prev
           </Button>
           <Button
             type="button"
-            variant="default"
-            size="sm"
+            variant="outline"
+            size="icon"
             disabled={!nextChapter}
+            aria-label="Next step"
+            title="Next step"
             onClick={() => nextChapter && onSeek(nextChapter.startTime)}
           >
-            Next
             <ChevronRight className="h-4 w-4" />
           </Button>
+          {onStartPractice && (
+            <Button type="button" size="sm" onClick={onStartPractice}>
+              <Video className="h-3.5 w-3.5" />
+              Practice
+            </Button>
+          )}
         </div>
       </div>
     </div>

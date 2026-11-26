@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   AudioLines,
   Bot,
+  Clock,
   Loader2,
   MessageSquare,
   Mic,
@@ -17,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChatMessage, SupportCitation, VideoRecord } from "@/lib/types";
 import { cn, formatTimestamp } from "@/lib/utils";
@@ -74,13 +76,13 @@ export function AiSupportSection({
       role: "assistant",
       inputMode: "text",
       createdAt: new Date().toISOString(),
-      content: `Ask about **"${video.title}"** (${video.chapters.length} steps) or switch to **Voice** mode.`,
+      content: `${video.title} (${video.chapters.length} steps)`,
       citations: video.chapters.slice(0, 3).map((c) => ({
         timestamp: c.startTime,
-        label: `Step ${c.index}`,
+        label: `${String(c.index).padStart(2, "0")}`,
         chapterId: c.id,
       })),
-      followUps: ["Summarize all steps", "Current step", "List breakpoints"],
+      followUps: ["Summarize", "Current step", "Breakpoints"],
     },
   ]);
 
@@ -91,13 +93,13 @@ export function AiSupportSection({
         role: "assistant",
         inputMode: "text",
         createdAt: new Date().toISOString(),
-        content: `Ask about **"${video.title}"** (${video.chapters.length} steps) or switch to **Voice** mode.`,
+        content: `${video.title} (${video.chapters.length} steps)`,
         citations: video.chapters.slice(0, 3).map((c) => ({
           timestamp: c.startTime,
-          label: `Step ${c.index}`,
+          label: `${String(c.index).padStart(2, "0")}`,
           chapterId: c.id,
         })),
-        followUps: ["Summarize all steps", "Current step", "List breakpoints"],
+        followUps: ["Summarize", "Current step", "Breakpoints"],
       },
     ]);
   }, [video.id, video.title, video.chapters]);
@@ -212,7 +214,7 @@ export function AiSupportSection({
           {
             id: `err-${Date.now()}`,
             role: "assistant",
-            content: "Network issue reaching AI Support.",
+            content: "Network issue.",
             inputMode,
             createdAt: new Date().toISOString(),
           },
@@ -250,7 +252,7 @@ export function AiSupportSection({
       ).webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      setVoiceNotice("Speech recognition unavailable in this browser. Use quick prompts or Chat mode.");
+      setVoiceNotice("Speech recognition unavailable.");
       return;
     }
 
@@ -275,9 +277,7 @@ export function AiSupportSection({
     recognition.onerror = (event) => {
       setVoiceStatus("idle");
       setVoiceNotice(
-        event.error === "not-allowed"
-          ? "Microphone permission denied."
-          : "Audio capture failed. Try again."
+        event.error === "not-allowed" ? "Mic denied." : "Audio capture failed."
       );
     };
 
@@ -299,28 +299,29 @@ export function AiSupportSection({
   return (
     <section aria-labelledby="ai-support-heading" className="mt-6">
       <Card className="border-slate-200 bg-white">
-        <CardContent className="p-5">
-          {/* Minimal Bold Header */}
-          <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5">
+        <CardContent className="p-4 sm:p-5">
+          {/* Minimal Icon-First Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
+            <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-950 text-white">
                 <Bot className="h-4 w-4" />
               </div>
               <h2
                 id="ai-support-heading"
-                className="text-base font-extrabold tracking-tight text-slate-950 sm:text-lg"
+                className="text-base font-extrabold tracking-tight text-slate-950"
               >
-                AI Chat &amp; Voice Support
+                AI Support
               </h2>
               <Badge variant="default" className="tabular-nums">
-                @ {formatTimestamp(currentTime)}
+                <Clock className="h-3 w-3" />
+                {formatTimestamp(currentTime)}
               </Badge>
             </div>
 
-            <div className="relative inline-flex self-start rounded-full border border-slate-200 bg-slate-100 p-1">
+            <div className="relative inline-flex rounded-full border border-slate-200 bg-slate-100 p-1">
               {(
                 [
-                  { id: "chat", label: "AI Chat", icon: MessageSquare },
+                  { id: "chat", label: "Chat", icon: MessageSquare },
                   { id: "voice", label: "Voice", icon: AudioLines },
                 ] as const
               ).map((tab) => {
@@ -359,24 +360,22 @@ export function AiSupportSection({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18 }}
-                className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12"
+                className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12"
               >
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center lg:col-span-5">
-                  <button
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center lg:col-span-5">
+                  <motion.button
                     type="button"
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.94 }}
                     onClick={toggleVoiceCapture}
-                    aria-label={
-                      voiceStatus === "listening"
-                        ? "Stop voice recording"
-                        : "Start voice support"
-                    }
+                    aria-label="Toggle voice support"
                     className={cn(
-                      "flex h-20 w-20 items-center justify-center rounded-full border-2 transition-transform hover:scale-105 cursor-pointer",
+                      "flex h-20 w-20 items-center justify-center rounded-full border-2 shadow-sm cursor-pointer",
                       voiceStatus === "listening"
                         ? "border-rose-500 bg-rose-50 text-rose-600"
                         : voiceStatus === "speaking"
                           ? "border-indigo-500 bg-indigo-50 text-indigo-600"
-                          : "border-slate-300 bg-white text-slate-950 shadow-sm"
+                          : "border-slate-300 bg-white text-slate-950"
                     )}
                   >
                     {voiceStatus === "thinking" ? (
@@ -388,7 +387,7 @@ export function AiSupportSection({
                     ) : (
                       <Mic className="h-7 w-7" />
                     )}
-                  </button>
+                  </motion.button>
 
                   <div className="my-3 flex h-8 items-center justify-center gap-1.5">
                     {VOICE_BARS.map((heightFactor, idx) => (
@@ -421,17 +420,14 @@ export function AiSupportSection({
                     ))}
                   </div>
 
-                  <p className="text-sm font-bold text-slate-950">
-                    {voiceStatus === "listening"
-                      ? `Listening ${formatTimestamp(recordingSeconds)}`
-                      : voiceStatus === "thinking"
-                        ? "Thinking..."
-                        : voiceStatus === "speaking"
-                          ? "Speaking (tap to stop)"
-                          : "Tap to speak"}
-                  </p>
+                  {voiceStatus === "listening" && (
+                    <Badge variant="destructive" className="tabular-nums">
+                      {formatTimestamp(recordingSeconds)}
+                    </Badge>
+                  )}
+
                   {interimTranscript && (
-                    <p className="mt-1 text-xs font-medium text-slate-600">
+                    <p className="mt-2 text-xs font-medium text-slate-600">
                       {interimTranscript}
                     </p>
                   )}
@@ -440,6 +436,8 @@ export function AiSupportSection({
                     <button
                       type="button"
                       onClick={() => setAutoSpeak((v) => !v)}
+                      aria-label="Toggle auto speak"
+                      title={autoSpeak ? "Auto-speak On" : "Auto-speak Off"}
                       className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 cursor-pointer"
                     >
                       {autoSpeak ? (
@@ -447,7 +445,7 @@ export function AiSupportSection({
                       ) : (
                         <VolumeX className="h-3.5 w-3.5 text-slate-400" />
                       )}
-                      Auto-speak: {autoSpeak ? "On" : "Off"}
+                      {autoSpeak ? "On" : "Off"}
                     </button>
                     {voiceStatus === "speaking" && (
                       <Button type="button" variant="outline" size="sm" onClick={stopSpeaking}>
@@ -457,14 +455,14 @@ export function AiSupportSection({
                   </div>
 
                   {voiceNotice && (
-                    <p className="mt-3 text-xs font-medium text-amber-700">
+                    <p className="mt-2 text-xs font-bold text-amber-700">
                       {voiceNotice}
                     </p>
                   )}
                 </div>
 
                 <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 lg:col-span-7">
-                  <ScrollArea className="h-[230px] pr-2">
+                  <ScrollArea className="h-[210px] pr-2">
                     <div className="space-y-2.5">
                       {messages.map((msg) => (
                         <div
@@ -486,24 +484,27 @@ export function AiSupportSection({
                                   key={`${msg.id}-vc-${idx}`}
                                   type="button"
                                   onClick={() => onSeek(c.timestamp)}
-                                  className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
                                 >
-                                  <span className="tabular-nums">
-                                    {formatTimestamp(c.timestamp)}
-                                  </span>
-                                  <span>{c.label}</span>
+                                  {formatTimestamp(c.timestamp)}
                                 </button>
                               ))}
                             </div>
                           )}
                         </div>
                       ))}
+                      {isLoading && (
+                        <div className="mr-4 space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                          <Skeleton className="h-3 w-3/4" />
+                          <Skeleton className="h-3 w-1/2" />
+                        </div>
+                      )}
                       <div ref={bottomRef} />
                     </div>
                   </ScrollArea>
 
                   <div className="flex flex-wrap gap-1.5 border-t border-slate-200 pt-2.5">
-                    {["Summarize steps", "Current step", "Breakpoints"].map((prompt) => (
+                    {["Summarize", "Current step", "Breakpoints"].map((prompt) => (
                       <button
                         key={prompt}
                         type="button"
@@ -525,11 +526,13 @@ export function AiSupportSection({
                 transition={{ duration: 0.18 }}
                 className="mt-4 flex flex-col gap-3"
               >
-                <ScrollArea className="h-[260px] rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                <ScrollArea className="h-[240px] rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
                   <div className="space-y-3">
                     {messages.map((msg) => (
-                      <div
+                      <motion.div
                         key={msg.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
                         className={cn(
                           "flex flex-col gap-1.5",
                           msg.role === "user" ? "items-end" : "items-start"
@@ -554,12 +557,9 @@ export function AiSupportSection({
                                   key={`${msg.id}-cite-${idx}`}
                                   type="button"
                                   onClick={() => onSeek(c.timestamp)}
-                                  className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
                                 >
-                                  <span className="tabular-nums">
-                                    {formatTimestamp(c.timestamp)}
-                                  </span>
-                                  <span>{c.label}</span>
+                                  {formatTimestamp(c.timestamp)}
                                 </button>
                               ))}
                             </div>
@@ -580,13 +580,13 @@ export function AiSupportSection({
                             ))}
                           </div>
                         )}
-                      </div>
+                      </motion.div>
                     ))}
 
                     {isLoading && (
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-                        Thinking...
+                      <div className="max-w-[65%] space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5">
+                        <Skeleton className="h-3 w-48" />
+                        <Skeleton className="h-3 w-32" />
                       </div>
                     )}
                     <div ref={bottomRef} />
@@ -609,8 +609,8 @@ export function AiSupportSection({
                         sendMessage(input, "text");
                       }
                     }}
-                    placeholder={`Ask about "${video.title}"...`}
-                    className="min-h-[42px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm focus-visible:ring-0"
+                    placeholder="Ask..."
+                    className="min-h-[40px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm focus-visible:ring-0"
                   />
                   <Button
                     type="button"
@@ -621,18 +621,20 @@ export function AiSupportSection({
                       toggleVoiceCapture();
                     }}
                     aria-label="Voice input"
+                    title="Voice input"
                     className="shrink-0"
                   >
                     <Mic className="h-4 w-4 text-indigo-600" />
                   </Button>
                   <Button
                     type="submit"
-                    size="sm"
+                    size="icon"
                     disabled={!input.trim() || isLoading}
-                    className="h-9 shrink-0 px-4"
+                    aria-label="Send message"
+                    title="Send"
+                    className="h-9 w-9 shrink-0"
                   >
-                    <Send className="h-3.5 w-3.5" />
-                    Send
+                    <Send className="h-4 w-4" />
                   </Button>
                 </form>
               </motion.div>

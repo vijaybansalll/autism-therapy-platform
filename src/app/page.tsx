@@ -1,18 +1,26 @@
 import { UserPortalClient } from "@/components/user/UserPortalClient";
+import { listPracticeSubmissions } from "@/lib/practice-store";
 import { listVideos } from "@/lib/video-store";
 
 export const dynamic = "force-dynamic";
 
 export default async function UserHomePage(props: {
-  searchParams: Promise<{ video?: string }>;
+  searchParams: Promise<{ video?: string; tab?: string }>;
 }) {
   const searchParams = await props.searchParams;
-  const videos = await listVideos({ publishedOnly: true });
+  const [videos, submissions] = await Promise.all([
+    listVideos({ publishedOnly: true }),
+    listPracticeSubmissions(),
+  ]);
+
+  const initialTab = searchParams.tab === "practice" ? "practice" : "watch";
 
   return (
     <UserPortalClient
       initialVideos={videos}
       initialVideoId={searchParams.video}
+      initialTab={initialTab}
+      initialSubmissions={submissions}
     />
   );
 }

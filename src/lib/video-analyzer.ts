@@ -19,95 +19,66 @@ interface ChapterBlueprint {
   breakpointLabels: string[];
 }
 
-const STEP_BLUEPRINTS: ChapterBlueprint[] = [
+const THERAPY_STEP_BLUEPRINTS: ChapterBlueprint[] = [
   {
-    title: "Opening Context & Baseline Setup",
-    focus: "Establishes the primary subject, environment, and initial learning goal.",
+    title: "Calm Setup & Visual Cue",
+    focus: "Creates a low-distraction environment and establishes eye-level visual attention.",
     keyPoints: [
-      "Introduces the core setting and visual baseline",
-      "Frames the primary objective for viewers",
-      "Sets initial pacing before the first transition",
+      "Prepare calm seating and clear visual cue",
+      "Wait for steady joint attention before prompting",
     ],
-    breakpointLabels: ["Opening frame anchor", "Goal framing cue"],
+    breakpointLabels: ["Sensory readiness cue", "Eye-contact anchor"],
   },
   {
-    title: "Primary Concept & Demonstration",
-    focus: "Walks through the central technique, structure, or primary visual sequence.",
+    title: "Therapist Modeling Step",
+    focus: "Demonstrates the target autism therapy skill slowly with clear gestures.",
     keyPoints: [
-      "Demonstrates the foundational workflow step-by-step",
-      "Highlights key visual cues and focal elements",
-      "Maintains steady instructional pacing",
+      "Model action slowly with concise verbal cue",
+      "Keep visual materials centered and predictable",
     ],
-    breakpointLabels: ["Core demonstration start", "Focal shift breakpoint"],
+    breakpointLabels: ["Modeling start", "Gesture highlight"],
   },
   {
-    title: "Guided Breakdown & Pattern Shift",
-    focus: "Transitions into deeper execution details and observable changes.",
+    title: "Guided Prompt & Wait Time",
+    focus: "Gives the child calm 3–5 second processing time before offering gentle guidance.",
     keyPoints: [
-      "Captures the main visual transition detected in telemetry",
-      "Breaks complex actions into repeatable micro-steps",
-      "Reinforces timing and alignment cues",
+      "Deliver one clear prompt at a time",
+      "Allow 3–5s calm processing pause",
     ],
-    breakpointLabels: ["Scene transition peak", "Detail inspection cue"],
+    breakpointLabels: ["Prompt delivery", "Wait-time pause"],
   },
   {
-    title: "Applied Walkthrough & Refinement",
-    focus: "Applies the core steps in sequence with practical adjustments.",
+    title: "Child Response & Reinforcement",
+    focus: "Celebrates child attempt immediately with warm, specific positive reinforcement.",
     keyPoints: [
-      "Connects earlier steps into a continuous flow",
-      "Highlights common adjustment points and checks",
-      "Prepares viewers for independent follow-through",
+      "Reward effort immediately with praise or preferred cue",
+      "Keep tone encouraging and sensory-friendly",
     ],
-    breakpointLabels: ["Applied sequence cue", "Calibration checkpoint"],
+    breakpointLabels: ["Response window", "Positive reinforcement"],
   },
   {
-    title: "Key Validation & Outcome Check",
-    focus: "Verifies expected results and reinforces the critical checkpoints.",
+    title: "Guided Repetition & Generalization",
+    focus: "Repeats the therapy step calmly to build confidence and consistency.",
     keyPoints: [
-      "Reviews observable markers of successful execution",
-      "Contrasts before/after visual states",
-      "Locks in the main takeaway before wrap-up",
+      "Repeat with minimal prompt fading",
+      "Maintain calm, predictable rhythm",
     ],
-    breakpointLabels: ["Verification checkpoint", "Outcome highlight"],
+    breakpointLabels: ["Repetition cue", "Prompt fade"],
   },
   {
-    title: "Wrap-Up & Next-Step Breakpoint",
-    focus: "Consolidates all steps and provides a clean reference ending.",
+    title: "Calm Wrap-Up & Transition",
+    focus: "Signals lesson completion clearly and transitions smoothly to the next activity.",
     keyPoints: [
-      "Summarizes the full sequence of steps",
-      "Reinforces key terms and transition moments",
-      "Marks the final completion checkpoint",
+      "Give clear visual finish cue",
+      "Transition calmly to rest or play",
     ],
-    breakpointLabels: ["Final synthesis cue", "Completion marker"],
+    breakpointLabels: ["Completion cue", "Transition marker"],
   },
 ];
 
 function cleanTopicFromTitle(title: string, fileName: string): string {
   const source = title.trim() || fileName.replace(/\.[^/.]+$/, "");
-  return source
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function deriveTopics(title: string, description: string, category: string): string[] {
-  const raw = `${title} ${description} ${category}`
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
-
-  const unique: string[] = [];
-  for (const word of raw) {
-    const formatted = word.charAt(0).toUpperCase() + word.slice(1);
-    if (!unique.includes(formatted)) unique.push(formatted);
-    if (unique.length >= 5) break;
-  }
-
-  if (unique.length === 0) {
-    return ["Visual Walkthrough", "Guided Steps", "Scene Breakpoints"];
-  }
-  return unique;
+  return source.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 const STOP_WORDS = new Set([
@@ -124,16 +95,26 @@ const STOP_WORDS = new Set([
   "into",
   "have",
   "will",
-  "been",
-  "they",
-  "their",
-  "there",
-  "where",
-  "when",
-  "what",
-  "which",
-  "while",
 ]);
+
+function deriveTopics(title: string, description: string, category: string): string[] {
+  const raw = `${title} ${description} ${category}`
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
+
+  const unique: string[] = [];
+  for (const word of raw) {
+    const formatted = word.charAt(0).toUpperCase() + word.slice(1);
+    if (!unique.includes(formatted)) unique.push(formatted);
+    if (unique.length >= 4) break;
+  }
+
+  return unique.length > 0
+    ? unique
+    : ["Joint Attention", "Guided Prompting", "Positive Reinforcement"];
+}
 
 function pickChapterBoundaries(duration: number, samples: SceneSample[]): number[] {
   const safeDuration = Math.max(4, Math.round(duration * 10) / 10);
@@ -163,10 +144,9 @@ function pickChapterBoundaries(duration: number, samples: SceneSample[]): number
     }
   }
 
-  // Fill any remaining splits evenly so chapter count stays well-structured
-  let safetyCounter = 0;
-  while (selected.length < desiredCount - 1 && safetyCounter < 20) {
-    safetyCounter++;
+  let safety = 0;
+  while (selected.length < desiredCount - 1 && safety < 20) {
+    safety++;
     const allPoints = [0, ...[...selected].sort((a, b) => a - b), safeDuration];
     let widestStart = 0;
     let widestGap = 0;
@@ -181,14 +161,15 @@ function pickChapterBoundaries(duration: number, samples: SceneSample[]): number
     selected.push(Number((widestStart + widestGap / 2).toFixed(1)));
   }
 
-  const sorted = [0, ...selected.sort((a, b) => a - b), safeDuration];
-  return sorted;
+  return [0, ...selected.sort((a, b) => a - b), safeDuration];
 }
 
 function findClosestSample(samples: SceneSample[], targetTime: number): SceneSample | undefined {
   if (samples.length === 0) return undefined;
   return samples.reduce((best, item) =>
-    Math.abs(item.timestamp - targetTime) < Math.abs(best.timestamp - targetTime) ? item : best
+    Math.abs(item.timestamp - targetTime) < Math.abs(best.timestamp - targetTime)
+      ? item
+      : best
   );
 }
 
@@ -206,7 +187,7 @@ function buildDeterministicChapters(input: AnalyzeInput): {
   for (let i = 0; i < boundaries.length - 1; i++) {
     const startTime = boundaries[i];
     const endTime = boundaries[i + 1];
-    const blueprint = STEP_BLUEPRINTS[i % STEP_BLUEPRINTS.length];
+    const blueprint = THERAPY_STEP_BLUEPRINTS[i % THERAPY_STEP_BLUEPRINTS.length];
 
     const segmentSamples = input.sceneSamples.filter(
       (s) => s.timestamp >= startTime && s.timestamp <= endTime
@@ -215,11 +196,16 @@ function buildDeterministicChapters(input: AnalyzeInput): {
     const midTime = Number(((startTime + endTime) / 2).toFixed(1));
     const anchorSample =
       segmentSamples.find((s) => s.thumbnailDataUrl) ??
-      findClosestSample(input.sceneSamples, startTime + Math.min(2, (endTime - startTime) * 0.25));
+      findClosestSample(
+        input.sceneSamples,
+        startTime + Math.min(2, (endTime - startTime) * 0.25)
+      );
 
-    const maxDelta = segmentSamples.reduce((max, s) => Math.max(max, s.deltaScore), 0.28);
+    const maxDelta = segmentSamples.reduce(
+      (max, s) => Math.max(max, s.deltaScore),
+      0.28
+    );
 
-    // Pick up to 2 sub-breakpoints inside each chapter
     const candidateTimes: number[] = [startTime];
     const sortedSegPeaks = [...segmentSamples]
       .filter((s) => s.timestamp > startTime + 1 && s.timestamp < endTime - 1)
@@ -235,15 +221,12 @@ function buildDeterministicChapters(input: AnalyzeInput): {
       const label =
         bpIdx === 0
           ? blueprint.breakpointLabels[0]
-          : blueprint.breakpointLabels[1] ?? "Scene transition cue";
+          : blueprint.breakpointLabels[1] ?? "Therapy cue";
       return {
         id: `bp-${i + 1}-${bpIdx + 1}`,
         timestamp: ts,
         label,
-        note:
-          bpIdx === 0
-            ? `Starts Step ${i + 1} (${formatTimestamp(startTime)} – ${formatTimestamp(endTime)}) for "${topicLabel}".`
-            : `Detected visual/pacing shift at ${formatTimestamp(ts)} within ${blueprint.title.toLowerCase()}.`,
+        note: `${blueprint.title} (${formatTimestamp(ts)})`,
       };
     });
 
@@ -252,8 +235,8 @@ function buildDeterministicChapters(input: AnalyzeInput): {
     chapters.push({
       id: `ch-${i + 1}`,
       index: i + 1,
-      title: `${blueprint.title}`,
-      summary: `${blueprint.focus} Segment spans ${formatTimestamp(startTime)} to ${formatTimestamp(endTime)} in "${topicLabel}".`,
+      title: blueprint.title,
+      summary: `${blueprint.focus} (${formatTimestamp(startTime)} – ${formatTimestamp(endTime)} in "${topicLabel}")`,
       startTime,
       endTime,
       keyPoints: blueprint.keyPoints,
@@ -263,20 +246,16 @@ function buildDeterministicChapters(input: AnalyzeInput): {
     });
   }
 
-  const sceneChangesDetected = input.sceneSamples.filter((s) => s.deltaScore >= 0.14).length;
-  const pacing =
-    sceneChangesDetected >= 6
-      ? "Dynamic Multi-Scene"
-      : sceneChangesDetected >= 3
-        ? "Structured Step-by-Step"
-        : "Steady Guided Walkthrough";
+  const sceneChangesDetected = input.sceneSamples.filter(
+    (s) => s.deltaScore >= 0.14
+  ).length;
 
   const analysis: VideoAnalysis = {
     overview:
       input.description.trim() ||
-      `Automatically analyzed "${topicLabel}" (${formatTimestamp(safeDuration)}, ${input.width || 1280}x${input.height || 720}) into ${chapters.length} structured chapters and ${totalBreakpoints} interactive breakpoints.`,
+      `Autism therapy lesson "${topicLabel}" segmented into ${chapters.length} steps and ${totalBreakpoints} breakpoints.`,
     detectedTopics: deriveTopics(input.title, input.description, input.category),
-    pacing,
+    pacing: "Calm Child-Paced Therapy",
     totalBreakpoints,
     sceneChangesDetected: Math.max(sceneChangesDetected, chapters.length - 1),
     analysisMethod: "scene-telemetry-engine",
@@ -321,7 +300,7 @@ async function tryEnhanceWithOpenAI(
           {
             role: "system",
             content:
-              "You generate structured video chapter titles, concise summaries, keyPoints (3 items), and breakpoint labels strictly as JSON: { overview: string, detectedTopics: string[], chapters: [{ index: number, title: string, summary: string, keyPoints: string[] }] }.",
+              "You structure child autism therapy videos into clear parent/child practice chapters. Return JSON: { overview: string, detectedTopics: string[], chapters: [{ index: number, title: string, summary: string, keyPoints: string[] }] }.",
           },
           {
             role: "user",
@@ -358,7 +337,7 @@ async function tryEnhanceWithOpenAI(
         summary: match.summary?.trim() || ch.summary,
         keyPoints:
           Array.isArray(match.keyPoints) && match.keyPoints.length > 0
-            ? match.keyPoints.slice(0, 4)
+            ? match.keyPoints.slice(0, 3)
             : ch.keyPoints,
       };
     });
@@ -370,7 +349,7 @@ async function tryEnhanceWithOpenAI(
         overview: parsed.overview?.trim() || base.analysis.overview,
         detectedTopics:
           Array.isArray(parsed.detectedTopics) && parsed.detectedTopics.length > 0
-            ? parsed.detectedTopics.slice(0, 5)
+            ? parsed.detectedTopics.slice(0, 4)
             : base.analysis.detectedTopics,
         analysisMethod: "multimodal-ai",
       },

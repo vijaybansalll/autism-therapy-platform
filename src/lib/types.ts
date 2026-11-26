@@ -57,6 +57,40 @@ export interface VideoRecord {
   sceneSamples: SceneSample[];
 }
 
+export type RatingTier = "poor" | "average" | "good" | "excellent";
+
+export interface ChapterRating {
+  chapterId: string;
+  chapterIndex: number;
+  chapterTitle: string;
+  startTime: number;
+  endTime: number;
+  rating: RatingTier;
+  matchScore: number; // 0-100
+  feedback: string;
+}
+
+export interface PracticeSubmission {
+  id: string;
+  videoId: string;
+  videoTitle: string;
+  learnerName: string;
+  notes: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  duration: number;
+  storedFileName: string;
+  posterDataUrl?: string;
+  overallRating: RatingTier;
+  overallScore: number;
+  chapterRatings: ChapterRating[];
+  reviewedByAdmin: boolean;
+  adminNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SupportCitation {
   timestamp: number;
   label: string;

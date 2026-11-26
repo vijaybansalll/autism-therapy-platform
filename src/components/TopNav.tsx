@@ -7,22 +7,22 @@ import { Film, ShieldCheck, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/", label: "User View", icon: UserCheck },
-  { href: "/admin", label: "Admin Studio", icon: ShieldCheck },
+  { href: "/", label: "Lessons", icon: UserCheck },
+  { href: "/admin", label: "Admin", icon: ShieldCheck },
 ] as const;
 
 export function TopNav() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="group flex items-center gap-2.5">
+        <Link href="/" className="group flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-white shadow-sm">
             <Film className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
           </div>
-          <span className="text-base font-bold tracking-tight text-slate-950">
-            ChapterFlow
+          <span className="text-base font-extrabold tracking-tight text-slate-950">
+            KindStep
           </span>
         </Link>
 

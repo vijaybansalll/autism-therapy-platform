@@ -7,28 +7,32 @@ import {
   Cpu,
   FileVideo,
   Film,
+  Globe,
   Loader2,
   Sparkles,
+  Tag,
   UploadCloud,
   Wand2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { extractClientVideoTelemetry } from "@/lib/client-video-analyzer";
 import type { VideoRecord } from "@/lib/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 interface AdminUploadPanelProps {
   onUploaded: (video: VideoRecord) => void;
+  onAnalyzingChange?: (analyzing: boolean) => void;
 }
 
 type StageId = "idle" | "telemetry" | "uploading" | "analyzing" | "done" | "error";
 
 const CATEGORIES = [
-  "Guided Walkthrough",
   "Therapy & Coaching",
+  "Guided Walkthrough",
   "Product Demo",
   "Training Module",
   "Educational Lesson",
@@ -40,7 +44,7 @@ async function createSampleDemoVideoFile(): Promise<File> {
   canvas.height = 360;
   const ctx = canvas.getContext("2d");
   if (!ctx || typeof MediaRecorder === "undefined") {
-    throw new Error("Browser MediaRecorder is unavailable.");
+    throw new Error("MediaRecorder unavailable.");
   }
 
   const stream = canvas.captureStream(15);
@@ -55,10 +59,10 @@ async function createSampleDemoVideoFile(): Promise<File> {
   };
 
   const scenes = [
-    { bg: "#1e1b4b", accent: "#818cf8", label: "STEP 1 · OPENING", sub: "Context Setup" },
-    { bg: "#042f2e", accent: "#2dd4bf", label: "STEP 2 · DEMO", sub: "Core Walkthrough" },
-    { bg: "#3b0764", accent: "#e879f9", label: "STEP 3 · BREAKPOINT", sub: "Key Transition" },
-    { bg: "#172554", accent: "#38bdf8", label: "STEP 4 · SUMMARY", sub: "Final Check" },
+    { bg: "#1e1b4b", accent: "#818cf8", label: "01 · VISUAL CUE" },
+    { bg: "#042f2e", accent: "#2dd4bf", label: "02 · MODELING" },
+    { bg: "#3b0764", accent: "#e879f9", label: "03 · WAIT TIME" },
+    { bg: "#172554", accent: "#38bdf8", label: "04 · REINFORCE" },
   ];
 
   recorder.start(200);
@@ -86,20 +90,9 @@ async function createSampleDemoVideoFile(): Promise<File> {
       ctx.arc(120 + progress * 400, 180, 75, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = scene.accent;
-      ctx.fillRect(48, 72, 160, 6);
-
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 24px sans-serif";
-      ctx.fillText(scene.label, 48, 130);
-
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = "18px sans-serif";
-      ctx.fillText(scene.sub, 48, 168);
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "14px monospace";
-      ctx.fillText(`TIME ${(elapsed / 1000).toFixed(1)}s / 8.0s`, 48, 308);
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(scene.label, 48, 150);
 
       requestAnimationFrame(draw);
     };
@@ -111,10 +104,13 @@ async function createSampleDemoVideoFile(): Promise<File> {
   });
 
   const blob = new Blob(chunks, { type: "video/webm" });
-  return new File([blob], "guided-session-sample.webm", { type: "video/webm" });
+  return new File([blob], "therapy-lesson-demo.webm", { type: "video/webm" });
 }
 
-export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
+export function AdminUploadPanel({
+  onUploaded,
+  onAnalyzingChange,
+}: AdminUploadPanelProps) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
@@ -130,7 +126,7 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
   const handleFilePicked = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("video/") && !/\.(mp4|webm|mov|m4v|mkv|avi)$/i.test(file.name)) {
-      setErrorMessage("Please select a valid video file (.mp4, .webm, .mov, .m4v).");
+      setErrorMessage("Invalid video file.");
       return;
     }
     setErrorMessage(null);
@@ -150,6 +146,7 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
     setErrorMessage(null);
     setStage("telemetry");
     setProgress(5);
+    onAnalyzingChange?.(true);
 
     try {
       let duration = 24;
@@ -215,11 +212,11 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
               reject(new Error(parsed.error || "Upload failed"));
             }
           } catch {
-            reject(new Error("Invalid response from server"));
+            reject(new Error("Invalid response"));
           }
         };
 
-        xhr.onerror = () => reject(new Error("Network error while uploading video"));
+        xhr.onerror = () => reject(new Error("Upload network error"));
         xhr.send(formData);
       });
 
@@ -230,9 +227,9 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
       onUploaded(uploadedRecord);
     } catch (err) {
       setStage("error");
-      setErrorMessage(
-        err instanceof Error ? err.message : "Failed to analyze uploaded video."
-      );
+      setErrorMessage(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      onAnalyzingChange?.(false);
     }
   };
 
@@ -244,14 +241,12 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
       const sampleFile = await createSampleDemoVideoFile();
       setSelectedFile(sampleFile);
       if (!title.trim()) {
-        setTitle("Guided Session Demo");
+        setTitle("Joint Attention Therapy");
       }
       await runUploadAndAnalyze(sampleFile);
     } catch (err) {
       setStage("error");
-      setErrorMessage(
-        err instanceof Error ? err.message : "Could not generate sample video."
-      );
+      setErrorMessage(err instanceof Error ? err.message : "Sample failed.");
     }
   };
 
@@ -259,24 +254,26 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
 
   return (
     <Card className="border-slate-200 bg-white">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-4">
-        <CardTitle className="flex items-center gap-2 text-lg font-extrabold text-slate-950">
-          <UploadCloud className="h-5 w-5 text-indigo-600" />
-          Upload &amp; Analyze Video
-        </CardTitle>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isBusy}
-          onClick={handleGenerateSample}
-        >
-          <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
-          Demo Video
-        </Button>
-      </CardHeader>
+      <CardContent className="space-y-4 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <UploadCloud className="h-4 w-4 text-indigo-600" />
+            <span className="text-sm font-extrabold text-slate-950">Upload</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isBusy}
+            onClick={handleGenerateSample}
+            title="Generate sample therapy video"
+          >
+            <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
+            Demo
+          </Button>
+        </div>
 
-      <CardContent className="space-y-4">
+        {/* 21st.dev-style Interactive Dropzone */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -297,13 +294,13 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
             }
           }}
           className={cn(
-            "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-7 text-center transition-all",
+            "relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center transition-all",
             isDragging
               ? "border-indigo-500 bg-indigo-50/70"
               : selectedFile
                 ? "border-emerald-400 bg-emerald-50/40"
                 : "border-slate-300 bg-slate-50 hover:border-indigo-400 hover:bg-slate-100/70",
-            isBusy && "pointer-events-none opacity-75"
+            isBusy && "pointer-events-none"
           )}
         >
           <input
@@ -314,114 +311,112 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
             onChange={(e) => handleFilePicked(e.target.files?.[0])}
           />
 
-          <div
+          <motion.div
+            animate={isBusy ? { y: [0, -4, 0] } : {}}
+            transition={{ repeat: Infinity, duration: 1.4 }}
             className={cn(
-              "mb-2.5 flex h-12 w-12 items-center justify-center rounded-xl border",
+              "mb-2 flex h-11 w-11 items-center justify-center rounded-xl border",
               selectedFile
                 ? "border-emerald-200 bg-emerald-100 text-emerald-700"
                 : "border-indigo-200 bg-indigo-50 text-indigo-600"
             )}
           >
-            {selectedFile ? <FileVideo className="h-6 w-6" /> : <Film className="h-6 w-6" />}
-          </div>
+            {selectedFile ? <FileVideo className="h-5 w-5" /> : <Film className="h-5 w-5" />}
+          </motion.div>
 
           {selectedFile ? (
-            <div className="space-y-0.5">
-              <p className="text-sm font-extrabold text-slate-950">{selectedFile.name}</p>
-              <p className="text-xs font-medium text-slate-500">
-                {formatBytes(selectedFile.size)} · Click to replace
-              </p>
-            </div>
+            <p className="text-xs font-extrabold text-slate-950">
+              {selectedFile.name} ·{" "}
+              <span className="text-slate-500">{formatBytes(selectedFile.size)}</span>
+            </p>
           ) : (
-            <div className="space-y-0.5">
-              <p className="text-sm font-bold text-slate-900">
-                Drop video or{" "}
-                <span className="text-indigo-600 underline underline-offset-4">
-                  browse file
-                </span>
-              </p>
-              <p className="text-xs font-medium text-slate-500">
-                MP4, WebM, MOV · Auto-chapters &amp; breakpoints
-              </p>
-            </div>
+            <p className="text-xs font-bold text-slate-600">
+              Drop video or <span className="text-indigo-600">browse</span>
+            </p>
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Video Title"
-            disabled={isBusy}
-          />
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            disabled={isBusy}
-            className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-          >
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
-            <input
-              type="checkbox"
-              checked={published}
-              onChange={(e) => setPublished(e.target.checked)}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="relative sm:col-span-6">
+            <Film className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Title"
+              aria-label="Lesson title"
               disabled={isBusy}
-              className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+              className="pl-8"
             />
-            Publish to User View
-          </label>
+          </div>
 
-          <Button
-            type="button"
-            size="lg"
-            disabled={!selectedFile || isBusy}
-            onClick={() => selectedFile && runUploadAndAnalyze(selectedFile)}
-          >
-            {isBusy ? (
-              <>
+          <div className="relative sm:col-span-4">
+            <Tag className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              disabled={isBusy}
+              aria-label="Category"
+              className="flex h-10 w-full rounded-xl border border-slate-300 bg-white pl-8 pr-3 text-xs font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              {CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 sm:col-span-2 sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setPublished((p) => !p)}
+              disabled={isBusy}
+              title={published ? "Published" : "Hidden"}
+              aria-label="Toggle publish"
+              className={cn(
+                "flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition cursor-pointer",
+                published
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-slate-200 bg-slate-50 text-slate-500"
+              )}
+            >
+              <Globe className="h-3.5 w-3.5" />
+            </button>
+
+            <Button
+              type="button"
+              size="default"
+              disabled={!selectedFile || isBusy}
+              onClick={() => selectedFile && runUploadAndAnalyze(selectedFile)}
+              className="h-10"
+            >
+              {isBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing...
-              </>
-            ) : (
-              <>
+              ) : (
                 <Sparkles className="h-4 w-4" />
-                Upload &amp; Analyze
-              </>
-            )}
-          </Button>
+              )}
+              Analyze
+            </Button>
+          </div>
         </div>
 
+        {/* Live Progress + Skeleton Preview while analyzing */}
         <AnimatePresence>
           {(isBusy || stage === "done") && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+              className="space-y-2.5 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3.5"
             >
-              <div className="mb-2 flex items-center justify-between text-xs font-bold text-slate-800">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                 <span className="flex items-center gap-1.5">
                   {stage === "done" ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                   ) : (
                     <Cpu className="h-4 w-4 animate-pulse text-indigo-600" />
                   )}
-                  {stage === "telemetry"
-                    ? "Extracting scene deltas..."
-                    : stage === "uploading"
-                      ? "Uploading video..."
-                      : stage === "analyzing"
-                        ? "Generating chapters & breakpoints..."
-                        : "Ready on User View"}
+                  {stage === "done" ? "Ready" : "Analyzing..."}
                 </span>
                 <Badge variant={stage === "done" ? "success" : "default"} className="tabular-nums">
                   {progress}%
@@ -438,12 +433,19 @@ export function AdminUploadPanel({ onUploaded }: AdminUploadPanelProps) {
                   )}
                 />
               </div>
+              {isBusy && (
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <Skeleton className="h-6 rounded-lg" />
+                  <Skeleton className="h-6 rounded-lg" />
+                  <Skeleton className="h-6 rounded-lg" />
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
 
         {errorMessage && (
-          <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700">
+          <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
             {errorMessage}
           </p>
         )}
