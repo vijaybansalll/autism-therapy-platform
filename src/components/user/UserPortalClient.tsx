@@ -167,10 +167,10 @@ export function UserPortalClient({
 
       {/* Single-Page Tabbed Lessons Section in 70:30 Layout */}
       <section aria-label="Therapy lesson and practice">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
           {/* Left 70% */}
           <div className="w-full lg:w-[70%]">
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={false}>
               {activeTab === "watch" ? (
                 <motion.div
                   key={`watch-${selectedVideo.id}`}
@@ -207,19 +207,23 @@ export function UserPortalClient({
             </AnimatePresence>
           </div>
 
-          {/* Right 30% */}
-          <div className="w-full lg:w-[30%]">
-            <ChaptersAccordionPanel
-              chapters={selectedVideo.chapters}
-              currentTime={currentTime}
-              activeChapterId={activeChapter?.id}
-              chapterRatings={latestPractice?.chapterRatings}
-              onSeek={handleSeek}
-            />
-            <StepRatingsBar
-              submission={latestPractice}
-              isComparing={isComparing}
-            />
+          {/* Right 30%: Matches Left 70% height; chapters auto-adjust when rating bar appears */}
+          <div className="w-full lg:relative lg:w-[30%]">
+            <div className="flex flex-col gap-3 lg:absolute lg:inset-0">
+              <div className="min-h-0 flex-1">
+                <ChaptersAccordionPanel
+                  chapters={selectedVideo.chapters}
+                  currentTime={currentTime}
+                  activeChapterId={activeChapter?.id}
+                  chapterRatings={latestPractice?.chapterRatings}
+                  onSeek={handleSeek}
+                />
+              </div>
+              <StepRatingsBar
+                submission={latestPractice}
+                isComparing={isComparing}
+              />
+            </div>
           </div>
         </div>
       </section>

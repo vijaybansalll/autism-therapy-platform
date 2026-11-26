@@ -46,6 +46,7 @@ export function VideoPlayerPanel({
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const progressBarRef = React.useRef<HTMLDivElement | null>(null);
 
+  const [isLoadingMedia, setIsLoadingMedia] = React.useState(true);
   const [isBuffering, setIsBuffering] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [isMuted, setIsMuted] = React.useState(false);
@@ -64,16 +65,28 @@ export function VideoPlayerPanel({
     setIsBuffering(false);
 
     const el = videoRef.current;
-    if (!el) return;
+    if (!el) {
+      setIsLoadingMedia(false);
+      return;
+    }
 
     if (el.readyState >= 1) {
       if (Number.isFinite(el.duration) && el.duration > 0) {
         setDuration(el.duration);
       }
-      setIsBuffering(false);
-    } else {
-      el.load();
+      setIsLoadingMedia(false);
+      return;
     }
+
+    setIsLoadingMedia(true);
+    el.load();
+
+    // Safety fallback so initial loader never stays stuck
+    const fallbackTimer = window.setTimeout(() => {
+      setIsLoadingMedia(false);
+    }, 3000);
+
+    return () => window.clearTimeout(fallbackTimer);
   }, [video.id, video.duration]);
 
   React.useEffect(() => {
@@ -170,37 +183,45 @@ export function VideoPlayerPanel({
             onLoadedMetadata={(e) => {
               const d = e.currentTarget.duration;
               if (Number.isFinite(d) && d > 0) setDuration(d);
+              setIsLoadingMedia(false);
               setIsBuffering(false);
             }}
-            onCanPlay={() => setIsBuffering(false)}
+            onCanPlay={() => {
+              setIsLoadingMedia(false);
+              setIsBuffering(false);
+            }}
             onWaiting={() => setIsBuffering(true)}
             onPlaying={() => {
               setIsPlaying(true);
+              setIsLoadingMedia(false);
               setIsBuffering(false);
             }}
             onTimeUpdate={(e) => onTimeUpdate(e.currentTarget.currentTime)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             onEnded={() => setIsPlaying(false)}
-            onError={() => setIsBuffering(false)}
+            onError={() => {
+              setIsLoadingMedia(false);
+              setIsBuffering(false);
+            }}
             className="h-full w-full cursor-pointer object-contain"
           />
 
-          {/* Compact non-blocking buffering indicator */}
-          <AnimatePresence>
-            {isBuffering && (
+          {/* Centered Loader while initial media/buffering loads (section remains visible) */}
+          <AnimatePresence initial={false}>
+            {(isLoadingMedia || isBuffering) && (
               <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="pointer-events-none absolute right-3 top-3 z-20 flex items-center justify-center rounded-full bg-white/90 p-2 text-indigo-600 shadow-md"
+                initial={{ opacity: 1, scale: 1 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                className="pointer-events-none absolute inset-0 m-auto z-20 flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-indigo-600 shadow-xl"
               >
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-6 w-6 animate-spin" />
               </motion.div>
             )}
           </AnimatePresence>
 
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             {activeChapter && (
               <motion.div
                 key={activeChapter.id}
@@ -221,8 +242,8 @@ export function VideoPlayerPanel({
             )}
           </AnimatePresence>
 
-          <AnimatePresence>
-            {!isPlaying && (
+          <AnimatePresence initial={false}>
+            {!isPlaying && !isLoadingMedia && !isBuffering && (
               <motion.button
                 type="button"
                 aria-label="Play video"

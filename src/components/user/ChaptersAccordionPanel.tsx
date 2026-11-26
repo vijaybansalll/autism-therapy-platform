@@ -47,8 +47,8 @@ export function ChaptersAccordionPanel({
   }, [chapters, openValue]);
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+    <div className="flex h-full min-h-0 flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2">
           <ListVideo className="h-4 w-4 text-indigo-600" />
           <h2 className="text-sm font-extrabold tracking-tight text-slate-950">
@@ -77,7 +77,7 @@ export function ChaptersAccordionPanel({
         </button>
       </div>
 
-      <ScrollArea className="max-h-[540px] flex-1 p-3">
+      <ScrollArea className="max-h-[460px] min-h-0 flex-1 p-3 lg:max-h-none">
         <Accordion
           type="single"
           collapsible
@@ -85,7 +85,7 @@ export function ChaptersAccordionPanel({
           onValueChange={(val) => setOpenValue(val)}
           className="space-y-2"
         >
-          {chapters.map((chapter, idx) => {
+          {chapters.map((chapter) => {
             const isActive = chapter.id === activeChapterId;
             const isCompleted = currentTime > chapter.endTime;
             const span = Math.max(0.5, chapter.endTime - chapter.startTime);
@@ -104,13 +104,12 @@ export function ChaptersAccordionPanel({
             return (
               <motion.div
                 key={chapter.id}
-                initial={{ opacity: 0, y: 8 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
                   type: "spring",
                   stiffness: 380,
                   damping: 30,
-                  delay: idx * 0.04,
                 }}
               >
                 <AccordionItem

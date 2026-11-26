@@ -11,6 +11,7 @@ import {
   Mic,
   MicOff,
   Send,
+  Square,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -49,7 +50,7 @@ interface SpeechRecognitionEventLike {
   }>;
 }
 
-const VOICE_BARS = [0.35, 0.75, 0.5, 0.95, 0.6, 0.85, 0.45, 0.9, 0.55, 0.7];
+const BAR_WEIGHTS = [0.45, 0.75, 0.6, 0.95, 0.8, 1.0, 0.7, 0.9, 0.55, 0.65];
 
 export function AiSupportSection({
   video,
@@ -63,10 +64,18 @@ export function AiSupportSection({
   const [voiceStatus, setVoiceStatus] = React.useState<VoiceStatus>("idle");
   const [interimTranscript, setInterimTranscript] = React.useState("");
   const [recordingSeconds, setRecordingSeconds] = React.useState(0);
+  const [audioLevel, setAudioLevel] = React.useState(0);
+  const [lastAudioUrl, setLastAudioUrl] = React.useState<string | null>(null);
   const [voiceNotice, setVoiceNotice] = React.useState<string | null>(null);
 
   const recognitionRef = React.useRef<BrowserSpeechRecognition | null>(null);
+  const mediaStreamRef = React.useRef<MediaStream | null>(null);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const audioChunksRef = React.useRef<BlobPart[]>([]);
+  const audioCtxRef = React.useRef<AudioContext | null>(null);
+  const rafRef = React.useRef<number | null>(null);
   const latestTranscriptRef = React.useRef<string>("");
+  const isStoppingRef = React.useRef(false);
   const bottomRef = React.useRef<HTMLDivElement | null>(null);
 
   const [messages, setMessages] = React.useState<ChatMessage[]>(() => [
@@ -118,17 +127,52 @@ export function AiSupportSection({
     return () => window.clearInterval(interval);
   }, [voiceStatus]);
 
+  const cleanupAudioHardware = React.useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setAudioLevel(0);
+
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    recognitionRef.current = null;
+
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+
+    mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+    mediaStreamRef.current = null;
+
+    if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+      audioCtxRef.current.close().catch(() => undefined);
+    }
+    audioCtxRef.current = null;
+  }, []);
+
   React.useEffect(() => {
     return () => {
-      recognitionRef.current?.stop();
+      cleanupAudioHardware();
+      if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, []);
+  }, [cleanupAudioHardware, lastAudioUrl]);
 
   const speakText = React.useCallback((text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setVoiceStatus("idle");
+      return;
+    }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 1.02;
@@ -148,7 +192,7 @@ export function AiSupportSection({
   const sendMessage = React.useCallback(
     async (text: string, inputMode: "text" | "voice" = "text") => {
       const trimmed = text.trim();
-      if (!trimmed || isLoading) return;
+      if (!trimmed) return;
 
       const userMsg: ChatMessage = {
         id: `u-${Date.now()}`,
@@ -223,12 +267,145 @@ export function AiSupportSection({
         setIsLoading(false);
       }
     },
-    [autoSpeak, currentTime, isLoading, messages, speakText, video.id],
+    [autoSpeak, currentTime, messages, speakText, video.id]
   );
 
-  const toggleVoiceCapture = () => {
+  const finishVoiceCapture = React.useCallback(
+    async (targetMode: SupportMode) => {
+      if (isStoppingRef.current) return;
+      isStoppingRef.current = true;
+
+      const spokenFromSpeechApi = latestTranscriptRef.current.trim();
+      const recorder = mediaRecorderRef.current;
+
+      // Stop SpeechRecognition & audio meter
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      setAudioLevel(0);
+
+      // Wait briefly for MediaRecorder to flush final audio chunk if active
+      let audioBlob: Blob | null = null;
+      if (recorder && recorder.state !== "inactive") {
+        audioBlob = await new Promise<Blob | null>((resolve) => {
+          const timer = window.setTimeout(() => {
+            resolve(
+              audioChunksRef.current.length > 0
+                ? new Blob(audioChunksRef.current, { type: "audio/webm" })
+                : null
+            );
+          }, 800);
+
+          recorder.onstop = () => {
+            window.clearTimeout(timer);
+            resolve(
+              audioChunksRef.current.length > 0
+                ? new Blob(audioChunksRef.current, { type: "audio/webm" })
+                : null
+            );
+          };
+          try {
+            recorder.stop();
+          } catch {
+            window.clearTimeout(timer);
+            resolve(null);
+          }
+        });
+      }
+
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+        audioCtxRef.current.close().catch(() => undefined);
+      }
+      audioCtxRef.current = null;
+      mediaRecorderRef.current = null;
+      setInterimTranscript("");
+
+      if (audioBlob && audioBlob.size > 0) {
+        if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+        setLastAudioUrl(URL.createObjectURL(audioBlob));
+      }
+
+      // Path 1: Use SpeechRecognition transcript if captured
+      if (spokenFromSpeechApi) {
+        if (targetMode === "chat") {
+          setInput((prev) =>
+            prev.trim() ? `${prev.trim()} ${spokenFromSpeechApi}` : spokenFromSpeechApi
+          );
+          setVoiceStatus("idle");
+        } else {
+          await sendMessage(spokenFromSpeechApi, "voice");
+        }
+        isStoppingRef.current = false;
+        return;
+      }
+
+      // Path 2: Fallback to server transcription if audio was recorded
+      if (audioBlob && audioBlob.size > 400) {
+        setVoiceStatus("thinking");
+        try {
+          const formData = new FormData();
+          formData.append(
+            "audio",
+            new File([audioBlob], `voice-${Date.now()}.webm`, {
+              type: audioBlob.type || "audio/webm",
+            })
+          );
+          const res = await fetch("/api/ai/transcribe", {
+            method: "POST",
+            body: formData,
+          });
+          const data = (await res.json()) as {
+            transcript?: string;
+            transcribed?: boolean;
+            reason?: string;
+          };
+
+          if (data.transcribed && data.transcript) {
+            if (targetMode === "chat") {
+              setInput((prev) =>
+                prev.trim() ? `${prev.trim()} ${data.transcript}` : data.transcript!
+              );
+              setVoiceStatus("idle");
+            } else {
+              await sendMessage(data.transcript, "voice");
+            }
+            isStoppingRef.current = false;
+            return;
+          }
+
+          setVoiceStatus("idle");
+          setVoiceNotice(
+            data.reason === "no-api-key"
+              ? "Audio recorded! Browser live speech-to-text is blocked/offline—add OPENAI_API_KEY or type below."
+              : "No speech detected. Please speak closer to your mic."
+          );
+        } catch {
+          setVoiceStatus("idle");
+          setVoiceNotice("Could not transcribe audio clip.");
+        }
+      } else {
+        setVoiceStatus("idle");
+        setVoiceNotice("No audio captured. Tap Speak and talk into your microphone.");
+      }
+
+      isStoppingRef.current = false;
+    },
+    [lastAudioUrl, sendMessage]
+  );
+
+  const startVoiceCapture = async (targetMode: SupportMode) => {
     if (voiceStatus === "listening") {
-      recognitionRef.current?.stop();
+      await finishVoiceCapture(targetMode);
       return;
     }
 
@@ -237,68 +414,131 @@ export function AiSupportSection({
       return;
     }
 
-    const SpeechRec =
-      (
-        window as unknown as {
-          SpeechRecognition?: new () => BrowserSpeechRecognition;
-          webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-        }
-      ).SpeechRecognition ||
-      (
-        window as unknown as {
-          webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-        }
-      ).webkitSpeechRecognition;
-
-    if (!SpeechRec) {
-      setVoiceNotice("Speech recognition unavailable.");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setVoiceNotice("Microphone API unavailable in this browser.");
       return;
     }
 
     setVoiceNotice(null);
     latestTranscriptRef.current = "";
     setInterimTranscript("");
+    audioChunksRef.current = [];
+    isStoppingRef.current = false;
 
-    const recognition = new SpeechRec();
-    recognition.lang = "en-US";
-    recognition.interimResults = true;
-    recognition.continuous = false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
 
-    recognition.onresult = (event) => {
-      let combined = "";
-      for (let i = 0; i < event.results.length; i++) {
-        combined += event.results[i][0].transcript;
+      // Real-time Web Audio API mic level meter
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        source.connect(analyser);
+        audioCtxRef.current = ctx;
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (!mediaStreamRef.current) return;
+          analyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+          const avg = sum / Math.max(1, dataArray.length);
+          setAudioLevel(Math.min(1, avg / 95));
+          rafRef.current = requestAnimationFrame(tick);
+        };
+        rafRef.current = requestAnimationFrame(tick);
       }
-      latestTranscriptRef.current = combined.trim();
-      setInterimTranscript(combined.trim());
-    };
 
-    recognition.onerror = (event) => {
-      setVoiceStatus("idle");
-      setVoiceNotice(
-        event.error === "not-allowed" ? "Mic denied." : "Audio capture failed.",
-      );
-    };
+      // Real MediaRecorder audio capture
+      if (typeof MediaRecorder !== "undefined") {
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : MediaRecorder.isTypeSupported("audio/webm")
+            ? "audio/webm"
+            : "";
+        const recorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
+        recorder.ondataavailable = (e) => {
+          if (e.data.size > 0) audioChunksRef.current.push(e.data);
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start(200);
+      }
 
-    recognition.onend = () => {
-      const spoken = latestTranscriptRef.current.trim();
-      setInterimTranscript("");
-      if (spoken) {
-        sendMessage(spoken, "voice");
+      // Optional live Web Speech API alongside MediaRecorder
+      const SpeechRec =
+        (
+          window as unknown as {
+            SpeechRecognition?: new () => BrowserSpeechRecognition;
+            webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+          }
+        ).SpeechRecognition ||
+        (
+          window as unknown as {
+            webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+          }
+        ).webkitSpeechRecognition;
+
+      if (SpeechRec) {
+        try {
+          const recognition = new SpeechRec();
+          recognition.lang = "en-US";
+          recognition.interimResults = true;
+          recognition.continuous = true;
+
+          recognition.onresult = (event) => {
+            const parts: string[] = [];
+            for (let i = 0; i < event.results.length; i++) {
+              const t = event.results[i][0]?.transcript?.trim();
+              if (t) parts.push(t);
+            }
+            const combined = parts.join(" ").trim();
+            latestTranscriptRef.current = combined;
+            setInterimTranscript(combined);
+          };
+
+          recognition.onerror = () => {
+            // Keep MediaRecorder running even if browser cloud SpeechRecognition fails
+          };
+
+          recognition.onend = () => {
+            // Do not abort MediaRecorder early; user clicks Stop or finishes cleanly
+          };
+
+          recognitionRef.current = recognition;
+          recognition.start();
+        } catch {
+          // Ignore SpeechRecognition start errors; MediaRecorder handles capture
+        }
+      }
+
+      setVoiceStatus("listening");
+    } catch (err) {
+      cleanupAudioHardware();
+      const name = err instanceof Error ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setVoiceNotice("Microphone permission denied in browser.");
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        setVoiceNotice("No microphone device found.");
       } else {
-        setVoiceStatus("idle");
+        setVoiceNotice("Could not access microphone.");
       }
-    };
-
-    recognitionRef.current = recognition;
-    setVoiceStatus("listening");
-    recognition.start();
+      setVoiceStatus("idle");
+    }
   };
 
   return (
     <section
       aria-labelledby="ai-support-heading"
-      className="sticky top-14 z-30 mt-6 h-[calc(100dvh-3.5rem)] min-h-[480px] pb-3">
+      className="sticky top-14 z-30 mt-6 h-[calc(100dvh-3.5rem)] min-h-[480px] pb-3"
+    >
       <Card className="flex h-full flex-col overflow-hidden border-slate-200 bg-white shadow-sm">
         {/* Sticky AI Support Header */}
         <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur-md sm:px-5">
@@ -308,7 +548,8 @@ export function AiSupportSection({
             </div>
             <h2
               id="ai-support-heading"
-              className="text-base font-extrabold tracking-tight text-slate-950">
+              className="text-base font-extrabold tracking-tight text-slate-950"
+            >
               AI Support
             </h2>
             <Badge variant="default" className="tabular-nums">
@@ -333,18 +574,13 @@ export function AiSupportSection({
                   onClick={() => setMode(tab.id)}
                   className={cn(
                     "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold transition-colors cursor-pointer",
-                    active
-                      ? "text-slate-950"
-                      : "text-slate-500 hover:text-slate-800",
-                  )}>
+                    active ? "text-slate-950" : "text-slate-500 hover:text-slate-800"
+                  )}
+                >
                   {active && (
                     <motion.span
                       layoutId="ai-support-mode-pill"
-                      transition={{
-                        type: "spring",
-                        stiffness: 450,
-                        damping: 34,
-                      }}
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
                       className="absolute inset-0 -z-10 rounded-full bg-white shadow-sm ring-1 ring-slate-200"
                     />
                   )}
@@ -358,7 +594,7 @@ export function AiSupportSection({
 
         {/* Scrollable Full-Height Body */}
         <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             {mode === "voice" ? (
               <motion.div
                 key="voice-body"
@@ -366,26 +602,32 @@ export function AiSupportSection({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18 }}
-                className="grid h-full grid-cols-1 gap-4 lg:grid-cols-12">
+                className="grid h-full grid-cols-1 gap-4 lg:grid-cols-12"
+              >
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 text-center lg:col-span-5">
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.06 }}
                     whileTap={{ scale: 0.94 }}
-                    onClick={toggleVoiceCapture}
-                    aria-label="Toggle voice support"
+                    onClick={() => startVoiceCapture("voice")}
+                    aria-label={
+                      voiceStatus === "listening"
+                        ? "Stop recording"
+                        : "Start voice input"
+                    }
                     className={cn(
                       "flex h-24 w-24 items-center justify-center rounded-full border-2 shadow-sm cursor-pointer",
                       voiceStatus === "listening"
                         ? "border-rose-500 bg-rose-50 text-rose-600"
                         : voiceStatus === "speaking"
                           ? "border-indigo-500 bg-indigo-50 text-indigo-600"
-                          : "border-slate-300 bg-slate-50 text-slate-950",
-                    )}>
+                          : "border-slate-300 bg-slate-50 text-slate-950"
+                    )}
+                  >
                     {voiceStatus === "thinking" ? (
                       <Loader2 className="h-8 w-8 animate-spin" />
                     ) : voiceStatus === "listening" ? (
-                      <MicOff className="h-8 w-8" />
+                      <Square className="h-7 w-7 fill-rose-600" />
                     ) : voiceStatus === "speaking" ? (
                       <Volume2 className="h-8 w-8" />
                     ) : (
@@ -393,52 +635,55 @@ export function AiSupportSection({
                     )}
                   </motion.button>
 
-                  <div className="my-4 flex h-9 items-center justify-center gap-1.5">
-                    {VOICE_BARS.map((heightFactor, idx) => (
-                      <motion.span
-                        key={idx}
-                        animate={{
-                          height:
-                            voiceStatus === "listening" ||
-                            voiceStatus === "speaking"
-                              ? [
-                                  `${Math.round(heightFactor * 12)}px`,
-                                  `${Math.round(heightFactor * 34)}px`,
-                                  `${Math.round(heightFactor * 10)}px`,
-                                ]
-                              : "6px",
-                        }}
-                        transition={{
-                          duration: 0.6,
-                          repeat: Infinity,
-                          delay: idx * 0.06,
-                        }}
-                        className={cn(
-                          "w-1.5 rounded-full",
-                          voiceStatus === "listening"
-                            ? "bg-rose-500"
-                            : voiceStatus === "speaking"
-                              ? "bg-indigo-600"
-                              : "bg-slate-300",
-                        )}
-                      />
-                    ))}
+                  {/* Reactive Microphone Audio Level Bars */}
+                  <div className="my-4 flex h-10 items-center justify-center gap-1.5">
+                    {BAR_WEIGHTS.map((weight, idx) => {
+                      const activeHeight =
+                        voiceStatus === "listening"
+                          ? Math.max(8, Math.round((0.25 + audioLevel * 0.9) * weight * 38))
+                          : voiceStatus === "speaking"
+                            ? Math.round(weight * 28)
+                            : 6;
+                      return (
+                        <motion.span
+                          key={idx}
+                          animate={{ height: `${activeHeight}px` }}
+                          transition={{ duration: 0.12 }}
+                          className={cn(
+                            "w-1.5 rounded-full",
+                            voiceStatus === "listening"
+                              ? "bg-rose-500"
+                              : voiceStatus === "speaking"
+                                ? "bg-indigo-600"
+                                : "bg-slate-300"
+                          )}
+                        />
+                      );
+                    })}
                   </div>
 
                   {voiceStatus === "listening" && (
                     <Badge variant="destructive" className="tabular-nums">
-                      {formatTimestamp(recordingSeconds)}
+                      REC {formatTimestamp(recordingSeconds)}
                     </Badge>
                   )}
 
                   {interimTranscript && (
-                    <p className="mt-2 text-xs font-medium text-slate-600">
-                      {interimTranscript}
+                    <p className="mt-2 max-w-xs text-xs font-bold text-slate-700">
+                      &ldquo;{interimTranscript}&rdquo;
                     </p>
                   )}
 
+                  {lastAudioUrl && voiceStatus === "idle" && (
+                    <audio
+                      src={lastAudioUrl}
+                      controls
+                      className="mt-3 h-8 w-full max-w-[240px]"
+                    />
+                  )}
+
                   {voiceNotice && (
-                    <p className="mt-2 text-xs font-bold text-amber-700">
+                    <p className="mt-2 max-w-xs text-xs font-bold text-amber-700">
                       {voiceNotice}
                     </p>
                   )}
@@ -453,8 +698,9 @@ export function AiSupportSection({
                           "rounded-xl px-3.5 py-2.5 text-xs sm:text-sm",
                           msg.role === "user"
                             ? "ml-8 bg-slate-950 font-medium text-white"
-                            : "mr-4 border border-slate-200 bg-slate-50 font-medium text-slate-800",
-                        )}>
+                            : "mr-4 border border-slate-200 bg-slate-50 font-medium text-slate-800"
+                        )}
+                      >
                         <p className="whitespace-pre-line leading-relaxed">
                           {msg.content.replace(/\*\*/g, "")}
                         </p>
@@ -465,7 +711,8 @@ export function AiSupportSection({
                                 key={`${msg.id}-vc-${idx}`}
                                 type="button"
                                 onClick={() => onSeek(c.timestamp)}
-                                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums">
+                                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
+                              >
                                 {formatTimestamp(c.timestamp)}
                               </button>
                             ))}
@@ -490,23 +737,26 @@ export function AiSupportSection({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18 }}
-                className="space-y-3">
+                className="space-y-3"
+              >
                 {messages.map((msg) => (
                   <motion.div
                     key={msg.id}
-                    initial={{ opacity: 0, y: 6 }}
+                    initial={msg.id.startsWith("welcome") ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     className={cn(
                       "flex flex-col gap-1.5",
-                      msg.role === "user" ? "items-end" : "items-start",
-                    )}>
+                      msg.role === "user" ? "items-end" : "items-start"
+                    )}
+                  >
                     <div
                       className={cn(
                         "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed sm:max-w-[75%] sm:text-sm",
                         msg.role === "user"
                           ? "bg-slate-950 font-medium text-white"
-                          : "border border-slate-200 bg-white font-medium text-slate-800 shadow-xs",
-                      )}>
+                          : "border border-slate-200 bg-white font-medium text-slate-800 shadow-xs"
+                      )}
+                    >
                       <div className="whitespace-pre-line">
                         {msg.content.replace(/\*\*/g, "")}
                       </div>
@@ -518,7 +768,8 @@ export function AiSupportSection({
                               key={`${msg.id}-cite-${idx}`}
                               type="button"
                               onClick={() => onSeek(c.timestamp)}
-                              className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums">
+                              className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer tabular-nums"
+                            >
                               {formatTimestamp(c.timestamp)}
                             </button>
                           ))}
@@ -533,7 +784,8 @@ export function AiSupportSection({
                             key={q}
                             type="button"
                             onClick={() => sendMessage(q, "text")}
-                            className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer">
+                            className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
+                          >
                             {q}
                           </button>
                         ))}
@@ -564,7 +816,8 @@ export function AiSupportSection({
                     key={prompt}
                     type="button"
                     onClick={() => sendMessage(prompt, "voice")}
-                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer">
+                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
+                  >
                     {prompt}
                   </button>
                 ))}
@@ -576,7 +829,8 @@ export function AiSupportSection({
                   onClick={() => setAutoSpeak((v) => !v)}
                   aria-label="Toggle auto speak"
                   title={autoSpeak ? "Auto-speak On" : "Auto-speak Off"}
-                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 cursor-pointer">
+                  className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 cursor-pointer"
+                >
                   {autoSpeak ? (
                     <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
                   ) : (
@@ -585,21 +839,16 @@ export function AiSupportSection({
                   {autoSpeak ? "On" : "Off"}
                 </button>
                 {voiceStatus === "speaking" && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={stopSpeaking}>
+                  <Button type="button" variant="outline" size="sm" onClick={stopSpeaking}>
                     Stop
                   </Button>
                 )}
                 <Button
                   type="button"
                   size="sm"
-                  onClick={toggleVoiceCapture}
-                  variant={
-                    voiceStatus === "listening" ? "destructive" : "default"
-                  }>
+                  onClick={() => startVoiceCapture("voice")}
+                  variant={voiceStatus === "listening" ? "destructive" : "default"}
+                >
                   {voiceStatus === "listening" ? (
                     <MicOff className="h-3.5 w-3.5" />
                   ) : (
@@ -610,47 +859,74 @@ export function AiSupportSection({
               </div>
             </div>
           ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendMessage(input, "text");
-              }}
-              className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500">
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage(input, "text");
+            <div className="space-y-1.5">
+              {voiceNotice && (
+                <p className="px-1 text-[11px] font-bold text-amber-700">
+                  {voiceNotice}
+                </p>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendMessage(input, "text");
+                }}
+                className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500"
+              >
+                <Textarea
+                  value={
+                    voiceStatus === "listening" && interimTranscript
+                      ? `${input ? `${input} ` : ""}${interimTranscript}`
+                      : input
                   }
-                }}
-                placeholder="Ask..."
-                className="min-h-[40px] max-h-[120px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm focus-visible:ring-0"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => {
-                  setMode("voice");
-                  toggleVoiceCapture();
-                }}
-                aria-label="Voice input"
-                title="Voice input"
-                className="shrink-0">
-                <Mic className="h-4 w-4 text-indigo-600" />
-              </Button>
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!input.trim() || isLoading}
-                aria-label="Send message"
-                title="Send"
-                className="h-9 w-9 shrink-0">
-                <Send className="h-4 w-4" />
-              </Button>
-            </form>
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      sendMessage(input, "text");
+                    }
+                  }}
+                  placeholder={
+                    voiceStatus === "listening"
+                      ? "Listening... speak now"
+                      : "Ask..."
+                  }
+                  className="min-h-[40px] max-h-[120px] resize-none border-0 bg-transparent px-2 py-1.5 text-sm focus-visible:ring-0"
+                />
+                <Button
+                  type="button"
+                  variant={voiceStatus === "listening" ? "destructive" : "outline"}
+                  size="icon"
+                  onClick={() => startVoiceCapture("chat")}
+                  aria-label={
+                    voiceStatus === "listening"
+                      ? "Stop voice dictation"
+                      : "Voice dictation"
+                  }
+                  title={
+                    voiceStatus === "listening"
+                      ? "Stop dictation"
+                      : "Dictate with mic"
+                  }
+                  className="shrink-0"
+                >
+                  {voiceStatus === "listening" ? (
+                    <Square className="h-3.5 w-3.5 fill-white" />
+                  ) : (
+                    <Mic className="h-4 w-4 text-indigo-600" />
+                  )}
+                </Button>
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!input.trim() || isLoading}
+                  aria-label="Send message"
+                  title="Send"
+                  className="h-9 w-9 shrink-0"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </form>
+            </div>
           )}
         </footer>
       </Card>
