@@ -47,6 +47,14 @@ export function UserPortalClient({
       ? initialVideoId
       : initialVideos[0]?.id) || ""
   );
+
+  React.useEffect(() => {
+    if (initialVideoId && videos.some((v) => v.id === initialVideoId)) {
+      setSelectedId(initialVideoId);
+      setCurrentTime(0);
+      setSeekRequest(null);
+    }
+  }, [initialVideoId, videos]);
   const [currentTime, setCurrentTime] = React.useState(0);
   const [seekRequest, setSeekRequest] = React.useState<{
     time: number;
