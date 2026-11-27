@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AppMain } from "@/components/AppMain";
 import { TopNav } from "@/components/TopNav";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
@@ -19,9 +20,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-slate-50 text-slate-950 antialiased selection:bg-indigo-100 selection:text-indigo-900">
         <TooltipProvider delayDuration={150}>
           <TopNav />
-          <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-0 sm:px-6 lg:px-8">
-            {children}
-          </main>
+          <AppMain>{children}</AppMain>
         </TooltipProvider>
       </body>
     </html>

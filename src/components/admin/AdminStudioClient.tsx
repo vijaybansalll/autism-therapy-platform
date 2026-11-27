@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Calendar,
@@ -27,6 +28,12 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { AdminDashboardView } from "@/components/admin/AdminDashboardView";
+import {
+  AdminSidebar,
+  type AdminSectionId,
+} from "@/components/admin/AdminSidebar";
+import { AdminSubscriptionsTab } from "@/components/admin/AdminSubscriptionsTab";
 import { AdminUploadPanel } from "@/components/admin/AdminUploadPanel";
 import { AdminUsersTab } from "@/components/admin/AdminUsersTab";
 import { PublishScheduleCalendarModal } from "@/components/admin/PublishScheduleCalendarModal";
@@ -37,17 +44,22 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/ui/tooltip";
+import { SUBSCRIPTION_PLANS } from "@/lib/subscriptions-data";
 import type {
   Chapter,
   PlatformUser,
+  PracticeSubmission,
+  SubscriptionTier,
   TherapyFaq,
   VideoRecord,
 } from "@/lib/types";
+import { setUserLoggedIn } from "@/lib/user-client-store";
 import { cn, formatBytes, formatTimestamp } from "@/lib/utils";
 
 interface AdminStudioClientProps {
   initialVideos: VideoRecord[];
   initialUsers?: PlatformUser[];
+  initialSubmissions?: PracticeSubmission[];
 }
 
 const HISTORY_CATEGORIES = [
@@ -61,10 +73,18 @@ const HISTORY_CATEGORIES = [
 export function AdminStudioClient({
   initialVideos,
   initialUsers = [],
+  initialSubmissions = [],
 }: AdminStudioClientProps) {
-  const [activeTab, setActiveTab] = React.useState<"videos" | "users">("videos");
+  const router = useRouter();
+  const [activeSection, setActiveSection] =
+    React.useState<AdminSectionId>("dashboard");
   const [videos, setVideos] = React.useState<VideoRecord[]>(initialVideos);
   const [users, setUsers] = React.useState<PlatformUser[]>(initialUsers);
+  const [submissions] =
+    React.useState<PracticeSubmission[]>(initialSubmissions);
+  const [openAddUserSignal, setOpenAddUserSignal] = React.useState(0);
+  const [uploadTierPreset, setUploadTierPreset] =
+    React.useState<SubscriptionTier>("basic");
 
   // Initially false so Upload section appears large and centered; flips true after upload or row selection
   const [showBreakpointsWorkspace, setShowBreakpointsWorkspace] =
@@ -205,6 +225,36 @@ export function AdminStudioClient({
     } finally {
       setSavingId(null);
     }
+  };
+
+  const handleChangeVideoTier = async (
+    videoId: string,
+    subscriptionType: SubscriptionTier
+  ) => {
+    setSavingId(videoId);
+    try {
+      const res = await fetch(`/api/videos/${videoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscriptionType }),
+      });
+      const data = (await res.json()) as { video?: VideoRecord };
+      if (res.ok && data.video) {
+        setVideos((prev) =>
+          prev.map((v) => (v.id === videoId ? data.video! : v))
+        );
+        setSavedNotice(
+          `Moved "${data.video.title}" to ${subscriptionType} package`
+        );
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleAdminLogout = () => {
+    setUserLoggedIn(false);
+    router.push("/");
   };
 
   const handleReanalyze = async (video: VideoRecord) => {
@@ -426,6 +476,15 @@ export function AdminStudioClient({
   };
 
   const publishedCount = videos.filter((v) => v.published).length;
+  const scheduledCount = videos.filter(
+    (v) => !v.published && Boolean(v.scheduledPublishAt)
+  ).length;
+  const sectionTitles: Record<AdminSectionId, string> = {
+    dashboard: "Dashboard",
+    therapies: "Therapies Studio",
+    subscriptions: "Subscriptions & Packages",
+    users: "Platform Users",
+  };
   const filteredHistory = videos.filter((v) => {
     const q = historyQuery.trim().toLowerCase();
     if (!q) return true;
@@ -450,33 +509,56 @@ export function AdminStudioClient({
   };
 
   return (
-    <div className="space-y-6 pb-10">
-      {/* Compact Studio Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <ActionTooltip label={`${videos.length} uploaded therapy videos`}>
-            <Badge variant="secondary" className="tabular-nums">
-              <Film className="h-3 w-3 text-indigo-600" />
-              {videos.length}
-            </Badge>
-          </ActionTooltip>
-          <ActionTooltip label={`${publishedCount} live on User View`}>
-            <Badge variant="success" className="tabular-nums">
-              <Globe className="h-3 w-3" />
-              {publishedCount}
-            </Badge>
-          </ActionTooltip>
-          <ActionTooltip label={`${users.length} platform users`}>
-            <Badge variant="default" className="tabular-nums">
-              <Users className="h-3 w-3" />
-              {users.length}
-            </Badge>
-          </ActionTooltip>
-        </div>
+    <div className="pb-10">
+      <AdminSidebar
+        activeSection={activeSection}
+        onSelectSection={(section) => {
+          setActiveSection(section);
+          setSavedNotice(null);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        onOpenUpload={() => {
+          setActiveSection("therapies");
+          setShowBreakpointsWorkspace(false);
+          setSavedNotice(null);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        onOpenScheduleModal={() => {
+          const targetId =
+            videos.find((v) => !v.published)?.id ?? videos[0]?.id ?? null;
+          if (targetId) {
+            setSelectedId(targetId);
+            setScheduleModalVideoId(targetId);
+          } else {
+            setSavedNotice("Upload a therapy video first to schedule a release.");
+          }
+        }}
+        onLogout={handleAdminLogout}
+        counts={{
+          videos: videos.length,
+          published: publishedCount,
+          scheduled: scheduledCount,
+          users: users.length,
+          plans: SUBSCRIPTION_PLANS.length,
+        }}
+      />
 
-        <div className="flex items-center gap-2">
-          {activeTab === "videos" && showBreakpointsWorkspace && (
-            <ActionTooltip label="Upload a new therapy video">
+      <div className="min-w-0 space-y-6">
+        {/* Contextual Header Toolbar (shown for Therapies & Users, since Dashboard/Subscriptions have their own clean headers) */}
+        {(activeSection === "therapies" || activeSection === "users") && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+                {sectionTitles[activeSection]}
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                {activeSection === "therapies"
+                  ? `${videos.length} uploaded · ${publishedCount} live`
+                  : `${users.length} platform families`}
+              </p>
+            </div>
+
+            {activeSection === "therapies" && showBreakpointsWorkspace && (
               <Button
                 type="button"
                 variant="outline"
@@ -486,83 +568,89 @@ export function AdminStudioClient({
                 <UploadCloud className="h-3.5 w-3.5 text-indigo-600" />
                 New Upload
               </Button>
-            </ActionTooltip>
-          )}
-
-          <div className="relative inline-flex rounded-full border border-slate-200 bg-slate-100 p-1">
-            {(
-              [
-                { id: "videos", label: "Videos", count: videos.length, icon: Film },
-                {
-                  id: "users",
-                  label: "Users",
-                  count: users.length,
-                  icon: Users,
-                },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id;
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setSavedNotice(null);
-                  }}
-                  className={cn(
-                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer sm:text-sm",
-                    active ? "text-slate-950" : "text-slate-500 hover:text-slate-800"
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="admin-tab-pill"
-                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
-                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-sm ring-1 ring-slate-200"
-                    />
-                  )}
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{tab.label}</span>
-                  <span className="rounded-full bg-slate-200/70 px-1.5 text-[10px] tabular-nums">
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {savedNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
-          >
-            <span className="flex items-center gap-1.5">
-              <Check className="h-4 w-4 text-emerald-600" />
-              {savedNotice}
-            </span>
-            {selectedVideo && (
-              <ActionTooltip label="Open on User View">
-                <Link href={`/?video=${selectedVideo.id}`}>
-                  <Button size="sm" variant="outline">
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              </ActionTooltip>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
-      <AnimatePresence mode="wait" initial={false}>
-        {activeTab === "videos" ? (
-          showBreakpointsWorkspace && selectedVideo ? (
+        <AnimatePresence>
+          {savedNotice && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
+            >
+              <span className="flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-emerald-600" />
+                {savedNotice}
+              </span>
+              {selectedVideo && (
+                <ActionTooltip label="Open on User View">
+                  <Link href={`/?video=${selectedVideo.id}`}>
+                    <Button size="sm" variant="outline">
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </ActionTooltip>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence mode="wait" initial={false}>
+          {activeSection === "dashboard" ? (
+            <AdminDashboardView
+              videos={videos}
+              users={users}
+              submissions={submissions}
+              savingId={savingId}
+              onOpenUpload={() => {
+                setActiveSection("therapies");
+                setShowBreakpointsWorkspace(false);
+                setSavedNotice(null);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onOpenVideoWorkspace={(videoId) => {
+                setActiveSection("therapies");
+                if (videoId) setSelectedId(videoId);
+                setShowBreakpointsWorkspace(true);
+                setSavedNotice(null);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onOpenVideosHistory={() => {
+                setActiveSection("therapies");
+                setShowBreakpointsWorkspace(false);
+                setSavedNotice(null);
+                window.setTimeout(() => {
+                  document
+                    .getElementById("uploaded-therapies-history")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                }, 120);
+              }}
+              onOpenSubscriptions={() => {
+                setActiveSection("subscriptions");
+                setSavedNotice(null);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onOpenUsers={(opts) => {
+                setActiveSection("users");
+                setSavedNotice(null);
+                if (opts?.openAddForm) {
+                  setOpenAddUserSignal((n) => n + 1);
+                }
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onOpenScheduleModal={(videoId) => {
+                const targetId = videoId ?? videos[0]?.id ?? null;
+                if (targetId) {
+                  setSelectedId(targetId);
+                  setScheduleModalVideoId(targetId);
+                }
+              }}
+              onTogglePublish={togglePublish}
+            />
+          ) : activeSection === "therapies" ? (
+            showBreakpointsWorkspace && selectedVideo ? (
             /* Post-Upload 4:8 Split: Preview + Auto-Generated Breakpoints */
             <motion.div
               key="admin-videos-workspace"
@@ -575,6 +663,7 @@ export function AdminStudioClient({
               <div className="space-y-4 lg:col-span-4">
                 <AdminUploadPanel
                   variant="compact"
+                  defaultSubscriptionType={uploadTierPreset}
                   onUploaded={handleUploaded}
                   onAnalyzingChange={setIsAnalyzingNew}
                 />
@@ -1040,12 +1129,44 @@ export function AdminStudioClient({
               <div className="w-full max-w-2xl">
                 <AdminUploadPanel
                   variant="hero"
+                  defaultSubscriptionType={uploadTierPreset}
                   onUploaded={handleUploaded}
                   onAnalyzingChange={setIsAnalyzingNew}
                 />
               </div>
             </motion.div>
           )
+        ) : activeSection === "subscriptions" ? (
+          <AdminSubscriptionsTab
+            videos={videos}
+            users={users}
+            savingId={savingId}
+            onChangeVideoTier={handleChangeVideoTier}
+            onTogglePublish={togglePublish}
+            onOpenVideoWorkspace={(videoId) => {
+              setActiveSection("therapies");
+              setSelectedId(videoId);
+              setShowBreakpointsWorkspace(true);
+              setSavedNotice(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onUploadToTier={(tier) => {
+              setUploadTierPreset(tier);
+              setActiveSection("therapies");
+              setShowBreakpointsWorkspace(false);
+              setSavedNotice(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onOpenScheduleModal={(videoId) => {
+              setSelectedId(videoId);
+              setScheduleModalVideoId(videoId);
+            }}
+            onOpenUsers={() => {
+              setActiveSection("users");
+              setSavedNotice(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
         ) : (
           <motion.div
             key="admin-users-tab"
@@ -1058,13 +1179,14 @@ export function AdminStudioClient({
               users={users}
               onUsersChange={setUsers}
               onNotice={(msg) => setSavedNotice(msg)}
+              openAddFormSignal={openAddUserSignal}
             />
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* History CRUD Table Section (Uploaded Therapies) */}
-      {activeTab === "videos" && (
+      {activeSection === "therapies" && (
         <section aria-labelledby="uploaded-therapies-history">
         <Card className="overflow-hidden border-slate-200 bg-white">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
@@ -1096,7 +1218,7 @@ export function AdminStudioClient({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  setActiveTab("videos");
+                  setActiveSection("therapies");
                   setShowBreakpointsWorkspace(false);
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
@@ -1335,7 +1457,7 @@ export function AdminStudioClient({
                                       size="icon"
                                       aria-label="Inspect breakpoints & preview"
                                       onClick={() => {
-                                        setActiveTab("videos");
+                                        setActiveSection("therapies");
                                         setSelectedId(video.id);
                                         setShowBreakpointsWorkspace(true);
                                         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1446,6 +1568,7 @@ export function AdminStudioClient({
           setSelectedId(vidId);
         }}
       />
+      </div>
     </div>
   );
 }

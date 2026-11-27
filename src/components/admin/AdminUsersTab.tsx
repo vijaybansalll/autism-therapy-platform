@@ -26,6 +26,7 @@ interface AdminUsersTabProps {
   users: PlatformUser[];
   onUsersChange: React.Dispatch<React.SetStateAction<PlatformUser[]>>;
   onNotice?: (message: string) => void;
+  openAddFormSignal?: number;
 }
 
 const PLAN_OPTIONS: Array<{ id: SubscriptionTier; label: string }> = [
@@ -99,10 +100,17 @@ export function AdminUsersTab({
   users,
   onUsersChange,
   onNotice,
+  openAddFormSignal = 0,
 }: AdminUsersTabProps) {
   const { profile: activeClientProfile } = useUserStore();
   const [query, setQuery] = React.useState("");
-  const [showAddForm, setShowAddForm] = React.useState(false);
+  const [showAddForm, setShowAddForm] = React.useState(openAddFormSignal > 0);
+
+  React.useEffect(() => {
+    if (openAddFormSignal > 0) {
+      setShowAddForm(true);
+    }
+  }, [openAddFormSignal]);
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(
     null

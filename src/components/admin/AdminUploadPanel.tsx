@@ -27,6 +27,7 @@ interface AdminUploadPanelProps {
   onUploaded: (video: VideoRecord) => void;
   onAnalyzingChange?: (analyzing: boolean) => void;
   variant?: "hero" | "compact";
+  defaultSubscriptionType?: SubscriptionTier;
 }
 
 type StageId = "idle" | "telemetry" | "uploading" | "analyzing" | "done" | "error";
@@ -119,6 +120,7 @@ export function AdminUploadPanel({
   onUploaded,
   onAnalyzingChange,
   variant = "compact",
+  defaultSubscriptionType = "basic",
 }: AdminUploadPanelProps) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -140,7 +142,11 @@ export function AdminUploadPanel({
   const [title, setTitle] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [subscriptionType, setSubscriptionType] =
-    React.useState<SubscriptionTier>("basic");
+    React.useState<SubscriptionTier>(defaultSubscriptionType);
+
+  React.useEffect(() => {
+    setSubscriptionType(defaultSubscriptionType);
+  }, [defaultSubscriptionType]);
   const [category, setCategory] = React.useState<string>(CATEGORIES[0]);
   const [targetAge, setTargetAge] = React.useState("3–8 years");
   const [therapyGoal, setTherapyGoal] = React.useState("");
