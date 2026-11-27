@@ -113,6 +113,11 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     console.error("Practice upload/comparison failed:", error);
-    return apiError("Failed to save and compare practice video.", 500);
+    const message =
+      error instanceof Error && error.message.includes("file size limit")
+        ? error.message
+        : "Failed to save and compare practice video.";
+    const status = message.includes("file size limit") ? 413 : 500;
+    return apiError(message, status);
   }
 }

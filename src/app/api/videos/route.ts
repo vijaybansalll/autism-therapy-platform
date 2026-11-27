@@ -141,6 +141,11 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     console.error("Video upload/analysis error:", error);
-    return apiError("Failed to upload and analyze video.", 500);
+    const message =
+      error instanceof Error && error.message.includes("file size limit")
+        ? error.message
+        : "Failed to upload and analyze video.";
+    const status = message.includes("file size limit") ? 413 : 500;
+    return apiError(message, status);
   }
 }

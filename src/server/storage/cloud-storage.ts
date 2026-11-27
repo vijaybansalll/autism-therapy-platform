@@ -54,8 +54,15 @@ export async function uploadBinaryToCloud(options: {
     });
 
   if (error) {
+    const msg = error.message || "Unknown storage error";
+    const lower = msg.toLowerCase();
+    if (lower.includes("maximum allowed size") || lower.includes("payload too large")) {
+      throw new Error(
+        `Video exceeds Supabase Storage's file size limit (${msg}). Compress the file under 50 MB or raise the limit in Supabase Storage Settings.`
+      );
+    }
     throw new Error(
-      `Supabase Storage upload failed (${bucket}/${objectPath}): ${error.message}`
+      `Supabase Storage upload failed (${bucket}/${objectPath}): ${msg}`
     );
   }
 
