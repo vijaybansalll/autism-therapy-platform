@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import type { SceneSample, VideoRecord } from "@/lib/types";
+import type { SceneSample, SubscriptionTier, VideoRecord } from "@/lib/types";
 import { analyzeVideoContent } from "@/lib/video-analyzer";
 import {
   createVideoRecord,
@@ -36,11 +36,18 @@ export async function POST(request: Request) {
 
     const rawTitle = String(formData.get("title") ?? "").trim();
     const description = String(formData.get("description") ?? "").trim();
-    const category = String(formData.get("category") ?? "Guided Session").trim();
+    const category = String(formData.get("category") ?? "Therapy & Coaching").trim();
+    const rawSub = String(formData.get("subscriptionType") ?? "basic").trim();
+    const subscriptionType: SubscriptionTier =
+      rawSub === "intermediate" || rawSub === "advance" || rawSub === "ultra"
+        ? rawSub
+        : "basic";
+    const targetAge = String(formData.get("targetAge") ?? "").trim() || undefined;
+    const therapyGoal = String(formData.get("therapyGoal") ?? "").trim() || undefined;
     const duration = Math.max(1, Number(formData.get("duration") ?? 30) || 30);
     const width = Math.max(0, Number(formData.get("width") ?? 1280) || 1280);
     const height = Math.max(0, Number(formData.get("height") ?? 720) || 720);
-    const published = String(formData.get("published") ?? "true") !== "false";
+    const published = String(formData.get("published") ?? "false") === "true";
     const posterDataUrl = String(formData.get("posterDataUrl") ?? "").trim() || undefined;
 
     let sceneSamples: SceneSample[] = [];
@@ -75,10 +82,13 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(arrayBuffer);
     const storedFileName = await saveUploadedVideoFile(id, file.name, bytes);
 
-    const { chapters, analysis } = await analyzeVideoContent({
+    const { chapters, analysis, faqs } = await analyzeVideoContent({
       title,
       description,
       category,
+      subscriptionType,
+      targetAge,
+      therapyGoal,
       fileName: file.name,
       duration,
       width,
@@ -92,6 +102,10 @@ export async function POST(request: Request) {
       title,
       description,
       category,
+      subscriptionType,
+      targetAge,
+      therapyGoal,
+      faqs,
       fileName: file.name,
       mimeType: file.type || "video/mp4",
       fileSize: file.size,

@@ -94,3 +94,19 @@ export function getPlanById(planId: PlanId | null | undefined): SubscriptionPlan
     SUBSCRIPTION_PLANS.find((p) => p.id === planId) ?? SUBSCRIPTION_PLANS[0]
   );
 }
+
+const PLAN_RANK: Record<PlanId, number> = {
+  basic: 1,
+  intermediate: 2,
+  advance: 3,
+  ultra: 4,
+};
+
+export function canPlanAccessTier(
+  userPlan: PlanId | null | undefined,
+  requiredTier: PlanId | null | undefined
+): boolean {
+  const userRank = PLAN_RANK[userPlan ?? "basic"] ?? 1;
+  const reqRank = PLAN_RANK[requiredTier ?? "basic"] ?? 1;
+  return userRank >= reqRank;
+}

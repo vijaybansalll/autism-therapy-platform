@@ -204,8 +204,50 @@ function buildDeterministicSupportReply(input: AiSupportInput): AiSupportResult 
     }
   }
 
-  // Keyword match against chapter titles/summaries/keyPoints
+  // Check admin-curated FAQs first for precise therapy context
+  const faqs = video.faqs ?? [];
   const words = q.split(/\s+/).filter((w) => w.length >= 3);
+  if (faqs.length > 0 && words.length > 0) {
+    const scoredFaqs = faqs
+      .map((faq) => {
+        const fq = faq.question.toLowerCase();
+        const fa = faq.answer.toLowerCase();
+        const exactMatch = fq === q || fq.includes(q) || q.includes(fq);
+        const qScore = words.reduce((acc, w) => (fq.includes(w) ? acc + 2 : acc), 0);
+        const aScore = words.reduce((acc, w) => (fa.includes(w) ? acc + 1 : acc), 0);
+        return { faq, score: (exactMatch ? 20 : 0) + qScore + aScore };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    const topFaq = scoredFaqs[0];
+    if (topFaq && topFaq.score >= 3) {
+      const otherFaqPrompts = faqs
+        .filter((f) => f.id !== topFaq.faq.id)
+        .slice(0, 2)
+        .map((f) => f.question);
+      const refChapter = activeChapter ?? chapters[0];
+      const faqCitations: SupportCitation[] = refChapter
+        ? [
+            {
+              timestamp: refChapter.startTime,
+              label: `Step ${refChapter.index}: ${refChapter.title}`,
+              chapterId: refChapter.id,
+            },
+          ]
+        : [];
+      return {
+        reply: `${topFaq.faq.question}\n\n${topFaq.faq.answer}`,
+        voiceSummary: topFaq.faq.answer,
+        citations: faqCitations,
+        followUps:
+          otherFaqPrompts.length > 0
+            ? otherFaqPrompts
+            : ["Summarize all steps", "Explain the current step"],
+      };
+    }
+  }
+
+  // Keyword match against chapter titles/summaries/keyPoints
   const scoredChapters = chapters
     .map((ch) => {
       const haystack = `${ch.title} ${ch.summary} ${ch.keyPoints.join(" ")}`.toLowerCase();
@@ -256,9 +298,18 @@ export async function generateAiSupportReply(
   try {
     const contextPayload = {
       title: input.video.title,
+      description: input.video.description,
+      category: input.video.category,
+      subscriptionType: input.video.subscriptionType ?? "basic",
+      targetAge: input.video.targetAge ?? "",
+      therapyGoal: input.video.therapyGoal ?? "",
       duration: formatTimestamp(input.video.duration),
       overview: input.video.analysis.overview,
       currentPlaybackTime: formatTimestamp(input.currentTime),
+      faqs: (input.video.faqs ?? []).map((f) => ({
+        question: f.question,
+        answer: f.answer,
+      })),
       chapters: input.video.chapters.map((c) => ({
         index: c.index,
         title: c.title,
@@ -287,7 +338,7 @@ export async function generateAiSupportReply(
           {
             role: "system",
             content:
-              "You are a helpful AI Video Chat & Voice Support assistant. Answer strictly using the provided video chapters and timestamps. Respond in JSON: { reply: string, voiceSummary: string, followUps: string[] }.",
+              "You are a helpful AI Video Chat & Voice Support assistant for an autism therapy platform. Prioritize the admin-curated FAQs, therapy goal, description, and video chapters/timestamps to give precise, caregiver-friendly answers. Respond in JSON: { reply: string, voiceSummary: string, followUps: string[] }.",
           },
           {
             role: "user",

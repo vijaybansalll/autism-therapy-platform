@@ -12,9 +12,9 @@ import {
   Film,
   Flag,
   Globe,
+  HelpCircle,
   History,
   Layers,
-  MessageSquare,
   Pencil,
   Play,
   Plus,
@@ -23,11 +23,11 @@ import {
   Search,
   Trash2,
   UploadCloud,
-  UserCheck,
-  Video,
+  Users,
   X,
 } from "lucide-react";
 import { AdminUploadPanel } from "@/components/admin/AdminUploadPanel";
+import { AdminUsersTab } from "@/components/admin/AdminUsersTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,41 +35,34 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/ui/tooltip";
-import {
-  RATING_TIERS,
-  getRatingBadgeClasses,
-  getRatingBarClasses,
-  getRatingEmoji,
-} from "@/lib/rating-ui";
 import type {
   Chapter,
-  PracticeSubmission,
-  RatingTier,
+  PlatformUser,
+  TherapyFaq,
   VideoRecord,
 } from "@/lib/types";
 import { cn, formatBytes, formatTimestamp } from "@/lib/utils";
 
 interface AdminStudioClientProps {
   initialVideos: VideoRecord[];
-  initialSubmissions?: PracticeSubmission[];
+  initialUsers?: PlatformUser[];
 }
 
 const HISTORY_CATEGORIES = [
   "Therapy & Coaching",
-  "Guided Walkthrough",
-  "Product Demo",
-  "Training Module",
-  "Educational Lesson",
+  "Speech & Communication",
+  "Sensory Regulation",
+  "Social Interaction",
+  "Daily Routines",
 ];
 
 export function AdminStudioClient({
   initialVideos,
-  initialSubmissions = [],
+  initialUsers = [],
 }: AdminStudioClientProps) {
-  const [activeTab, setActiveTab] = React.useState<"videos" | "practice">("videos");
+  const [activeTab, setActiveTab] = React.useState<"videos" | "users">("videos");
   const [videos, setVideos] = React.useState<VideoRecord[]>(initialVideos);
-  const [submissions, setSubmissions] =
-    React.useState<PracticeSubmission[]>(initialSubmissions);
+  const [users, setUsers] = React.useState<PlatformUser[]>(initialUsers);
 
   // Initially false so Upload section appears large and centered; flips true after upload or row selection
   const [showBreakpointsWorkspace, setShowBreakpointsWorkspace] =
@@ -81,8 +74,11 @@ export function AdminStudioClient({
   const [draftChapters, setDraftChapters] = React.useState<Chapter[]>(
     initialVideos[0]?.chapters || []
   );
-  const [showPreview, setShowPreview] = React.useState(false);
-  const justUploadedIdRef = React.useRef<string | null>(null);
+  const [draftFaqs, setDraftFaqs] = React.useState<TherapyFaq[]>(
+    initialVideos[0]?.faqs || []
+  );
+  const [editingFaqId, setEditingFaqId] = React.useState<string | null>(null);
+  const previewVideoRef = React.useRef<HTMLVideoElement | null>(null);
 
   // History table CRUD state
   const [historyQuery, setHistoryQuery] = React.useState("");
@@ -94,68 +90,39 @@ export function AdminStudioClient({
     null
   );
 
-  const [selectedPracticeId, setSelectedPracticeId] = React.useState<string>(
-    initialSubmissions[0]?.id || ""
-  );
-  const [draftRatings, setDraftRatings] = React.useState<
-    Record<string, RatingTier>
-  >({});
-  const [adminNote, setAdminNote] = React.useState("");
-  const [practiceQuery, setPracticeQuery] = React.useState("");
-  const [editingPracticeRowId, setEditingPracticeRowId] = React.useState<
-    string | null
-  >(null);
-  const [editPracticeNote, setEditPracticeNote] = React.useState("");
-  const [confirmDeletePracticeId, setConfirmDeletePracticeId] = React.useState<
-    string | null
-  >(null);
-
   const [isAnalyzingNew, setIsAnalyzingNew] = React.useState(false);
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [reanalyzingId, setReanalyzingId] = React.useState<string | null>(null);
   const [savedNotice, setSavedNotice] = React.useState<string | null>(null);
 
   const selectedVideo = videos.find((v) => v.id === selectedId) ?? videos[0];
-  const selectedPractice =
-    submissions.find((s) => s.id === selectedPracticeId) ?? submissions[0];
 
   React.useEffect(() => {
     if (selectedVideo) {
       setDraftChapters(selectedVideo.chapters);
-      if (selectedVideo.id === justUploadedIdRef.current) {
-        setShowPreview(true);
-        justUploadedIdRef.current = null;
-      } else {
-        setShowPreview(false);
-      }
+      setDraftFaqs(selectedVideo.faqs || []);
+      setEditingFaqId(null);
     } else {
       setDraftChapters([]);
-      setShowPreview(false);
+      setDraftFaqs([]);
+      setEditingFaqId(null);
     }
   }, [selectedVideo]);
 
-  React.useEffect(() => {
-    if (selectedPractice) {
-      const map: Record<string, RatingTier> = {};
-      for (const cr of selectedPractice.chapterRatings) {
-        map[cr.chapterId] = cr.rating;
-      }
-      setDraftRatings(map);
-      setAdminNote(selectedPractice.adminNote || "");
-    } else {
-      setDraftRatings({});
-      setAdminNote("");
-    }
-  }, [selectedPractice]);
-
   const handleUploaded = (video: VideoRecord) => {
-    justUploadedIdRef.current = video.id;
     setVideos((prev) => [video, ...prev]);
     setSelectedId(video.id);
     setDraftChapters(video.chapters);
-    setShowPreview(true);
+    setDraftFaqs(video.faqs || []);
     setShowBreakpointsWorkspace(true);
-    setSavedNotice(video.title);
+    setSavedNotice(`${video.title} — review FAQs & click Publish`);
+  };
+
+  const seekPreviewVideo = (timestamp: number) => {
+    const el = previewVideoRef.current;
+    if (!el) return;
+    el.currentTime = Math.max(0, timestamp);
+    el.play().catch(() => undefined);
   };
 
   const togglePublish = async (video: VideoRecord) => {
@@ -285,101 +252,113 @@ export function AdminStudioClient({
     );
   };
 
-  const saveChapterEdits = async () => {
+  const updateFaqField = (
+    faqId: string,
+    field: "question" | "answer",
+    value: string
+  ) => {
+    setDraftFaqs((prev) =>
+      prev.map((f) => (f.id === faqId ? { ...f, [field]: value } : f))
+    );
+  };
+
+  const addFaqItem = () => {
+    const newId = `faq-${Date.now()}`;
+    setDraftFaqs((prev) => [
+      ...prev,
+      {
+        id: newId,
+        question: "New caregiver FAQ question",
+        answer: "Provide clear, step-by-step guidance for this therapy.",
+      },
+    ]);
+    setEditingFaqId(newId);
+  };
+
+  const removeFaqItem = async (faqId: string) => {
+    const nextFaqs = draftFaqs.filter((f) => f.id !== faqId);
+    setDraftFaqs(nextFaqs);
+    if (editingFaqId === faqId) setEditingFaqId(null);
     if (!selectedVideo) return;
     setSavingId(selectedVideo.id);
-    setSavedNotice(null);
     try {
       const res = await fetch(`/api/videos/${selectedVideo.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapters: draftChapters }),
+        body: JSON.stringify({ faqs: nextFaqs }),
       });
       const data = (await res.json()) as { video?: VideoRecord };
       if (res.ok && data.video) {
         setVideos((prev) =>
           prev.map((v) => (v.id === selectedVideo.id ? data.video! : v))
         );
-        setSavedNotice(selectedVideo.title);
       }
     } finally {
       setSavingId(null);
     }
   };
 
-  const savePracticeRatings = async () => {
-    if (!selectedPractice) return;
-    setSavingId(selectedPractice.id);
+  const saveSingleFaq = async () => {
+    if (!selectedVideo) return;
+    setSavingId(selectedVideo.id);
     setSavedNotice(null);
+    const cleanFaqs = draftFaqs.filter(
+      (f) => f.question.trim().length > 0 && f.answer.trim().length > 0
+    );
     try {
-      const chapterRatings = selectedPractice.chapterRatings.map((cr) => ({
-        chapterId: cr.chapterId,
-        rating: draftRatings[cr.chapterId] ?? cr.rating,
-      }));
-      const res = await fetch(`/api/practice/${selectedPractice.id}`, {
+      const res = await fetch(`/api/videos/${selectedVideo.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ faqs: cleanFaqs }),
+      });
+      const data = (await res.json()) as { video?: VideoRecord };
+      if (res.ok && data.video) {
+        setVideos((prev) =>
+          prev.map((v) => (v.id === selectedVideo.id ? data.video! : v))
+        );
+        setDraftFaqs(data.video.faqs || []);
+        setEditingFaqId(null);
+        setSavedNotice("FAQ saved");
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const saveChapterEdits = async (publishNow?: boolean) => {
+    if (!selectedVideo) return;
+    setSavingId(selectedVideo.id);
+    setSavedNotice(null);
+    const cleanFaqs = draftFaqs.filter(
+      (f) => f.question.trim().length > 0 && f.answer.trim().length > 0
+    );
+    try {
+      const res = await fetch(`/api/videos/${selectedVideo.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          adminNote: adminNote.trim(),
-          chapterRatings,
+          chapters: draftChapters,
+          faqs: cleanFaqs,
+          ...(publishNow !== undefined ? { published: publishNow } : {}),
         }),
       });
-      const data = (await res.json()) as { submission?: PracticeSubmission };
-      if (res.ok && data.submission) {
-        setSubmissions((prev) =>
-          prev.map((s) => (s.id === selectedPractice.id ? data.submission! : s))
+      const data = (await res.json()) as { video?: VideoRecord };
+      if (res.ok && data.video) {
+        setVideos((prev) =>
+          prev.map((v) => (v.id === selectedVideo.id ? data.video! : v))
         );
-        setSavedNotice(selectedPractice.learnerName);
+        setDraftFaqs(data.video.faqs || []);
+        setEditingFaqId(null);
+        setSavedNotice(
+          publishNow
+            ? `${data.video.title} published & FAQs synced to AI Support`
+            : `${data.video.title} saved`
+        );
       }
     } finally {
       setSavingId(null);
     }
   };
-
-  const deletePractice = async (id: string) => {
-    const res = await fetch(`/api/practice/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setConfirmDeletePracticeId(null);
-      setSubmissions((prev) => {
-        const next = prev.filter((s) => s.id !== id);
-        if (selectedPracticeId === id) {
-          setSelectedPracticeId(next[0]?.id || "");
-        }
-        return next;
-      });
-    }
-  };
-
-  const savePracticeRowNote = async (subId: string) => {
-    setSavingId(subId);
-    try {
-      const res = await fetch(`/api/practice/${subId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminNote: editPracticeNote.trim() }),
-      });
-      const data = (await res.json()) as { submission?: PracticeSubmission };
-      if (res.ok && data.submission) {
-        setSubmissions((prev) =>
-          prev.map((s) => (s.id === subId ? data.submission! : s))
-        );
-        setEditingPracticeRowId(null);
-        setSavedNotice(data.submission.learnerName);
-      }
-    } finally {
-      setSavingId(null);
-    }
-  };
-
-  const filteredPracticeHistory = submissions.filter((s) => {
-    const q = practiceQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      s.learnerName.toLowerCase().includes(q) ||
-      s.videoTitle.toLowerCase().includes(q) ||
-      s.overallRating.toLowerCase().includes(q)
-    );
-  });
 
   const publishedCount = videos.filter((v) => v.published).length;
   const filteredHistory = videos.filter((v) => {
@@ -422,10 +401,10 @@ export function AdminStudioClient({
               {publishedCount}
             </Badge>
           </ActionTooltip>
-          <ActionTooltip label={`${submissions.length} child practice recordings`}>
+          <ActionTooltip label={`${users.length} platform users`}>
             <Badge variant="default" className="tabular-nums">
-              <UserCheck className="h-3 w-3" />
-              {submissions.length}
+              <Users className="h-3 w-3" />
+              {users.length}
             </Badge>
           </ActionTooltip>
         </div>
@@ -450,10 +429,10 @@ export function AdminStudioClient({
               [
                 { id: "videos", label: "Videos", count: videos.length, icon: Film },
                 {
-                  id: "practice",
-                  label: "Practice",
-                  count: submissions.length,
-                  icon: UserCheck,
+                  id: "users",
+                  label: "Users",
+                  count: users.length,
+                  icon: Users,
                 },
               ] as const
             ).map((tab) => {
@@ -592,45 +571,39 @@ export function AdminStudioClient({
                 </Card>
               </div>
 
-              <Card className="border-slate-200 bg-white lg:col-span-8">
-                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Layers className="h-4 w-4 shrink-0 text-indigo-600" />
-                    <CardTitle className="truncate text-sm font-semibold sm:text-base">
-                      {selectedVideo.title}
-                    </CardTitle>
-                    <Badge
-                      variant={selectedVideo.published ? "success" : "outline"}
-                      className="shrink-0 text-[10px]"
-                    >
-                      {selectedVideo.published ? "Live" : "Off"}
-                    </Badge>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1">
-                    <ActionTooltip label={showPreview ? "Hide preview" : "Preview video"}>
-                      <Button
-                        type="button"
-                        variant={showPreview ? "secondary" : "ghost"}
-                        size="icon"
-                        aria-label="Preview video"
-                        onClick={() => setShowPreview((p) => !p)}
+              <div className="space-y-5 lg:col-span-8">
+                {/* Card 1: Therapy Overview & Minimal Editable FAQs */}
+                <Card className="border-slate-200 bg-white">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <HelpCircle className="h-4 w-4 shrink-0 text-indigo-600" />
+                      <CardTitle className="truncate text-sm font-semibold sm:text-base">
+                        {selectedVideo.title}
+                      </CardTitle>
+                      <Badge variant="secondary" className="shrink-0 text-[10px] capitalize">
+                        {selectedVideo.subscriptionType ?? "basic"}
+                      </Badge>
+                      <Badge
+                        variant={selectedVideo.published ? "success" : "outline"}
+                        className="shrink-0 text-[10px]"
                       >
-                        <Play className="h-3.5 w-3.5" />
-                      </Button>
-                    </ActionTooltip>
-                    <ActionTooltip label="Open on User View">
-                      <Link href={`/?video=${selectedVideo.id}`}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Open on User View"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </Button>
-                      </Link>
-                    </ActionTooltip>
+                        {selectedVideo.published ? "Live" : "Draft"}
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      <ActionTooltip label="Open on User View">
+                        <Link href={`/?video=${selectedVideo.id}`}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Open on User View"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Button>
+                        </Link>
+                      </ActionTooltip>
                     <ActionTooltip label={selectedVideo.published ? "Hide from users" : "Publish to users"}>
                       <Button
                         type="button"
@@ -676,43 +649,216 @@ export function AdminStudioClient({
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </ActionTooltip>
-                    <ActionTooltip label="Save chapter changes">
+                    <ActionTooltip label="Save FAQs and chapters as draft">
                       <Button
                         type="button"
+                        variant="outline"
                         size="sm"
                         disabled={savingId === selectedVideo.id}
-                        onClick={saveChapterEdits}
+                        onClick={() => saveChapterEdits()}
                         className="ml-1"
                       >
                         <Save className="h-3.5 w-3.5" />
                         Save
                       </Button>
                     </ActionTooltip>
+                    <ActionTooltip label="Publish therapy & feed FAQs to AI Support">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingId === selectedVideo.id}
+                        onClick={() => saveChapterEdits(true)}
+                      >
+                        <Globe className="h-3.5 w-3.5" />
+                        {selectedVideo.published ? "Update Live" : "Publish"}
+                      </Button>
+                    </ActionTooltip>
                   </div>
                 </CardHeader>
 
                 <CardContent className="space-y-4 p-4">
-                  <AnimatePresence initial={false}>
-                    {showPreview && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.2 }}
-                        className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950"
+                  {/* Minimal Editable Therapy FAQs (Fed to AI Support on Publish) */}
+                  <div className="space-y-2 py-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Therapy FAQs ({draftFaqs.length})
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={addFaqItem}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
                       >
-                        <video
-                          key={selectedVideo.id}
-                          src={`/api/videos/${selectedVideo.id}/stream`}
-                          poster={selectedVideo.posterDataUrl}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          className="aspect-video max-h-[300px] w-full object-contain"
-                        />
-                      </motion.div>
+                        <Plus className="h-3.5 w-3.5" />
+                        Add FAQ
+                      </button>
+                    </div>
+
+                    {draftFaqs.length === 0 ? (
+                      <p className="py-2 text-xs text-slate-400">
+                        No FAQs yet. Click Add FAQ or Re-analyze to generate
+                        questions.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-200/80">
+                        {draftFaqs.map((faq, faqIdx) => {
+                          const isEditing = editingFaqId === faq.id;
+                          return (
+                            <div key={faq.id} className="py-3 first:pt-1 last:pb-1">
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  {isEditing ? (
+                                    <>
+                                      <input
+                                        type="text"
+                                        autoFocus
+                                        value={faq.question}
+                                        onChange={(e) =>
+                                          updateFaqField(
+                                            faq.id,
+                                            "question",
+                                            e.target.value
+                                          )
+                                        }
+                                        placeholder="Question"
+                                        aria-label={`FAQ ${faqIdx + 1} question`}
+                                        className="w-full border-0 bg-transparent p-0 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0 sm:text-sm"
+                                      />
+                                      <textarea
+                                        value={faq.answer}
+                                        rows={Math.max(
+                                          2,
+                                          Math.ceil(faq.answer.length / 78)
+                                        )}
+                                        onChange={(e) =>
+                                          updateFaqField(
+                                            faq.id,
+                                            "answer",
+                                            e.target.value
+                                          )
+                                        }
+                                        placeholder="Answer fed to AI Support"
+                                        aria-label={`FAQ ${faqIdx + 1} answer`}
+                                        className="block w-full resize-none border-0 bg-transparent p-0 text-xs leading-relaxed text-slate-500 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                                      />
+                                    </>
+                                  ) : (
+                                    <>
+                                      <p className="text-xs font-semibold text-slate-900 sm:text-sm">
+                                        {faq.question}
+                                      </p>
+                                      <p className="text-xs leading-relaxed text-slate-500">
+                                        {faq.answer}
+                                      </p>
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="flex shrink-0 items-center gap-1 pt-0.5">
+                                  {isEditing ? (
+                                    <>
+                                      <ActionTooltip label="Save FAQ">
+                                        <button
+                                          type="button"
+                                          aria-label={`Save FAQ ${faqIdx + 1}`}
+                                          disabled={savingId === selectedVideo.id}
+                                          onClick={saveSingleFaq}
+                                          className="rounded-md p-1.5 text-emerald-600 transition hover:bg-emerald-50 cursor-pointer disabled:opacity-50"
+                                        >
+                                          <Check className="h-3.5 w-3.5" />
+                                        </button>
+                                      </ActionTooltip>
+                                      <ActionTooltip label="Cancel edit">
+                                        <button
+                                          type="button"
+                                          aria-label={`Cancel editing FAQ ${faqIdx + 1}`}
+                                          onClick={() => {
+                                            setDraftFaqs(selectedVideo.faqs || []);
+                                            setEditingFaqId(null);
+                                          }}
+                                          className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      </ActionTooltip>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ActionTooltip label="Edit FAQ">
+                                        <button
+                                          type="button"
+                                          aria-label={`Edit FAQ ${faqIdx + 1}`}
+                                          onClick={() => setEditingFaqId(faq.id)}
+                                          className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                                        >
+                                          <Pencil className="h-3.5 w-3.5" />
+                                        </button>
+                                      </ActionTooltip>
+                                      <ActionTooltip label="Remove FAQ">
+                                        <button
+                                          type="button"
+                                          aria-label={`Remove FAQ ${faqIdx + 1}`}
+                                          onClick={() => removeFaqItem(faq.id)}
+                                          className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </ActionTooltip>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
-                  </AnimatePresence>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Card 2: Separate Chapters / Breakpoints + Uploaded Video Preview */}
+              <Card className="border-slate-200 bg-white">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-indigo-600" />
+                    <CardTitle className="text-sm font-semibold sm:text-base">
+                      Video Preview &amp; Chapters / Breakpoints
+                    </CardTitle>
+                    <Badge variant="secondary" className="tabular-nums">
+                      {draftChapters.length}
+                    </Badge>
+                  </div>
+
+                  <ActionTooltip label="Save chapters and breakpoints">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={savingId === selectedVideo.id}
+                      onClick={() => saveChapterEdits()}
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      Save Chapters
+                    </Button>
+                  </ActionTooltip>
+                </CardHeader>
+
+                <CardContent className="space-y-4 p-4">
+                  {/* Uploaded Video Preview inside Chapters/Breakpoints Card */}
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950">
+                    <video
+                      ref={previewVideoRef}
+                      key={selectedVideo.id}
+                      src={`/api/videos/${selectedVideo.id}/stream`}
+                      poster={selectedVideo.posterDataUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="aspect-video max-h-[320px] w-full object-contain"
+                    />
+                  </div>
 
                   {reanalyzingId === selectedVideo.id ? (
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -728,15 +874,19 @@ export function AdminStudioClient({
                           className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
                         >
                           <div className="mb-2 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => seekPreviewVideo(chapter.startTime)}
+                              className="flex items-center gap-2 cursor-pointer"
+                            >
                               <Badge variant="default" className="tabular-nums">
                                 {String(chapter.index).padStart(2, "0")}
                               </Badge>
-                              <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                              <span className="text-xs font-semibold text-slate-500 hover:text-indigo-600 tabular-nums">
                                 {formatTimestamp(chapter.startTime)} –{" "}
                                 {formatTimestamp(chapter.endTime)}
                               </span>
-                            </div>
+                            </button>
                             <ActionTooltip label="Add breakpoint">
                               <button
                                 type="button"
@@ -764,11 +914,17 @@ export function AdminStudioClient({
                                 key={bp.id}
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800"
                               >
-                                <Flag className="h-3 w-3 text-indigo-600" />
-                                <span className="tabular-nums text-indigo-600">
-                                  {formatTimestamp(bp.timestamp)}
-                                </span>
-                                <span className="max-w-[120px] truncate">{bp.label}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => seekPreviewVideo(bp.timestamp)}
+                                  className="inline-flex items-center gap-1 hover:text-indigo-600 cursor-pointer"
+                                >
+                                  <Flag className="h-3 w-3 text-indigo-600" />
+                                  <span className="tabular-nums text-indigo-600">
+                                    {formatTimestamp(bp.timestamp)}
+                                  </span>
+                                  <span className="max-w-[120px] truncate">{bp.label}</span>
+                                </button>
                                 {chapter.breakpoints.length > 1 && (
                                   <button
                                     type="button"
@@ -788,6 +944,7 @@ export function AdminStudioClient({
                   )}
                 </CardContent>
               </Card>
+              </div>
             </motion.div>
           ) : (
             /* Initial Centered Hero Upload Section (Breakpoints hidden until upload/selection) */
@@ -809,220 +966,24 @@ export function AdminStudioClient({
             </motion.div>
           )
         ) : (
-          /* Practice Reviews Workspace: Left = Review Video Only, Right = Controls & Ratings (Equal Height) */
           <motion.div
-            key="admin-practice-tab"
+            key="admin-users-tab"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="flex flex-col gap-5 lg:flex-row lg:items-stretch"
           >
-            {/* Left Column (55%): ONLY Review Video Section */}
-            <div className="w-full lg:w-[55%]">
-              <Card className="flex h-full flex-col overflow-hidden border-slate-200 bg-white">
-                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-200 py-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Video className="h-4 w-4 shrink-0 text-indigo-600" />
-                    <CardTitle className="truncate text-sm font-semibold">
-                      {selectedPractice
-                        ? `${selectedPractice.learnerName} · ${selectedPractice.videoTitle}`
-                        : "Review Video"}
-                    </CardTitle>
-                  </div>
-                  {selectedPractice && (
-                    <Badge
-                      variant={selectedPractice.reviewedByAdmin ? "success" : "outline"}
-                      className="shrink-0 text-[10px]"
-                    >
-                      {selectedPractice.reviewedByAdmin ? "Reviewed" : "Auto"}
-                    </Badge>
-                  )}
-                </CardHeader>
-
-                <CardContent className="flex flex-1 items-center justify-center bg-slate-950 p-0">
-                  {!selectedPractice ? (
-                    <div className="flex aspect-video w-full flex-col items-center justify-center bg-slate-50 text-slate-400">
-                      <Video className="h-8 w-8" />
-                    </div>
-                  ) : (
-                    <video
-                      key={selectedPractice.id}
-                      src={`/api/practice/${selectedPractice.id}/stream`}
-                      poster={selectedPractice.posterDataUrl}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="aspect-video w-full object-contain"
-                    />
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Right Column (45%): Minimal Ratings & Note (Exact Same Height) */}
-            <div className="w-full lg:relative lg:w-[45%]">
-              <Card className="flex h-full flex-col overflow-hidden border-slate-200 bg-white lg:absolute lg:inset-0">
-                <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 border-b border-slate-200 py-3">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <UserCheck className="h-4 w-4 shrink-0 text-indigo-600" />
-                    {submissions.length > 1 ? (
-                      <select
-                        value={selectedPractice?.id || ""}
-                        onChange={(e) => setSelectedPracticeId(e.target.value)}
-                        aria-label="Select practice recording"
-                        className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                      >
-                        {submissions.map((sub) => (
-                          <option key={sub.id} value={sub.id}>
-                            {sub.learnerName} · {sub.overallRating}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <CardTitle className="truncate text-sm font-semibold">
-                        {selectedPractice ? selectedPractice.learnerName : "Review"}
-                      </CardTitle>
-                    )}
-                  </div>
-
-                  {selectedPractice && (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <ActionTooltip label="Delete recording">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Delete recording"
-                          onClick={() => deletePractice(selectedPractice.id)}
-                          className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </ActionTooltip>
-                      <ActionTooltip label="Save ratings & note">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={savingId === selectedPractice.id}
-                          onClick={savePracticeRatings}
-                          className="h-8"
-                        >
-                          <Save className="h-3.5 w-3.5" />
-                          Save
-                        </Button>
-                      </ActionTooltip>
-                    </div>
-                  )}
-                </CardHeader>
-
-                {!selectedPractice ? (
-                  <CardContent className="flex flex-1 items-center justify-center p-8 text-slate-400">
-                    <UserCheck className="h-7 w-7" />
-                  </CardContent>
-                ) : (
-                  <>
-                    {/* Minimal Single Overall Rating Strip */}
-                    <div className="shrink-0 border-b border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
-                      <div className="flex items-center gap-3">
-                        <span className="text-lg leading-none">
-                          {getRatingEmoji(selectedPractice.overallRating)}
-                        </span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                          <div
-                            style={{
-                              width: `${Math.max(10, Math.min(100, selectedPractice.overallScore))}%`,
-                            }}
-                            className={cn(
-                              "h-full rounded-full",
-                              getRatingBarClasses(selectedPractice.overallRating)
-                            )}
-                          />
-                        </div>
-                        <span
-                          className={cn(
-                            "shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase",
-                            getRatingBadgeClasses(selectedPractice.overallRating)
-                          )}
-                        >
-                          {selectedPractice.overallRating}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Minimal Compact Step Rating Rows */}
-                    <ScrollArea className="max-h-[320px] min-h-0 flex-1 lg:max-h-none">
-                      <div className="divide-y divide-slate-100 px-3.5">
-                        {selectedPractice.chapterRatings.map((cr) => {
-                          const activeRating =
-                            draftRatings[cr.chapterId] ?? cr.rating;
-                          return (
-                            <div
-                              key={cr.chapterId}
-                              className="flex items-center justify-between gap-2 py-2.5"
-                            >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[10px] font-semibold text-slate-700 tabular-nums">
-                                  {String(cr.chapterIndex).padStart(2, "0")}
-                                </span>
-                                <span className="truncate text-xs font-semibold text-slate-900">
-                                  {cr.chapterTitle}
-                                </span>
-                              </div>
-
-                              <div className="flex shrink-0 items-center gap-1">
-                                {RATING_TIERS.map((tier) => (
-                                  <ActionTooltip key={tier} label={tier.toUpperCase()}>
-                                    <button
-                                      type="button"
-                                      aria-label={`${cr.chapterTitle}: ${tier}`}
-                                      onClick={() =>
-                                        setDraftRatings((prev) => ({
-                                          ...prev,
-                                          [cr.chapterId]: tier,
-                                        }))
-                                      }
-                                      className={cn(
-                                        "flex h-7 w-7 items-center justify-center rounded-lg border text-sm transition cursor-pointer",
-                                        activeRating === tier
-                                          ? getRatingBadgeClasses(tier)
-                                          : "border-slate-200 bg-white opacity-55 hover:opacity-100"
-                                      )}
-                                    >
-                                      {getRatingEmoji(tier)}
-                                    </button>
-                                  </ActionTooltip>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </ScrollArea>
-
-                    {/* Bottom Note */}
-                    <div className="shrink-0 border-t border-slate-200 bg-white p-3">
-                      <div className="relative">
-                        <MessageSquare className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                        <Input
-                          value={adminNote}
-                          onChange={(e) => setAdminNote(e.target.value)}
-                          placeholder="Note..."
-                          aria-label="Therapist note"
-                          className="h-9 pl-8 text-xs font-semibold"
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-              </Card>
-            </div>
+            <AdminUsersTab
+              users={users}
+              onUsersChange={setUsers}
+              onNotice={(msg) => setSavedNotice(msg)}
+            />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* History CRUD Table Section (Contextual: Uploaded Therapies vs Practice Submissions) */}
-      {activeTab === "videos" ? (
+      {/* History CRUD Table Section (Uploaded Therapies) */}
+      {activeTab === "videos" && (
         <section aria-labelledby="uploaded-therapies-history">
         <Card className="overflow-hidden border-slate-200 bg-white">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
@@ -1146,9 +1107,14 @@ export function AdminStudioClient({
                                 ))}
                               </select>
                             ) : (
-                              <Badge variant="secondary" className="text-[10px]">
-                                {video.category}
-                              </Badge>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge variant="secondary" className="text-[10px]">
+                                  {video.category}
+                                </Badge>
+                                <Badge variant="outline" className="text-[10px] capitalize">
+                                  {video.subscriptionType ?? "basic"}
+                                </Badge>
+                              </div>
                             )}
                           </td>
 
@@ -1163,15 +1129,19 @@ export function AdminStudioClient({
                             {formatBytes(video.fileSize)}
                           </td>
 
-                          {/* Chapters & Breakpoints */}
+                          {/* Chapters, Breakpoints & FAQs */}
                           <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-700 tabular-nums">
                             <span className="inline-flex items-center gap-1 mr-2">
                               <Layers className="h-3 w-3 text-indigo-600" />
                               {video.chapters.length}
                             </span>
-                            <span className="inline-flex items-center gap-1">
+                            <span className="inline-flex items-center gap-1 mr-2">
                               <Flag className="h-3 w-3 text-indigo-600" />
                               {video.analysis.totalBreakpoints}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <HelpCircle className="h-3 w-3 text-emerald-600" />
+                              {video.faqs?.length ?? 0}
                             </span>
                           </td>
 
@@ -1281,9 +1251,7 @@ export function AdminStudioClient({
                                       aria-label="Inspect breakpoints & preview"
                                       onClick={() => {
                                         setActiveTab("videos");
-                                        justUploadedIdRef.current = video.id;
                                         setSelectedId(video.id);
-                                        setShowPreview(true);
                                         setShowBreakpointsWorkspace(true);
                                         window.scrollTo({ top: 0, behavior: "smooth" });
                                       }}
@@ -1364,231 +1332,6 @@ export function AdminStudioClient({
           </CardContent>
         </Card>
       </section>
-      ) : (
-        <section aria-labelledby="practice-submissions-history">
-          <Card className="overflow-hidden border-slate-200 bg-white">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
-              <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-indigo-600" />
-                <CardTitle
-                  id="practice-submissions-history"
-                  className="text-sm font-semibold sm:text-base"
-                >
-                  Practice Submissions History
-                </CardTitle>
-                <Badge variant="secondary" className="tabular-nums">
-                  {submissions.length}
-                </Badge>
-              </div>
-
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={practiceQuery}
-                  onChange={(e) => setPracticeQuery(e.target.value)}
-                  placeholder="Filter..."
-                  aria-label="Filter practice submissions"
-                  className="h-8 pl-8 text-xs font-semibold"
-                />
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-0">
-              {filteredPracticeHistory.length === 0 ? (
-                <div className="flex flex-col items-center justify-center p-8 text-slate-400">
-                  <History className="h-6 w-6" />
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        <th className="px-4 py-3">Learner</th>
-                        <th className="px-3 py-3">Lesson</th>
-                        <th className="px-3 py-3">Submitted</th>
-                        <th className="px-3 py-3">Media</th>
-                        <th className="px-3 py-3">Rating</th>
-                        <th className="px-3 py-3">Note</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {filteredPracticeHistory.map((sub) => {
-                        const isEditing = editingPracticeRowId === sub.id;
-                        const isConfirming = confirmDeletePracticeId === sub.id;
-
-                        return (
-                          <tr
-                            key={`ph-${sub.id}`}
-                            className={cn(
-                              "transition-colors hover:bg-slate-50/70",
-                              sub.id === selectedPractice?.id && "bg-indigo-50/30"
-                            )}
-                          >
-                            <td className="px-4 py-3 font-semibold text-slate-950">
-                              {sub.learnerName}
-                            </td>
-                            <td className="max-w-[180px] truncate px-3 py-3 font-semibold text-slate-700">
-                              {sub.videoTitle}
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-500 tabular-nums">
-                              {formatUploadDate(sub.createdAt)}
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-600 tabular-nums">
-                              {formatTimestamp(sub.duration)} ·{" "}
-                              {formatBytes(sub.fileSize)}
-                            </td>
-                            <td className="px-3 py-3">
-                              <span
-                                className={cn(
-                                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
-                                  getRatingBadgeClasses(sub.overallRating)
-                                )}
-                              >
-                                {getRatingEmoji(sub.overallRating)}{" "}
-                                {sub.overallRating}
-                              </span>
-                            </td>
-                            <td className="px-3 py-3">
-                              {isEditing ? (
-                                <Input
-                                  value={editPracticeNote}
-                                  onChange={(e) =>
-                                    setEditPracticeNote(e.target.value)
-                                  }
-                                  aria-label="Edit therapist note"
-                                  className="h-8 min-w-[160px] text-xs font-semibold"
-                                />
-                              ) : (
-                                <span className="block max-w-[180px] truncate font-medium text-slate-500">
-                                  {sub.adminNote || "—"}
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <div className="inline-flex items-center justify-end gap-1">
-                                {isEditing ? (
-                                  <>
-                                    <ActionTooltip label="Save note">
-                                      <Button
-                                        type="button"
-                                        variant="default"
-                                        size="icon"
-                                        aria-label="Save note"
-                                        disabled={savingId === sub.id}
-                                        onClick={() => savePracticeRowNote(sub.id)}
-                                        className="h-7 w-7"
-                                      >
-                                        <Check className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </ActionTooltip>
-                                    <ActionTooltip label="Cancel">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Cancel"
-                                        onClick={() => setEditingPracticeRowId(null)}
-                                        className="h-7 w-7"
-                                      >
-                                        <X className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </ActionTooltip>
-                                  </>
-                                ) : isConfirming ? (
-                                  <>
-                                    <ActionTooltip label="Confirm delete">
-                                      <Button
-                                        type="button"
-                                        variant="destructive"
-                                        size="icon"
-                                        aria-label="Confirm delete"
-                                        onClick={() => deletePractice(sub.id)}
-                                        className="h-7 w-7"
-                                      >
-                                        <Check className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </ActionTooltip>
-                                    <ActionTooltip label="Cancel delete">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Cancel delete"
-                                        onClick={() =>
-                                          setConfirmDeletePracticeId(null)
-                                        }
-                                        className="h-7 w-7"
-                                      >
-                                        <X className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </ActionTooltip>
-                                  </>
-                                ) : (
-                                  <>
-                                    <ActionTooltip label="Review & play">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Review & play"
-                                        onClick={() => {
-                                          setSelectedPracticeId(sub.id);
-                                          window.scrollTo({
-                                            top: 0,
-                                            behavior: "smooth",
-                                          });
-                                        }}
-                                        className="h-7 w-7"
-                                      >
-                                        <Play className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </ActionTooltip>
-                                    <ActionTooltip label="Edit note">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Edit note"
-                                        onClick={() => {
-                                          setEditingPracticeRowId(sub.id);
-                                          setEditPracticeNote(sub.adminNote || "");
-                                          setConfirmDeletePracticeId(null);
-                                        }}
-                                        className="h-7 w-7"
-                                      >
-                                        <Pencil className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </ActionTooltip>
-                                    <ActionTooltip label="Delete recording">
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Delete"
-                                        onClick={() => {
-                                          setEditingPracticeRowId(null);
-                                          setConfirmDeletePracticeId(sub.id);
-                                        }}
-                                        className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </ActionTooltip>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </section>
       )}
     </div>
   );

@@ -20,7 +20,7 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import { getPlanById } from "@/lib/subscriptions-data";
+import { canPlanAccessTier, getPlanById } from "@/lib/subscriptions-data";
 import type { VideoRecord } from "@/lib/types";
 import { setUserLoggedIn, useUserStore } from "@/lib/user-client-store";
 import { cn, formatTimestamp } from "@/lib/utils";
@@ -121,9 +121,12 @@ export function TopNav() {
   }, []);
 
   const planTherapies = React.useMemo(() => {
-    if (currentPlanMeta.maxTherapies === null) return videos;
-    return videos.slice(0, currentPlanMeta.maxTherapies);
-  }, [videos, currentPlanMeta.maxTherapies]);
+    const allowed = videos.filter((vid) =>
+      canPlanAccessTier(enrolledPlan, vid.subscriptionType)
+    );
+    if (currentPlanMeta.maxTherapies === null) return allowed;
+    return allowed.slice(0, currentPlanMeta.maxTherapies);
+  }, [videos, enrolledPlan, currentPlanMeta.maxTherapies]);
 
   const filteredTherapies = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

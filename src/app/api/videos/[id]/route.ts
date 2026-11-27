@@ -29,10 +29,22 @@ const chapterSchema = z.object({
   thumbnailDataUrl: z.string().optional(),
 });
 
+const faqSchema = z.object({
+  id: z.string(),
+  question: z.string().min(1),
+  answer: z.string().min(1),
+});
+
 const patchSchema = z.object({
   title: z.string().min(1).optional(),
   description: z.string().optional(),
   category: z.string().optional(),
+  subscriptionType: z
+    .enum(["basic", "intermediate", "advance", "ultra"])
+    .optional(),
+  targetAge: z.string().optional(),
+  therapyGoal: z.string().optional(),
+  faqs: z.array(faqSchema).optional(),
   published: z.boolean().optional(),
   chapters: z.array(chapterSchema).optional(),
   action: z.enum(["reanalyze"]).optional(),
@@ -73,12 +85,16 @@ export async function PATCH(
     const data = parsed.data;
     let nextChapters = data.chapters ?? existing.chapters;
     let nextAnalysis = existing.analysis;
+    let nextFaqs = data.faqs ?? existing.faqs;
 
     if (data.action === "reanalyze") {
       const reanalyzed = await analyzeVideoContent({
         title: data.title ?? existing.title,
         description: data.description ?? existing.description,
         category: data.category ?? existing.category,
+        subscriptionType: data.subscriptionType ?? existing.subscriptionType,
+        targetAge: data.targetAge ?? existing.targetAge,
+        therapyGoal: data.therapyGoal ?? existing.therapyGoal,
         fileName: existing.fileName,
         duration: existing.duration,
         width: existing.width,
@@ -87,6 +103,7 @@ export async function PATCH(
       });
       nextChapters = reanalyzed.chapters;
       nextAnalysis = reanalyzed.analysis;
+      nextFaqs = reanalyzed.faqs;
     } else if (data.chapters) {
       const totalBreakpoints = data.chapters.reduce(
         (sum, c) => sum + c.breakpoints.length,
@@ -103,6 +120,10 @@ export async function PATCH(
       title: data.title ?? curr.title,
       description: data.description ?? curr.description,
       category: data.category ?? curr.category,
+      subscriptionType: data.subscriptionType ?? curr.subscriptionType,
+      targetAge: data.targetAge ?? curr.targetAge,
+      therapyGoal: data.therapyGoal ?? curr.therapyGoal,
+      faqs: nextFaqs,
       published: data.published ?? curr.published,
       chapters: nextChapters,
       analysis: nextAnalysis,

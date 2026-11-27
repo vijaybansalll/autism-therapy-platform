@@ -1,18 +1,18 @@
 import { AdminStudioClient } from "@/components/admin/AdminStudioClient";
-import { listPracticeSubmissions } from "@/lib/practice-store";
+import { listPlatformUsers } from "@/lib/platform-users-store";
 import { listVideosForUI } from "@/lib/video-store";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const [videos, submissions] = await Promise.all([
+  const [videos, users] = await Promise.all([
     listVideosForUI(),
-    listPracticeSubmissions(),
+    listPlatformUsers(),
   ]);
   return (
     <AdminStudioClient
       initialVideos={videos}
-      initialSubmissions={submissions}
+      initialUsers={users}
     />
   );
 }

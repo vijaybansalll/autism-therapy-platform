@@ -1,10 +1,20 @@
-import type { Breakpoint, Chapter, SceneSample, VideoAnalysis } from "./types";
+import type {
+  Breakpoint,
+  Chapter,
+  SceneSample,
+  SubscriptionTier,
+  TherapyFaq,
+  VideoAnalysis,
+} from "./types";
 import { formatTimestamp } from "./utils";
 
 interface AnalyzeInput {
   title: string;
   description: string;
   category: string;
+  subscriptionType?: SubscriptionTier;
+  targetAge?: string;
+  therapyGoal?: string;
   fileName: string;
   duration: number;
   width: number;
@@ -265,10 +275,58 @@ function buildDeterministicChapters(input: AnalyzeInput): {
   return { chapters, analysis };
 }
 
+function buildDeterministicFaqs(
+  input: AnalyzeInput,
+  chapters: Chapter[]
+): TherapyFaq[] {
+  const topic = cleanTopicFromTitle(input.title, input.fileName);
+  const tierLabel = (input.subscriptionType ?? "basic").replace(/^[a-z]/, (c) =>
+    c.toUpperCase()
+  );
+  const ageText = input.targetAge?.trim() || "children aged 3–10";
+  const goalText =
+    input.therapyGoal?.trim() ||
+    input.description.trim() ||
+    `building consistent ${input.category.toLowerCase()} skills`;
+  const firstStep = chapters[0];
+  const midStep = chapters[Math.min(1, chapters.length - 1)];
+
+  return [
+    {
+      id: "faq-1",
+      question: `What is the main goal of "${topic}"?`,
+      answer: `${input.description.trim() || `This ${input.category} session focuses on ${goalText}.`} It is designed for ${ageText} and structured across ${chapters.length} guided steps (${formatTimestamp(input.duration)} total).`,
+    },
+    {
+      id: "faq-2",
+      question: `How should a parent or caregiver prepare before starting Step 1?`,
+      answer: firstStep
+        ? `Begin at ${formatTimestamp(firstStep.startTime)} (${firstStep.title}): ${firstStep.summary} ${firstStep.keyPoints.join(". ")}.`
+        : `Prepare a quiet, low-distraction space and keep visual cues visible at eye level.`,
+    },
+    {
+      id: "faq-3",
+      question: `What should I do if the learner pauses or misses a prompt during practice?`,
+      answer: midStep
+        ? `Allow 3–5 seconds of calm wait time before repeating the cue, as shown around ${formatTimestamp(midStep.startTime)} (${midStep.title}). Offer gentle physical or visual guidance rather than rushing to the next step.`
+        : `Wait 3–5 seconds silently after giving one clear prompt, then model the action calmly once more.`,
+    },
+    {
+      id: "faq-4",
+      question: `Which subscription plan includes "${topic}" and how often should we practice?`,
+      answer: `This therapy is included on the ${tierLabel} plan and above. Practicing 1–2 short sessions daily alongside the live practice webcam helps reinforce consistency.`,
+    },
+  ];
+}
+
 async function tryEnhanceWithOpenAI(
   input: AnalyzeInput,
-  base: { chapters: Chapter[]; analysis: VideoAnalysis }
-): Promise<{ chapters: Chapter[]; analysis: VideoAnalysis } | null> {
+  base: { chapters: Chapter[]; analysis: VideoAnalysis; faqs: TherapyFaq[] }
+): Promise<{
+  chapters: Chapter[];
+  analysis: VideoAnalysis;
+  faqs: TherapyFaq[];
+} | null> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) return null;
 
@@ -277,6 +335,9 @@ async function tryEnhanceWithOpenAI(
       title: input.title,
       description: input.description,
       category: input.category,
+      subscriptionType: input.subscriptionType ?? "basic",
+      targetAge: input.targetAge ?? "",
+      therapyGoal: input.therapyGoal ?? "",
       durationSeconds: input.duration,
       chapters: base.chapters.map((c) => ({
         index: c.index,
@@ -300,7 +361,7 @@ async function tryEnhanceWithOpenAI(
           {
             role: "system",
             content:
-              "You structure child autism therapy videos into clear parent/child practice chapters. Return JSON: { overview: string, detectedTopics: string[], chapters: [{ index: number, title: string, summary: string, keyPoints: string[] }] }.",
+              "You structure child autism therapy videos into clear parent/child practice chapters and accurate caregiver FAQs. Return JSON: { overview: string, detectedTopics: string[], chapters: [{ index: number, title: string, summary: string, keyPoints: string[] }], faqs: [{ question: string, answer: string }] } with 4-5 helpful FAQs grounded in the provided therapy details and timestamps.",
           },
           {
             role: "user",
@@ -326,6 +387,10 @@ async function tryEnhanceWithOpenAI(
         summary?: string;
         keyPoints?: string[];
       }>;
+      faqs?: Array<{
+        question?: string;
+        answer?: string;
+      }>;
     };
 
     const enhancedChapters = base.chapters.map((ch) => {
@@ -342,6 +407,18 @@ async function tryEnhanceWithOpenAI(
       };
     });
 
+    const enhancedFaqs: TherapyFaq[] =
+      Array.isArray(parsed.faqs) && parsed.faqs.length > 0
+        ? parsed.faqs
+            .filter((f) => f.question?.trim() && f.answer?.trim())
+            .slice(0, 6)
+            .map((f, idx) => ({
+              id: `faq-${idx + 1}`,
+              question: f.question!.trim(),
+              answer: f.answer!.trim(),
+            }))
+        : base.faqs;
+
     return {
       chapters: enhancedChapters,
       analysis: {
@@ -353,6 +430,7 @@ async function tryEnhanceWithOpenAI(
             : base.analysis.detectedTopics,
         analysisMethod: "multimodal-ai",
       },
+      faqs: enhancedFaqs.length > 0 ? enhancedFaqs : base.faqs,
     };
   } catch {
     return null;
@@ -362,8 +440,11 @@ async function tryEnhanceWithOpenAI(
 export async function analyzeVideoContent(input: AnalyzeInput): Promise<{
   chapters: Chapter[];
   analysis: VideoAnalysis;
+  faqs: TherapyFaq[];
 }> {
-  const base = buildDeterministicChapters(input);
+  const { chapters, analysis } = buildDeterministicChapters(input);
+  const faqs = buildDeterministicFaqs(input, chapters);
+  const base = { chapters, analysis, faqs };
   const aiEnhanced = await tryEnhanceWithOpenAI(input, base);
   return aiEnhanced ?? base;
 }

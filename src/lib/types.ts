@@ -35,11 +35,23 @@ export interface VideoAnalysis {
   analyzedAt: string;
 }
 
+export type SubscriptionTier = "basic" | "intermediate" | "advance" | "ultra";
+
+export interface TherapyFaq {
+  id: string;
+  question: string;
+  answer: string;
+}
+
 export interface VideoRecord {
   id: string;
   title: string;
   description: string;
   category: string;
+  subscriptionType?: SubscriptionTier;
+  targetAge?: string;
+  therapyGoal?: string;
+  faqs?: TherapyFaq[];
   fileName: string;
   mimeType: string;
   fileSize: number;
@@ -55,6 +67,19 @@ export interface VideoRecord {
   analysis: VideoAnalysis;
   chapters: Chapter[];
   sceneSamples: SceneSample[];
+}
+
+export interface PlatformUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  childName: string;
+  childAge: string;
+  subscriptionPlan: SubscriptionTier;
+  status: "active" | "suspended";
+  sessionsCompleted: number;
+  joinedAt: string;
 }
 
 export type RatingTier = "poor" | "average" | "good" | "excellent";

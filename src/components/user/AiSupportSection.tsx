@@ -107,6 +107,11 @@ async function fileToCompressedDataUrl(file: File): Promise<string> {
 }
 
 function buildWelcomeMessage(video: VideoRecord): ChatMessage {
+  const faqPrompts =
+    video.faqs && video.faqs.length > 0
+      ? video.faqs.slice(0, 3).map((f) => f.question)
+      : ["Summarize", "Current step", "Breakpoints"];
+
   return {
     id: `welcome-${video.id}`,
     role: "assistant",
@@ -118,7 +123,7 @@ function buildWelcomeMessage(video: VideoRecord): ChatMessage {
       label: `${String(c.index).padStart(2, "0")}`,
       chapterId: c.id,
     })),
-    followUps: ["Summarize", "Current step", "Breakpoints"],
+    followUps: faqPrompts,
   };
 }
 
@@ -164,7 +169,7 @@ export function AiSupportSection({
     setMessages([buildWelcomeMessage(video)]);
     setHasInteracted(false);
     lastSessionIdRef.current = null;
-  }, [video.id, video.title, video.chapters]);
+  }, [video.id, video.title, video.chapters, video.faqs]);
 
   React.useEffect(() => {
     if (!practiceAnalysis) return;
