@@ -38,6 +38,80 @@ interface AdminUploadPanelProps {
 
 type StageId = "idle" | "telemetry" | "uploading" | "analyzing" | "done" | "error";
 
+interface UploadUrlResponse {
+  cloudUpload?: boolean;
+  id?: string;
+  storedFileName?: string;
+  signedUrl?: string;
+  error?: string;
+}
+
+async function parseResponseJson<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    const snippet = text.replace(/\s+/g, " ").trim().slice(0, 140);
+    throw new Error(
+      snippet
+        ? `Server returned HTTP ${res.status}: ${snippet}`
+        : `Server returned invalid response (HTTP ${res.status})`
+    );
+  }
+}
+
+function sendXhrUpload(options: {
+  method: "POST" | "PUT";
+  url: string;
+  body: FormData;
+  headers?: Record<string, string>;
+  onProgress: (loaded: number, total: number) => void;
+}): Promise<{ status: number; responseText: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(options.method, options.url);
+    if (options.headers) {
+      for (const [k, v] of Object.entries(options.headers)) {
+        xhr.setRequestHeader(k, v);
+      }
+    }
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        options.onProgress(event.loaded, event.total);
+      }
+    };
+    xhr.onload = () => {
+      resolve({ status: xhr.status, responseText: xhr.responseText });
+    };
+    xhr.onerror = () => reject(new Error("Upload network error"));
+    xhr.send(options.body);
+  });
+}
+
+function parseXhrResult<T>(status: number, responseText: string): T {
+  try {
+    const parsed = JSON.parse(responseText) as T & { error?: string; message?: string };
+    if (status >= 200 && status < 300) {
+      return parsed;
+    }
+    throw new Error(
+      parsed.error || parsed.message || `Upload failed (HTTP ${status})`
+    );
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      const snippet = responseText.replace(/\s+/g, " ").trim().slice(0, 140);
+      throw new Error(
+        status === 413
+          ? "Upload rejected: file exceeds server payload limit (413)."
+          : snippet
+            ? `Upload failed (HTTP ${status}): ${snippet}`
+            : `Upload failed with invalid server response (HTTP ${status})`
+      );
+    }
+    throw err;
+  }
+}
+
 async function createSampleDemoVideoFile(): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = 640;
@@ -214,57 +288,126 @@ export function AdminUploadPanel({
         overrides?.description?.trim() ?? description.trim();
       const finalGoal = overrides?.therapyGoal?.trim() ?? therapyGoal.trim();
 
-      const formData = new FormData();
-      formData.append("file", fileToUpload);
-      formData.append("title", finalTitle);
-      formData.append("description", finalDescription);
-      formData.append("category", category);
-      formData.append("subscriptionType", subscriptionType);
-      formData.append("targetAge", targetAge.trim());
-      formData.append("therapyGoal", finalGoal);
-      formData.append("published", "false");
-      formData.append("duration", String(duration));
-      formData.append("width", String(width));
-      formData.append("height", String(height));
-      if (posterDataUrl) formData.append("posterDataUrl", posterDataUrl);
-      formData.append("sceneSamples", JSON.stringify(sceneSamples));
+      const prepRes = await fetch("/api/videos/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: fileToUpload.name,
+          contentType: fileToUpload.type || "video/mp4",
+          fileSize: fileToUpload.size,
+        }),
+      });
+      const prepData = await parseResponseJson<UploadUrlResponse>(prepRes);
+      if (!prepRes.ok) {
+        throw new Error(
+          prepData.error || `Could not prepare upload (HTTP ${prepRes.status})`
+        );
+      }
 
-      const uploadedRecord = await new Promise<VideoRecord>(
-        (resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          xhr.open("POST", "/api/videos");
+      let uploadedRecord: VideoRecord;
 
-          xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-              const pct = 45 + Math.round((event.loaded / event.total) * 35);
-              setProgress(pct);
-              if (event.loaded >= event.total) {
-                setStage("analyzing");
-                setProgress(88);
-              }
+      if (
+        prepData.cloudUpload &&
+        prepData.signedUrl &&
+        prepData.id &&
+        prepData.storedFileName
+      ) {
+        const storageForm = new FormData();
+        storageForm.append("cacheControl", "3600");
+        storageForm.append("", fileToUpload);
+
+        const storageRes = await sendXhrUpload({
+          method: "PUT",
+          url: prepData.signedUrl,
+          body: storageForm,
+          headers: { "x-upsert": "true" },
+          onProgress: (loaded, total) => {
+            const pct = 45 + Math.round((loaded / total) * 35);
+            setProgress(pct);
+            if (loaded >= total) {
+              setStage("analyzing");
+              setProgress(88);
             }
-          };
+          },
+        });
 
-          xhr.onload = () => {
-            try {
-              const parsed = JSON.parse(xhr.responseText) as {
-                video?: VideoRecord;
-                error?: string;
-              };
-              if (xhr.status >= 200 && xhr.status < 300 && parsed.video) {
-                resolve(parsed.video);
-              } else {
-                reject(new Error(parsed.error || "Upload failed"));
-              }
-            } catch {
-              reject(new Error("Invalid response"));
-            }
-          };
+        parseXhrResult<{ Key?: string }>(
+          storageRes.status,
+          storageRes.responseText
+        );
 
-          xhr.onerror = () => reject(new Error("Upload network error"));
-          xhr.send(formData);
+        setStage("analyzing");
+        setProgress(90);
+
+        const metaRes = await fetch("/api/videos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: prepData.id,
+            storedFileName: prepData.storedFileName,
+            fileName: fileToUpload.name,
+            mimeType: fileToUpload.type || "video/mp4",
+            fileSize: fileToUpload.size,
+            title: finalTitle,
+            description: finalDescription,
+            category,
+            subscriptionType,
+            targetAge: targetAge.trim(),
+            therapyGoal: finalGoal,
+            published: false,
+            duration,
+            width,
+            height,
+            posterDataUrl,
+            sceneSamples,
+          }),
+        });
+        const metaData = await parseResponseJson<{
+          video?: VideoRecord;
+          error?: string;
+        }>(metaRes);
+        if (!metaRes.ok || !metaData.video) {
+          throw new Error(metaData.error || "Failed to save therapy video.");
         }
-      );
+        uploadedRecord = metaData.video;
+      } else {
+        const formData = new FormData();
+        formData.append("file", fileToUpload);
+        formData.append("title", finalTitle);
+        formData.append("description", finalDescription);
+        formData.append("category", category);
+        formData.append("subscriptionType", subscriptionType);
+        formData.append("targetAge", targetAge.trim());
+        formData.append("therapyGoal", finalGoal);
+        formData.append("published", "false");
+        formData.append("duration", String(duration));
+        formData.append("width", String(width));
+        formData.append("height", String(height));
+        if (posterDataUrl) formData.append("posterDataUrl", posterDataUrl);
+        formData.append("sceneSamples", JSON.stringify(sceneSamples));
+
+        const localRes = await sendXhrUpload({
+          method: "POST",
+          url: "/api/videos",
+          body: formData,
+          onProgress: (loaded, total) => {
+            const pct = 45 + Math.round((loaded / total) * 35);
+            setProgress(pct);
+            if (loaded >= total) {
+              setStage("analyzing");
+              setProgress(88);
+            }
+          },
+        });
+        const parsed = parseXhrResult<{ video?: VideoRecord; error?: string }>(
+          localRes.status,
+          localRes.responseText
+        );
+        if (!parsed.video) {
+          throw new Error(parsed.error || "Upload failed");
+        }
+        uploadedRecord = parsed.video;
+      }
 
       setStage("done");
       setProgress(100);

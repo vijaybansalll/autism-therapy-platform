@@ -20,6 +20,7 @@ import {
   uploadPosterDataUrlToCloud,
   VIDEOS_BUCKET,
 } from "@/server/storage/cloud-storage";
+import { POST as uploadUrlPost } from "@/app/api/videos/upload-url/route";
 import { SUBSCRIPTION_PLANS } from "@/shared/constants/plans";
 import type {
   PlatformUser,
@@ -185,5 +186,40 @@ describe("Supabase configuration and mappers", () => {
     ).toBe(
       "https://example.supabase.co/storage/v1/object/public/videos/posters/vid-01.jpg"
     );
+  });
+
+  test("POST /api/videos/upload-url returns cloudUpload: false when Supabase is unconfigured", async () => {
+    const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const prevPub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const prevSvc = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    try {
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      resetSupabaseClientCache();
+
+      const req = new Request("http://localhost/api/videos/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: "lesson.mp4",
+          contentType: "video/mp4",
+          fileSize: 1024,
+        }),
+      });
+      const res = await uploadUrlPost(req);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { cloudUpload: boolean };
+      expect(body.cloudUpload).toBe(false);
+    } finally {
+      if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+      if (prevPub === undefined)
+        delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevPub;
+      if (prevSvc === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prevSvc;
+      resetSupabaseClientCache();
+    }
   });
 });

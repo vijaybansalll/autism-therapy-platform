@@ -69,6 +69,33 @@ export async function uploadBinaryToCloud(options: {
   return objectPath;
 }
 
+export async function createSignedCloudUploadUrl(options: {
+  bucket: string;
+  objectPath: string;
+}): Promise<{ signedUrl: string; token: string; path: string }> {
+  const { bucket, objectPath } = options;
+  await ensureStorageBucket(bucket);
+
+  const supabase = getSupabaseServerClient();
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .createSignedUploadUrl(objectPath, { upsert: true });
+
+  if (error || !data?.signedUrl || !data?.token) {
+    throw new Error(
+      `Failed to create signed upload URL (${bucket}/${objectPath}): ${
+        error?.message || "Missing signed URL"
+      }`
+    );
+  }
+
+  return {
+    signedUrl: data.signedUrl,
+    token: data.token,
+    path: data.path || objectPath,
+  };
+}
+
 const IMAGE_DATA_URL_RE = /^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/;
 
 function extensionForImageMime(mimeType: string): string {
