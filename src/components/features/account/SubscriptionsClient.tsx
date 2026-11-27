@@ -7,11 +7,16 @@ import {
   ArrowRight,
   Award,
   Check,
+  CircleCheck,
   Crown,
+  Gem,
   Sprout,
-  Zap,
+  type LucideIcon,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { BorderBeam } from "@/components/ui/border-beam";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   SUBSCRIPTION_PLANS,
   type BillingCycle,
@@ -19,44 +24,23 @@ import {
   type SubscriptionPlanMeta,
 } from "@/shared/constants/plans";
 import { cn } from "@/shared/utils/cn";
-import {
-  enrollInSubscription,
-  useUserStore,
-} from "@/client/store/user-store";
+import { enrollInSubscription, useUserStore } from "@/client/store/user-store";
 
-const PLAN_VISUALS: Record<
-  PlanId,
-  {
-    icon: React.ComponentType<{ className?: string }>;
-    iconSurfaceClass: string;
-    iconColorClass: string;
-    rightBgClass: string;
-  }
-> = {
-  basic: {
-    icon: Sprout,
-    iconSurfaceClass: "border-slate-200 bg-white shadow-xs",
-    iconColorClass: "text-emerald-600",
-    rightBgClass: "bg-slate-50/70",
-  },
-  intermediate: {
-    icon: Zap,
-    iconSurfaceClass: "border-indigo-200/80 bg-white shadow-xs",
-    iconColorClass: "text-indigo-600",
-    rightBgClass: "bg-indigo-50/35",
-  },
-  advance: {
-    icon: Award,
-    iconSurfaceClass: "border-violet-200/80 bg-white shadow-xs",
-    iconColorClass: "text-violet-600",
-    rightBgClass: "bg-violet-50/30",
-  },
-  ultra: {
-    icon: Crown,
-    iconSurfaceClass: "border-slate-800 bg-slate-950 shadow-sm",
-    iconColorClass: "text-amber-300",
-    rightBgClass: "bg-slate-100/70",
-  },
+const PLAN_ICONS: Record<PlanId, LucideIcon> = {
+  basic: Sprout,
+  intermediate: Gem,
+  advance: Award,
+  ultra: Crown,
+};
+
+const CIRCUIT_BOARD_STYLE: React.CSSProperties = {
+  backgroundImage: `
+    repeating-linear-gradient(0deg, transparent, transparent 19px, rgba(75, 85, 99, 0.08) 19px, rgba(75, 85, 99, 0.08) 20px, transparent 20px, transparent 39px, rgba(75, 85, 99, 0.08) 39px, rgba(75, 85, 99, 0.08) 40px),
+    repeating-linear-gradient(90deg, transparent, transparent 19px, rgba(75, 85, 99, 0.08) 19px, rgba(75, 85, 99, 0.08) 20px, transparent 20px, transparent 39px, rgba(75, 85, 99, 0.08) 39px, rgba(75, 85, 99, 0.08) 40px),
+    radial-gradient(circle at 20px 20px, rgba(55, 65, 81, 0.12) 2px, transparent 2px),
+    radial-gradient(circle at 40px 40px, rgba(55, 65, 81, 0.12) 2px, transparent 2px)
+  `,
+  backgroundSize: "40px 40px, 40px 40px, 40px 40px, 40px 40px",
 };
 
 export function SubscriptionsClient({
@@ -65,9 +49,9 @@ export function SubscriptionsClient({
   initialPlans?: SubscriptionPlanMeta[];
 }) {
   const [billing, setBilling] = React.useState<BillingCycle>("monthly");
-  const { enrolledPlan } = useUserStore();
+  const { enrolledPlan, hydrated } = useUserStore();
   const [justEnrolledId, setJustEnrolledId] = React.useState<string | null>(
-    null
+    null,
   );
 
   const handleEnroll = (planId: PlanId) => {
@@ -76,206 +60,191 @@ export function SubscriptionsClient({
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 pb-12">
-      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
-            Subscriptions
-          </h1>
-          <p className="text-sm text-slate-500">
-            Select a structured therapy and AI support plan built for your
-            family&apos;s pace.
-          </p>
-        </div>
+    <section className="mx-auto max-w-7xl px-2 py-8 sm:px-4 sm:py-12">
+      <div className="mx-auto max-w-2xl text-center">
+        <h1 className="text-balance text-3xl font-medium tracking-tight text-slate-950 sm:text-4xl">
+          Pick your plan
+        </h1>
+        <p className="mt-2 text-balance text-base tracking-[-0.01em] text-slate-500 sm:mt-3 sm:text-xl">
+          Structured autism therapy and AI support built for your family&apos;s
+          pace
+        </p>
 
-        <div
-          role="group"
-          aria-label="Billing cycle"
-          className="relative inline-flex self-start rounded-full border border-slate-200 bg-slate-100 p-1 sm:self-auto"
-        >
-          {(
-            [
-              { id: "monthly", label: "Monthly" },
-              { id: "annual", label: "Annual · Save 20%" },
-            ] as const
-          ).map((option) => {
-            const active = billing === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setBilling(option.id)}
-                className={cn(
-                  "relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                  active
-                    ? "text-slate-950"
-                    : "text-slate-500 hover:text-slate-800"
-                )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="subscription-billing-pill"
-                    transition={{ type: "spring", stiffness: 480, damping: 36 }}
-                    className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/80"
-                  />
-                )}
-                {option.label}
-              </button>
-            );
-          })}
+        <div className="mt-6 flex justify-center">
+          <div
+            role="group"
+            aria-label="Billing cycle"
+            className="relative inline-flex rounded-full border border-slate-200 bg-slate-100 p-1">
+            {(
+              [
+                { id: "monthly", label: "Monthly" },
+                { id: "annual", label: "Annual · Save 20%" },
+              ] as const
+            ).map((option) => {
+              const active = billing === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setBilling(option.id)}
+                  className={cn(
+                    "relative z-10 cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors",
+                    active
+                      ? "text-slate-950"
+                      : "text-slate-500 hover:text-slate-800",
+                  )}>
+                  {active && (
+                    <motion.span
+                      layoutId="subscription-billing-pill"
+                      transition={{
+                        type: "spring",
+                        stiffness: 480,
+                        damping: 36,
+                      }}
+                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/80"
+                    />
+                  )}
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
       {justEnrolledId && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-900 sm:text-sm">
+        <div className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-900 sm:text-sm">
           <span>
             Enrollment confirmed ({justEnrolledId}). Your subscription is now
             active.
           </span>
           <Link
             href="/purchase-history"
-            className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950"
-          >
+            className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950">
             View Purchase History
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       )}
 
-      <div className="flex flex-col gap-5">
+      <div className="mt-10 grid grid-cols-1 gap-x-5 gap-y-7 overflow-clip sm:mt-12 sm:grid-cols-2 xl:grid-cols-4">
         {initialPlans.map((plan, idx) => {
-          const visual = PLAN_VISUALS[plan.id];
-          const Icon = visual.icon;
+          const Icon = PLAN_ICONS[plan.id] ?? Gem;
           const price =
             billing === "monthly" ? plan.monthlyPrice : plan.annualPrice;
-          const isEnrolled = enrolledPlan === plan.id;
+          const isRecommended = Boolean(plan.popular);
+          const isEnrolled = hydrated && enrolledPlan === plan.id;
 
           return (
             <motion.article
               key={plan.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, delay: idx * 0.05 }}
+              transition={{ duration: 0.2, delay: idx * 0.04 }}
               className={cn(
-                "group overflow-hidden rounded-2xl border bg-white transition-all",
-                isEnrolled
-                  ? "border-slate-950 shadow-sm ring-1 ring-slate-950/10"
-                  : plan.popular
-                    ? "border-indigo-200 shadow-sm hover:border-indigo-300"
-                    : "border-slate-200/90 shadow-xs hover:border-slate-300"
+                "relative flex flex-col rounded-xl border border-slate-200/90 bg-slate-100/70 p-1",
+                isRecommended && "shadow-sm",
+                isEnrolled && "ring-2 ring-slate-950/20",
+              )}>
+              {isRecommended && (
+                <BorderBeam
+                  duration={8}
+                  size={150}
+                  colorFrom="#4f46e5"
+                  colorTo="#9c40ff"
+                />
               )}
-            >
-              <div className="flex flex-col md:flex-row md:items-stretch">
-                <div className="flex flex-1 flex-col justify-between gap-6 p-6 sm:p-7">
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2.5">
-                          <h2 className="text-xl font-semibold tracking-tight text-slate-950">
-                            {plan.title}
-                          </h2>
-                          {plan.popular && !isEnrolled && (
-                            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                              Recommended
-                            </span>
-                          )}
-                          {isEnrolled && (
-                            <span className="rounded-full bg-slate-950 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                              Active Plan
-                            </span>
-                          )}
-                        </div>
-                        <p className="max-w-xl text-sm leading-relaxed text-slate-500">
-                          {plan.description}
-                        </p>
-                      </div>
 
-                      <div className="flex items-baseline gap-1 text-left md:text-right">
-                        <span className="text-3xl font-semibold tracking-tight text-slate-950 tabular-nums">
-                          ${price}
-                        </span>
-                        <span className="text-xs font-medium text-slate-500">
-                          / month
-                        </span>
-                      </div>
-                    </div>
+              {/* Top Header Inner Card */}
+              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white px-6 pb-4 pt-5 shadow-2xs">
+                {isRecommended && (
+                  <>
+                    <Badge className="absolute right-3 top-3 z-10 border-0 bg-indigo-600/15 text-indigo-700">
+                      Most Popular
+                    </Badge>
+                    <div
+                      className="pointer-events-none absolute -left-2 -top-px inset-0 z-0 opacity-60"
+                      style={CIRCUIT_BOARD_STYLE}
+                    />
+                  </>
+                )}
 
-                    <ul className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
-                      {plan.benefits.map((benefit) => (
-                        <li
-                          key={benefit}
-                          className="flex items-start gap-2 text-[13px] leading-snug text-slate-700"
-                        >
-                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-                            <Check className="h-2.5 w-2.5 stroke-[2.5]" />
-                          </span>
-                          <span>{benefit}</span>
-                        </li>
-                      ))}
-                    </ul>
+                <div className="relative z-10">
+                  <div className="mb-5 flex items-center justify-between gap-2">
+                    <Icon className="h-6 w-6 text-indigo-600" />
+                    {isEnrolled && (
+                      <span className="rounded-full bg-slate-950 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                        Active Plan
+                      </span>
+                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <h2 className="text-2xl font-medium tracking-tight text-slate-950">
+                    {plan.title}
+                  </h2>
+                  <p className="mt-1 mb-2 min-h-[40px] text-xs leading-snug text-slate-500">
+                    {plan.description}
+                  </p>
+                </div>
+              </div>
+
+              {/* Bottom Pricing & Features Inner Card */}
+              <div className="mt-1 flex grow flex-col rounded-lg border border-slate-200/80 bg-white px-6 pb-8 pt-5 shadow-2xs">
+                <div>
+                  <p className="mt-2 text-4xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                    ${price}
+                  </p>
+                  <p className="mt-1 text-sm tracking-normal text-slate-500 tabular-nums">
+                    {billing === "annual"
+                      ? `per month · $${price * 12} billed yearly`
+                      : "per month · billed monthly"}
+                  </p>
+
+                  {!hydrated ? (
+                    <Skeleton className="my-6 h-11 w-full rounded-xl" />
+                  ) : (
                     <Button
                       type="button"
                       size="lg"
-                      variant={isEnrolled ? "outline" : "default"}
+                      variant={
+                        isEnrolled
+                          ? "secondary"
+                          : isRecommended
+                            ? "default"
+                            : "outline"
+                      }
                       onClick={() => handleEnroll(plan.id)}
                       className={cn(
-                        "rounded-full px-6 text-xs font-semibold sm:text-sm",
-                        isEnrolled &&
-                          "border-slate-300 bg-slate-50 text-slate-950"
-                      )}
-                    >
+                        "my-6 w-full",
+                        isRecommended &&
+                          !isEnrolled &&
+                          "bg-indigo-600 text-white hover:bg-indigo-700",
+                      )}>
                       {isEnrolled ? (
                         <>
                           <Check className="h-4 w-4 text-emerald-600" />
                           Enrolled
                         </>
                       ) : (
-                        <>
-                          {plan.ctaLabel}
-                          <ArrowRight className="h-4 w-4" />
-                        </>
+                        plan.ctaLabel
                       )}
                     </Button>
-
-                    {billing === "annual" && (
-                      <span className="text-xs font-medium text-slate-400 tabular-nums">
-                        Billed ${price * 12} yearly
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div
-                  className={cn(
-                    "relative flex shrink-0 flex-col items-center justify-center gap-3 border-t border-slate-100 px-8 py-8 md:w-60 md:border-l md:border-t-0 lg:w-68",
-                    visual.rightBgClass
                   )}
-                >
-                  <div
-                    className={cn(
-                      "flex h-20 w-20 items-center justify-center rounded-2xl border transition-transform duration-300 group-hover:scale-105",
-                      visual.iconSurfaceClass
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "h-9 w-9 stroke-[1.75]",
-                        visual.iconColorClass
-                      )}
-                    />
-                  </div>
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    {plan.tierLabel}
-                  </span>
                 </div>
+
+                <ul className="mt-2 space-y-2.5 text-xs text-slate-700">
+                  {plan.benefits.map((feature) => (
+                    <li className="flex items-start gap-2.5" key={feature}>
+                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                      <span className="leading-snug">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </motion.article>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
