@@ -5,7 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ChapterFlow AI — Video Chapters & AI Voice Support",
+  title: "Autism — Video Chapters & AI Voice Support",
   description:
     "Upload videos in Admin Studio, auto-generate chapters and breakpoints, and explore them on the User Side with a 70:30 layout and AI Chat & Voice Support.",
 };

@@ -15,7 +15,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { useUserStore } from "@/lib/user-client-store";
 import { cn } from "@/lib/utils";
 
@@ -104,26 +103,6 @@ export function AdminSidebar({
   const navContent = (
     <div className="flex h-full flex-col justify-between gap-6">
       <div className="space-y-6">
-        {/* Console Header */}
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-950">
-                Admin Console
-              </p>
-              <p className="truncate text-[11px] text-slate-500 tabular-nums">
-                {counts.published} live therapies
-              </p>
-            </div>
-          </div>
-          <Badge variant="success" className="shrink-0 px-2 py-0.5 text-[10px]">
-            Live
-          </Badge>
-        </div>
-
         {/* Primary Admin Sections */}
         <div className="space-y-1.5">
           <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -267,7 +246,7 @@ export function AdminSidebar({
               <p className="text-xs font-semibold text-slate-950">
                 {SECTION_LABELS[activeSection]}
               </p>
-              <p className="text-[11px] text-slate-500">KindStep Admin</p>
+              <p className="text-[11px] text-slate-500">Autism Admin</p>
             </div>
           </div>
 

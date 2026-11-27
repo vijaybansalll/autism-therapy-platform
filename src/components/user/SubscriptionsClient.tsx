@@ -16,6 +16,7 @@ import {
   SUBSCRIPTION_PLANS,
   type BillingCycle,
   type PlanId,
+  type SubscriptionPlanMeta,
 } from "@/lib/subscriptions-data";
 import {
   enrollInSubscription,
@@ -58,7 +59,11 @@ const PLAN_VISUALS: Record<
   },
 };
 
-export function SubscriptionsClient() {
+export function SubscriptionsClient({
+  initialPlans = SUBSCRIPTION_PLANS,
+}: {
+  initialPlans?: SubscriptionPlanMeta[];
+}) {
   const [billing, setBilling] = React.useState<BillingCycle>("monthly");
   const { enrolledPlan } = useUserStore();
   const [justEnrolledId, setJustEnrolledId] = React.useState<string | null>(
@@ -140,7 +145,7 @@ export function SubscriptionsClient() {
 
       {/* 4 Subscription Row Cards */}
       <div className="flex flex-col gap-5">
-        {SUBSCRIPTION_PLANS.map((plan, idx) => {
+        {initialPlans.map((plan, idx) => {
           const visual = PLAN_VISUALS[plan.id];
           const Icon = visual.icon;
           const price =

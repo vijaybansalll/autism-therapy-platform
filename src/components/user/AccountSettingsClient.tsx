@@ -221,7 +221,7 @@ export function AccountSettingsClient() {
               htmlFor="account-role"
               className="text-xs font-semibold text-slate-700"
             >
-              Role on KindStep
+              Role on Autism
             </label>
             <Input
               id="account-role"

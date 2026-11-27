@@ -44,7 +44,11 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/ui/tooltip";
-import { SUBSCRIPTION_PLANS } from "@/lib/subscriptions-data";
+import {
+  SUBSCRIPTION_PLANS,
+  type PlanId,
+  type SubscriptionPlanMeta,
+} from "@/lib/subscriptions-data";
 import type {
   Chapter,
   PlatformUser,
@@ -60,6 +64,7 @@ interface AdminStudioClientProps {
   initialVideos: VideoRecord[];
   initialUsers?: PlatformUser[];
   initialSubmissions?: PracticeSubmission[];
+  initialPlans?: SubscriptionPlanMeta[];
 }
 
 const HISTORY_CATEGORIES = [
@@ -74,12 +79,15 @@ export function AdminStudioClient({
   initialVideos,
   initialUsers = [],
   initialSubmissions = [],
+  initialPlans = SUBSCRIPTION_PLANS,
 }: AdminStudioClientProps) {
   const router = useRouter();
   const [activeSection, setActiveSection] =
     React.useState<AdminSectionId>("dashboard");
   const [videos, setVideos] = React.useState<VideoRecord[]>(initialVideos);
   const [users, setUsers] = React.useState<PlatformUser[]>(initialUsers);
+  const [plans, setPlans] =
+    React.useState<SubscriptionPlanMeta[]>(initialPlans);
   const [submissions] =
     React.useState<PracticeSubmission[]>(initialSubmissions);
   const [openAddUserSignal, setOpenAddUserSignal] = React.useState(0);
@@ -255,6 +263,37 @@ export function AdminStudioClient({
   const handleAdminLogout = () => {
     setUserLoggedIn(false);
     router.push("/");
+  };
+
+  const handleUpdatePlanPricing = async (
+    planId: PlanId,
+    pricing: { monthlyPrice: number; annualPrice: number }
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/admin/plans", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: planId,
+          monthlyPrice: pricing.monthlyPrice,
+          annualPrice: pricing.annualPrice,
+        }),
+      });
+      const data = (await res.json()) as {
+        plan?: SubscriptionPlanMeta;
+        plans?: SubscriptionPlanMeta[];
+      };
+      if (res.ok && data.plans) {
+        setPlans(data.plans);
+        setSavedNotice(
+          `Updated ${data.plan?.title ?? planId} pricing to $${pricing.monthlyPrice}/mo`
+        );
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
   };
 
   const handleReanalyze = async (video: VideoRecord) => {
@@ -539,7 +578,7 @@ export function AdminStudioClient({
           published: publishedCount,
           scheduled: scheduledCount,
           users: users.length,
-          plans: SUBSCRIPTION_PLANS.length,
+          plans: plans.length,
         }}
       />
 
@@ -600,6 +639,7 @@ export function AdminStudioClient({
         <AnimatePresence mode="wait" initial={false}>
           {activeSection === "dashboard" ? (
             <AdminDashboardView
+              plans={plans}
               videos={videos}
               users={users}
               submissions={submissions}
@@ -1117,30 +1157,30 @@ export function AdminStudioClient({
               </div>
             </motion.div>
           ) : (
-            /* Initial Centered Hero Upload Section (Breakpoints hidden until upload/selection) */
+            /* Full-Width Hero Upload Section */
             <motion.div
               key="admin-hero-upload"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="flex min-h-[52vh] items-center justify-center py-4"
+              className="w-full"
             >
-              <div className="w-full max-w-2xl">
-                <AdminUploadPanel
-                  variant="hero"
-                  defaultSubscriptionType={uploadTierPreset}
-                  onUploaded={handleUploaded}
-                  onAnalyzingChange={setIsAnalyzingNew}
-                />
-              </div>
+              <AdminUploadPanel
+                variant="hero"
+                defaultSubscriptionType={uploadTierPreset}
+                onUploaded={handleUploaded}
+                onAnalyzingChange={setIsAnalyzingNew}
+              />
             </motion.div>
           )
         ) : activeSection === "subscriptions" ? (
           <AdminSubscriptionsTab
+            plans={plans}
             videos={videos}
             users={users}
             savingId={savingId}
+            onUpdatePlanPricing={handleUpdatePlanPricing}
             onChangeVideoTier={handleChangeVideoTier}
             onTogglePublish={togglePublish}
             onOpenVideoWorkspace={(videoId) => {

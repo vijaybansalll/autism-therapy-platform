@@ -17,7 +17,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SUBSCRIPTION_PLANS, getPlanById } from "@/lib/subscriptions-data";
+import {
+  SUBSCRIPTION_PLANS,
+  type SubscriptionPlanMeta,
+} from "@/lib/subscriptions-data";
 import type {
   PlatformUser,
   PracticeSubmission,
@@ -26,6 +29,7 @@ import type {
 import { cn, formatTimestamp } from "@/lib/utils";
 
 interface AdminDashboardViewProps {
+  plans?: SubscriptionPlanMeta[];
   videos: VideoRecord[];
   users: PlatformUser[];
   submissions: PracticeSubmission[];
@@ -40,6 +44,7 @@ interface AdminDashboardViewProps {
 }
 
 export function AdminDashboardView({
+  plans = SUBSCRIPTION_PLANS,
   videos,
   users,
   submissions,
@@ -73,12 +78,13 @@ export function AdminDashboardView({
       (acc, u) => acc + (u.sessionsCompleted || 0),
       0
     );
-    const monthlyRecurring = activeUsers.reduce(
-      (acc, u) => acc + getPlanById(u.subscriptionPlan).monthlyPrice,
-      0
-    );
+    const monthlyRecurring = activeUsers.reduce((acc, u) => {
+      const plan =
+        plans.find((p) => p.id === u.subscriptionPlan) ?? plans[0];
+      return acc + (plan?.monthlyPrice ?? 0);
+    }, 0);
 
-    const packages = SUBSCRIPTION_PLANS.map((plan) => ({
+    const packages = plans.map((plan) => ({
       id: plan.id,
       title: plan.title,
       monthlyPrice: plan.monthlyPrice,
@@ -99,7 +105,7 @@ export function AdminDashboardView({
       monthlyRecurring,
       packages,
     };
-  }, [videos, users]);
+  }, [plans, videos, users]);
 
   return (
     <motion.div

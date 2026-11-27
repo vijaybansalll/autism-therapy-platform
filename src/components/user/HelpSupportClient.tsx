@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUserStore } from "@/lib/user-client-store";
 
-const SUPPORT_EMAIL = "support@kindstep.app";
+const SUPPORT_EMAIL = "support@autism.app";
 
 const TOPICS = [
   "Subscriptions & Billing",
@@ -32,9 +32,9 @@ export function HelpSupportClient() {
   }, [profile.name, profile.email]);
 
   const mailtoHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-    `[KindStep Support] ${topic}`
+    `[Autism Support] ${topic}`
   )}&body=${encodeURIComponent(
-    `From: ${name} (${email})\n\n${message || "Hi KindStep team,"}`
+    `From: ${name} (${email})\n\n${message || "Hi Autism team,"}`
   )}`;
 
   const handleCopyEmail = async () => {

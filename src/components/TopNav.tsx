@@ -181,7 +181,7 @@ export function TopNav() {
               <Film className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
             </div>
             <span className="text-base font-semibold tracking-tight text-slate-950">
-              KindStep
+              Autism
             </span>
           </Link>
 
@@ -258,7 +258,7 @@ export function TopNav() {
             <Film className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
           </div>
           <span className="text-base font-semibold tracking-tight text-slate-950">
-            KindStep
+            Autism
           </span>
         </Link>
 
