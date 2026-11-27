@@ -46,6 +46,7 @@ const patchSchema = z.object({
   therapyGoal: z.string().optional(),
   faqs: z.array(faqSchema).optional(),
   published: z.boolean().optional(),
+  scheduledPublishAt: z.string().nullable().optional(),
   chapters: z.array(chapterSchema).optional(),
   action: z.enum(["reanalyze"]).optional(),
 });
@@ -115,20 +116,33 @@ export async function PATCH(
       };
     }
 
-    const updated = await updateVideoRecord(id, (curr) => ({
-      ...curr,
-      title: data.title ?? curr.title,
-      description: data.description ?? curr.description,
-      category: data.category ?? curr.category,
-      subscriptionType: data.subscriptionType ?? curr.subscriptionType,
-      targetAge: data.targetAge ?? curr.targetAge,
-      therapyGoal: data.therapyGoal ?? curr.therapyGoal,
-      faqs: nextFaqs,
-      published: data.published ?? curr.published,
-      chapters: nextChapters,
-      analysis: nextAnalysis,
-      updatedAt: new Date().toISOString(),
-    }));
+    const updated = await updateVideoRecord(id, (curr) => {
+      const nextPublished = data.published ?? curr.published;
+      const nextScheduled =
+        data.scheduledPublishAt === null
+          ? undefined
+          : data.scheduledPublishAt !== undefined
+            ? data.scheduledPublishAt
+            : data.published === true
+              ? undefined
+              : curr.scheduledPublishAt;
+
+      return {
+        ...curr,
+        title: data.title ?? curr.title,
+        description: data.description ?? curr.description,
+        category: data.category ?? curr.category,
+        subscriptionType: data.subscriptionType ?? curr.subscriptionType,
+        targetAge: data.targetAge ?? curr.targetAge,
+        therapyGoal: data.therapyGoal ?? curr.therapyGoal,
+        faqs: nextFaqs,
+        published: nextPublished,
+        scheduledPublishAt: nextScheduled,
+        chapters: nextChapters,
+        analysis: nextAnalysis,
+        updatedAt: new Date().toISOString(),
+      };
+    });
 
     return NextResponse.json({ video: updated });
   } catch (error) {

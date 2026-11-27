@@ -3,6 +3,7 @@
 import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  Camera,
   Check,
   Plus,
   Search,
@@ -18,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import type { PlatformUser, SubscriptionTier } from "@/lib/types";
+import { useUserStore } from "@/lib/user-client-store";
 import { cn } from "@/lib/utils";
 
 interface AdminUsersTabProps {
@@ -45,11 +47,60 @@ function formatDateShort(iso: string): string {
   }
 }
 
+function buildFallbackAvatar(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const initials =
+    parts.length === 0
+      ? "U"
+      : parts.length === 1
+        ? parts[0].slice(0, 2).toUpperCase()
+        : `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#e0e7ff"/><text x="40" y="47" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="22" font-weight="700" fill="#3730a3">${initials}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+async function compressUserPhoto(file: File): Promise<string> {
+  const raw = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Read error"));
+    reader.readAsDataURL(file);
+  });
+  if (typeof document === "undefined") return raw;
+  return new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 160;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return resolve(raw);
+      const minSide = Math.min(img.width, img.height);
+      ctx.drawImage(
+        img,
+        (img.width - minSide) / 2,
+        (img.height - minSide) / 2,
+        minSide,
+        minSide,
+        0,
+        0,
+        size,
+        size
+      );
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
+  });
+}
+
 export function AdminUsersTab({
   users,
   onUsersChange,
   onNotice,
 }: AdminUsersTabProps) {
+  const { profile: activeClientProfile } = useUserStore();
   const [query, setQuery] = React.useState("");
   const [showAddForm, setShowAddForm] = React.useState(false);
   const [savingId, setSavingId] = React.useState<string | null>(null);
@@ -60,10 +111,14 @@ export function AdminUsersTab({
   // Add user form fields
   const [newName, setNewName] = React.useState("");
   const [newEmail, setNewEmail] = React.useState("");
+  const [newAvatarUrl, setNewAvatarUrl] = React.useState<string | undefined>(
+    undefined
+  );
   const [newChildName, setNewChildName] = React.useState("");
   const [newChildAge, setNewChildAge] = React.useState("6 years");
   const [newPlan, setNewPlan] = React.useState<SubscriptionTier>("basic");
   const [creating, setCreating] = React.useState(false);
+  const avatarInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const filteredUsers = users.filter((u) => {
     const q = query.trim().toLowerCase();
@@ -87,6 +142,7 @@ export function AdminUsersTab({
         body: JSON.stringify({
           name: newName.trim(),
           email: newEmail.trim(),
+          avatarUrl: newAvatarUrl,
           childName: newChildName.trim() || "Learner",
           childAge: newChildAge.trim() || "6 years",
           subscriptionPlan: newPlan,
@@ -97,6 +153,7 @@ export function AdminUsersTab({
         onUsersChange((prev) => [data.user!, ...prev]);
         setNewName("");
         setNewEmail("");
+        setNewAvatarUrl(undefined);
         setNewChildName("");
         setShowAddForm(false);
         onNotice?.(`Added user ${data.user.name}`);
@@ -204,14 +261,45 @@ export function AdminUsersTab({
               onSubmit={handleCreateUser}
               className="overflow-hidden border-b border-slate-200 bg-slate-50/80 px-4 py-4"
             >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                <Input
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Full name"
-                  required
-                  className="h-9 bg-white text-xs"
-                />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (f && f.type.startsWith("image/")) {
+                        setNewAvatarUrl(await compressUserPhoto(f));
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    title="Upload profile photo"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-300 bg-white text-slate-500 hover:border-indigo-400 cursor-pointer"
+                  >
+                    {newAvatarUrl ? (
+                      <img
+                        src={newAvatarUrl}
+                        alt="New user avatar"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Camera className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  <Input
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="Full name"
+                    required
+                    className="h-9 bg-white text-xs"
+                  />
+                </div>
                 <Input
                   type="email"
                   value={newEmail}
@@ -291,13 +379,28 @@ export function AdminUsersTab({
                         className="transition-colors hover:bg-slate-50/70"
                       >
                         <td className="px-4 py-3">
-                          <div>
-                            <p className="font-semibold text-slate-950">
-                              {user.name}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              {user.email}
-                            </p>
+                          <div className="flex items-center gap-3">
+                            {/* Profile Picture */}
+                            <img
+                              src={
+                                user.email.toLowerCase() ===
+                                  activeClientProfile.email.toLowerCase() &&
+                                activeClientProfile.avatarDataUrl
+                                  ? activeClientProfile.avatarDataUrl
+                                  : user.avatarUrl ||
+                                    buildFallbackAvatar(user.name)
+                              }
+                              alt={user.name}
+                              className="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-slate-950">
+                                {user.name}
+                              </p>
+                              <p className="truncate text-[11px] text-slate-500">
+                                {user.email}
+                              </p>
+                            </div>
                           </div>
                         </td>
 

@@ -41,7 +41,33 @@ async function writeIndex(videos: VideoRecord[]): Promise<void> {
 
 export async function listVideos(options?: { publishedOnly?: boolean }): Promise<VideoRecord[]> {
   const videos = await readIndex();
-  const filtered = options?.publishedOnly ? videos.filter((v) => v.published) : videos;
+  const now = Date.now();
+  let changed = false;
+
+  const normalized = videos.map((v) => {
+    if (
+      !v.published &&
+      v.scheduledPublishAt &&
+      new Date(v.scheduledPublishAt).getTime() <= now
+    ) {
+      changed = true;
+      return {
+        ...v,
+        published: true,
+        scheduledPublishAt: undefined,
+        updatedAt: new Date(now).toISOString(),
+      };
+    }
+    return v;
+  });
+
+  if (changed) {
+    await writeIndex(normalized);
+  }
+
+  const filtered = options?.publishedOnly
+    ? normalized.filter((v) => v.published)
+    : normalized;
   return [...filtered].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );

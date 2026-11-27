@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 const createSchema = z.object({
   name: z.string().min(1).max(120),
   email: z.string().email(),
+  avatarUrl: z.string().max(1_500_000).optional(),
   role: z.string().max(120).optional(),
   childName: z.string().max(120).optional(),
   childAge: z.string().max(60).optional(),

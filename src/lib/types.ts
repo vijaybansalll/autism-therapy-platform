@@ -62,6 +62,7 @@ export interface VideoRecord {
   posterDataUrl?: string;
   status: "ready" | "analyzing" | "error";
   published: boolean;
+  scheduledPublishAt?: string;
   createdAt: string;
   updatedAt: string;
   analysis: VideoAnalysis;
@@ -73,6 +74,7 @@ export interface PlatformUser {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string;
   role: string;
   childName: string;
   childAge: string;

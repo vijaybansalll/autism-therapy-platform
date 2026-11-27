@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  Calendar,
   Check,
   Clock,
   ExternalLink,
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 import { AdminUploadPanel } from "@/components/admin/AdminUploadPanel";
 import { AdminUsersTab } from "@/components/admin/AdminUsersTab";
+import { PublishScheduleCalendarModal } from "@/components/admin/PublishScheduleCalendarModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +80,9 @@ export function AdminStudioClient({
     initialVideos[0]?.faqs || []
   );
   const [editingFaqId, setEditingFaqId] = React.useState<string | null>(null);
+  const [scheduleModalVideoId, setScheduleModalVideoId] = React.useState<
+    string | null
+  >(null);
   const previewVideoRef = React.useRef<HTMLVideoElement | null>(null);
 
   // History table CRUD state
@@ -123,6 +128,66 @@ export function AdminStudioClient({
     if (!el) return;
     el.currentTime = Math.max(0, timestamp);
     el.play().catch(() => undefined);
+  };
+
+  const handleConfirmSchedule = async (
+    videoId: string,
+    scheduledIso: string
+  ) => {
+    setSavingId(videoId);
+    try {
+      const isSelected = selectedVideo?.id === videoId;
+      const cleanFaqs = isSelected
+        ? draftFaqs.filter(
+            (f) => f.question.trim().length > 0 && f.answer.trim().length > 0
+          )
+        : undefined;
+
+      const res = await fetch(`/api/videos/${videoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduledPublishAt: scheduledIso,
+          published: false,
+          ...(isSelected
+            ? { chapters: draftChapters, faqs: cleanFaqs }
+            : {}),
+        }),
+      });
+      const data = (await res.json()) as { video?: VideoRecord };
+      if (res.ok && data.video) {
+        setVideos((prev) =>
+          prev.map((v) => (v.id === videoId ? data.video! : v))
+        );
+        setScheduleModalVideoId(null);
+        setSavedNotice(
+          `${data.video.title} scheduled for ${formatUploadDate(scheduledIso)}`
+        );
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleClearSchedule = async (videoId: string) => {
+    setSavingId(videoId);
+    try {
+      const res = await fetch(`/api/videos/${videoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scheduledPublishAt: null }),
+      });
+      const data = (await res.json()) as { video?: VideoRecord };
+      if (res.ok && data.video) {
+        setVideos((prev) =>
+          prev.map((v) => (v.id === videoId ? data.video! : v))
+        );
+        setScheduleModalVideoId(null);
+        setSavedNotice(`Schedule cleared for ${data.video.title}`);
+      }
+    } finally {
+      setSavingId(null);
+    }
   };
 
   const togglePublish = async (video: VideoRecord) => {
@@ -587,7 +652,11 @@ export function AdminStudioClient({
                         variant={selectedVideo.published ? "success" : "outline"}
                         className="shrink-0 text-[10px]"
                       >
-                        {selectedVideo.published ? "Live" : "Draft"}
+                        {selectedVideo.published
+                          ? "Live"
+                          : selectedVideo.scheduledPublishAt
+                            ? `Scheduled · ${formatUploadDate(selectedVideo.scheduledPublishAt)}`
+                            : "Draft"}
                       </Badge>
                     </div>
 
@@ -660,6 +729,18 @@ export function AdminStudioClient({
                       >
                         <Save className="h-3.5 w-3.5" />
                         Save
+                      </Button>
+                    </ActionTooltip>
+                    <ActionTooltip label="Open calendar to schedule publish">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={savingId === selectedVideo.id}
+                        onClick={() => setScheduleModalVideoId(selectedVideo.id)}
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-indigo-600" />
+                        Schedule
                       </Button>
                     </ActionTooltip>
                     <ActionTooltip label="Publish therapy & feed FAQs to AI Support">
@@ -1176,7 +1257,11 @@ export function AdminStudioClient({
                                     variant={video.published ? "success" : "outline"}
                                     className="text-[10px]"
                                   >
-                                    {video.published ? "Live" : "Off"}
+                                    {video.published
+                                      ? "Live"
+                                      : video.scheduledPublishAt
+                                        ? "Scheduled"
+                                        : "Off"}
                                   </Badge>
                                 </button>
                               </ActionTooltip>
@@ -1260,6 +1345,20 @@ export function AdminStudioClient({
                                       <Play className="h-3.5 w-3.5" />
                                     </Button>
                                   </ActionTooltip>
+                                  <ActionTooltip label="Schedule publish on calendar">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label="Schedule publish"
+                                      onClick={() =>
+                                        setScheduleModalVideoId(video.id)
+                                      }
+                                      className="h-7 w-7 text-indigo-600 hover:bg-indigo-50"
+                                    >
+                                      <Calendar className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </ActionTooltip>
                                   <ActionTooltip label="Edit row">
                                     <Button
                                       type="button"
@@ -1333,6 +1432,20 @@ export function AdminStudioClient({
         </Card>
       </section>
       )}
+
+      <PublishScheduleCalendarModal
+        open={Boolean(scheduleModalVideoId)}
+        video={videos.find((v) => v.id === scheduleModalVideoId) ?? null}
+        allVideos={videos}
+        saving={Boolean(scheduleModalVideoId && savingId === scheduleModalVideoId)}
+        onClose={() => setScheduleModalVideoId(null)}
+        onConfirmSchedule={handleConfirmSchedule}
+        onClearSchedule={handleClearSchedule}
+        onSelectVideo={(vidId) => {
+          setScheduleModalVideoId(vidId);
+          setSelectedId(vidId);
+        }}
+      />
     </div>
   );
 }
