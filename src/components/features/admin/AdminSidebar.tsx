@@ -99,15 +99,14 @@ export function AdminSidebar({
                   className={cn(
                     "relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors sm:text-sm",
                     active
-                      ? "bg-slate-950 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                  )}
-                >
+                      ? "bg-indigo-100 text-indigo-500"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950",
+                  )}>
                   <span className="flex items-center gap-2.5">
                     <Icon
                       className={cn(
                         "h-4 w-4 shrink-0",
-                        active ? "text-indigo-300" : "text-slate-400"
+                        active ? "text-indigo-500" : "text-slate-400",
                       )}
                     />
                     <span>{item.label}</span>
@@ -117,10 +116,9 @@ export function AdminSidebar({
                       className={cn(
                         "rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums",
                         active
-                          ? "bg-white/15 text-white"
-                          : "bg-slate-100 text-slate-600"
-                      )}
-                    >
+                          ? "bg-indigo-200 text-indigo-500"
+                          : "bg-slate-100 text-slate-600",
+                      )}>
                       {item.badge}
                     </span>
                   )}
@@ -141,8 +139,7 @@ export function AdminSidebar({
                 onOpenUpload();
                 setMobileOpen(false);
               }}
-              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700"
-            >
+              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700">
               <span className="flex items-center gap-2.5">
                 <UploadCloud className="h-4 w-4 text-indigo-600" />
                 <span>Upload Therapy</span>
@@ -155,8 +152,7 @@ export function AdminSidebar({
                 onOpenScheduleModal();
                 setMobileOpen(false);
               }}
-              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
-            >
+              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">
               <span className="flex items-center gap-2.5">
                 <Calendar className="h-4 w-4 text-slate-400" />
                 <span>Release Calendar</span>
@@ -201,8 +197,7 @@ export function AdminSidebar({
             setMobileOpen(false);
             onLogout();
           }}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-rose-200/70 bg-rose-50/50 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-100/70"
-        >
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-rose-200/70 bg-rose-50/50 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-100/70">
           <LogOut className="h-3.5 w-3.5" />
           <span>Logout</span>
         </button>
@@ -231,8 +226,7 @@ export function AdminSidebar({
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? "Close admin menu" : "Open admin menu"}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-          >
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100">
             {mobileOpen ? (
               <>
                 <X className="h-3.5 w-3.5" />
@@ -253,8 +247,7 @@ export function AdminSidebar({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 shadow-md"
-            >
+              className="mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 shadow-md">
               {navContent}
             </motion.aside>
           )}
@@ -263,8 +256,7 @@ export function AdminSidebar({
 
       <aside
         aria-label="Admin sidebar navigation"
-        className="hidden lg:fixed lg:bottom-0 lg:left-0 lg:top-14 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-slate-200 lg:bg-white lg:p-4"
-      >
+        className="hidden lg:fixed lg:bottom-0 lg:left-0 lg:top-14 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-slate-200 lg:bg-white lg:p-4">
         {navContent}
       </aside>
     </>
