@@ -140,6 +140,7 @@ export function AiSupportSection({
   const [interimTranscript, setInterimTranscript] = React.useState("");
   const [recordingSeconds, setRecordingSeconds] = React.useState(0);
   const [notice, setNotice] = React.useState<string | null>(null);
+  const [hasInteracted, setHasInteracted] = React.useState(false);
 
   const [messages, setMessages] = React.useState<ChatMessage[]>(() => [
     buildWelcomeMessage(video),
@@ -161,6 +162,7 @@ export function AiSupportSection({
 
   React.useEffect(() => {
     setMessages([buildWelcomeMessage(video)]);
+    setHasInteracted(false);
     lastSessionIdRef.current = null;
   }, [video.id, video.title, video.chapters]);
 
@@ -168,6 +170,7 @@ export function AiSupportSection({
     if (!practiceAnalysis) return;
     if (lastSessionIdRef.current === practiceAnalysis.sessionId) return;
     lastSessionIdRef.current = practiceAnalysis.sessionId;
+    setHasInteracted(true);
 
     setMessages((prev) => [
       ...prev,
@@ -321,6 +324,7 @@ export function AiSupportSection({
       if (!trimmed && imagesToSend.length === 0) return;
       if (isLoading) return;
 
+      setHasInteracted(true);
       const imageUrls = imagesToSend.map((img) => img.dataUrl);
       const userMsg: ChatMessage = {
         id: `u-${Date.now()}`,
@@ -649,37 +653,102 @@ export function AiSupportSection({
             ? "limit"
             : "idle";
 
+  const isInitialView =
+    !hasInteracted &&
+    messages.length <= 1 &&
+    !isLoading &&
+    !isAnalyzingPractice &&
+    voiceStatus === "idle";
+
+  const mascotStatusLabel = MASCOT_STATUS_LABELS[mascotState] ?? null;
+
   return (
     <section aria-labelledby="ai-support-heading" className="h-full min-h-0">
-      <Card className="flex h-full min-h-0 flex-col overflow-hidden border-slate-200/90 bg-white shadow-sm">
-        {/* Minimal Title-Only Header */}
-        <header className="shrink-0 border-b border-slate-200/80 bg-white px-4 py-3">
+      <Card className="relative flex h-full min-h-0 flex-col overflow-hidden border-slate-200/90 bg-white shadow-sm">
+        {/* Minimal Title-Only Header; Top-Right AI Bot appears after prompt/change */}
+        <header className="flex min-h-[46px] shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-2">
           <h2
             id="ai-support-heading"
             className="text-sm font-semibold tracking-tight text-slate-950"
           >
             AI Support
           </h2>
+
+          <AnimatePresence>
+            {!isInitialView && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.75, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.75 }}
+                transition={{ duration: 0.2 }}
+                className="flex items-center gap-1.5"
+              >
+                {mascotStatusLabel && (
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                    {mascotStatusLabel}
+                  </span>
+                )}
+                <FrogMascotDemo
+                  embedded
+                  name="Voice AI"
+                  size={44}
+                  showTag={false}
+                  statusLabels={MASCOT_STATUS_LABELS}
+                  state={mascotState}
+                  showFocusButton={false}
+                  className="w-auto"
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </header>
 
-        {/* Minimal AI Bot Mascot Stage */}
-        <div className="shrink-0 border-b border-slate-100 bg-slate-50/50 px-3 py-2">
-          <FrogMascotDemo
-            embedded
-            name="Voice AI"
-            size={112}
-            statusLabels={MASCOT_STATUS_LABELS}
-            state={mascotState}
-            showFocusButton={false}
-          />
-        </div>
-
-        {/* Scrollable Chat Stream */}
+        {/* Scrollable Chat Stream / Centered Initial AI Bot View */}
         <div
           ref={scrollContainerRef}
           className="flex-1 min-h-0 overflow-y-auto bg-white px-3.5 py-4"
         >
-          <div className="space-y-4">
+          {isInitialView ? (
+            <motion.div
+              key="initial-bot-center"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.2 }}
+              className="flex h-full min-h-[260px] flex-col items-center justify-center gap-4 px-2 text-center"
+            >
+              <FrogMascotDemo
+                embedded
+                name="Voice AI"
+                size={140}
+                showTag={false}
+                statusLabels={MASCOT_STATUS_LABELS}
+                state={mascotState}
+                showFocusButton={false}
+              />
+
+              <div className="max-w-[260px] space-y-2.5">
+                <p className="text-xs leading-relaxed text-slate-500">
+                  {messages[0]?.content}
+                </p>
+
+                {messages[0]?.followUps && messages[0].followUps.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {messages[0].followUps.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => sendMessage(q, "text", [])}
+                        className="rounded-full border border-slate-200/90 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 cursor-pointer"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          ) : (
+            <div className="space-y-4">
             {messages.map((msg) => {
               const isUser = msg.role === "user";
               const showFollowUps =
@@ -866,7 +935,8 @@ export function AiSupportSection({
                 </div>
               </div>
             )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Bottom Prompt Composer Bar */}

@@ -28,6 +28,8 @@ export interface FrogMascotDemoProps {
   showThumbnails?: boolean;
   /** Whether to show the Focus mode toggle button. */
   showFocusButton?: boolean;
+  /** Whether to show the liquid-glass name/status pill beneath the mascot. */
+  showTag?: boolean;
   className?: string;
 }
 
@@ -41,6 +43,7 @@ export default function FrogMascotDemo({
   showStateControls = !embedded,
   showThumbnails = !embedded,
   showFocusButton = true,
+  showTag = true,
   className,
 }: FrogMascotDemoProps = {}) {
   const [internalState, setInternalState] = useState<FrogMascotState>("idle");
@@ -112,6 +115,7 @@ export default function FrogMascotDemo({
           state={activeState}
           size={resolvedSize}
           name={name}
+          showTag={showTag}
           statusLabels={statusLabels}
           followPointer
         />

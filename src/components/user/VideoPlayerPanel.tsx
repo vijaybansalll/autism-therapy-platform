@@ -383,12 +383,11 @@ export function VideoPlayerPanel({
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      <div
-        ref={containerRef}
-        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-      >
-        <div className="relative aspect-video w-full bg-slate-950">
+    <div
+      ref={containerRef}
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+    >
+      <div className="relative aspect-video w-full bg-slate-950">
           <video
             ref={videoRef}
             key={video.id}
@@ -789,57 +788,50 @@ export function VideoPlayerPanel({
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Minimal Icon-First Title Bar */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="truncate text-base font-semibold tracking-tight text-slate-950 sm:text-lg">
-            {video.title}
-          </h1>
-          <ActionTooltip label={`${video.chapters.length} chapters`}>
-            <Badge variant="secondary" className="shrink-0 tabular-nums">
-              <Layers className="h-3 w-3 text-indigo-600" />
-              {video.chapters.length}
-            </Badge>
-          </ActionTooltip>
-        </div>
+        {/* Merged Video Title & Quick Step Bar */}
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-sm font-semibold tracking-tight text-slate-950 sm:text-base">
+              {video.title}
+            </h1>
+            <ActionTooltip label={`${video.chapters.length} chapters`}>
+              <Badge variant="secondary" className="shrink-0 tabular-nums">
+                <Layers className="h-3 w-3 text-indigo-600" />
+                {video.chapters.length}
+              </Badge>
+            </ActionTooltip>
+          </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <ActionTooltip label="Previous step">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={!prevChapter}
-              aria-label="Previous step"
-              onClick={() => prevChapter && onSeek(prevChapter.startTime)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-          </ActionTooltip>
-          <ActionTooltip label="Next step">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={!nextChapter}
-              aria-label="Next step"
-              onClick={() => nextChapter && onSeek(nextChapter.startTime)}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </ActionTooltip>
-          {onStartPractice && (
-            <ActionTooltip label="Record practice & get rated">
-              <Button type="button" size="sm" onClick={onStartPractice}>
-                <Video className="h-3.5 w-3.5" />
-                Practice
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ActionTooltip label="Previous step">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                disabled={!prevChapter}
+                aria-label="Previous step"
+                onClick={() => prevChapter && onSeek(prevChapter.startTime)}
+                className="h-8 w-8"
+              >
+                <ChevronLeft className="h-4 w-4" />
               </Button>
             </ActionTooltip>
-          )}
+            <ActionTooltip label="Next step">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                disabled={!nextChapter}
+                aria-label="Next step"
+                onClick={() => nextChapter && onSeek(nextChapter.startTime)}
+                className="h-8 w-8"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </ActionTooltip>
+          </div>
         </div>
       </div>
-    </div>
   );
 }
