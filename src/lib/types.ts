@@ -103,6 +103,7 @@ export interface ChatMessage {
   content: string;
   createdAt: string;
   inputMode: "text" | "voice";
+  images?: string[];
   citations?: SupportCitation[];
   followUps?: string[];
 }

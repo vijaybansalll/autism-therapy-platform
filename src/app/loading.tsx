@@ -18,7 +18,7 @@ export default function UserLoading() {
           </div>
         </div>
 
-        {/* Right 30% Chapters Panel Loader */}
+        {/* Right 30% AI Support Panel Loader */}
         <div className="w-full lg:w-[30%]">
           <div className="flex h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-sm">
             <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />

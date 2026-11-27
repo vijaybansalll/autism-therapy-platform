@@ -5,20 +5,25 @@ import { getVideoById } from "@/lib/video-store";
 
 export const runtime = "nodejs";
 
-const supportRequestSchema = z.object({
-  videoId: z.string().min(1),
-  message: z.string().min(1).max(2000),
-  currentTime: z.number().min(0).default(0),
-  history: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string(),
-      })
-    )
-    .max(20)
-    .default([]),
-});
+const supportRequestSchema = z
+  .object({
+    videoId: z.string().min(1),
+    message: z.string().max(2000).default(""),
+    images: z.array(z.string().max(4_000_000)).max(4).default([]),
+    currentTime: z.number().min(0).default(0),
+    history: z
+      .array(
+        z.object({
+          role: z.enum(["user", "assistant"]),
+          content: z.string(),
+        })
+      )
+      .max(20)
+      .default([]),
+  })
+  .refine((data) => data.message.trim().length > 0 || data.images.length > 0, {
+    message: "Provide a message or at least one image",
+  });
 
 export async function POST(request: Request) {
   try {
@@ -39,6 +44,7 @@ export async function POST(request: Request) {
     const result = await generateAiSupportReply({
       video,
       message: parsed.data.message,
+      images: parsed.data.images,
       currentTime: parsed.data.currentTime,
       history: parsed.data.history,
     });

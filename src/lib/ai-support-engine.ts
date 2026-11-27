@@ -4,6 +4,7 @@ import { formatTimestamp } from "./utils";
 interface AiSupportInput {
   video: VideoRecord;
   message: string;
+  images?: string[];
   currentTime: number;
   history: Array<{ role: "user" | "assistant"; content: string }>;
 }
@@ -29,10 +30,37 @@ function parseTimestampMention(text: string): number | null {
 }
 
 function buildDeterministicSupportReply(input: AiSupportInput): AiSupportResult {
-  const { video, message, currentTime } = input;
+  const { video, message, images = [], currentTime } = input;
   const q = message.toLowerCase().trim();
   const chapters = video.chapters;
   const activeChapter = findActiveChapter(chapters, currentTime);
+
+  if (images.length > 0 && !q) {
+    const refChapter = activeChapter ?? chapters[0];
+    const citations: SupportCitation[] = refChapter
+      ? [
+          {
+            timestamp: refChapter.startTime,
+            label: `Step ${refChapter.index}: ${refChapter.title}`,
+            chapterId: refChapter.id,
+          },
+        ]
+      : [];
+    return {
+      reply: refChapter
+        ? `Received ${images.length} ${images.length === 1 ? "image" : "images"} alongside **Step ${refChapter.index}: ${refChapter.title}** (${formatTimestamp(refChapter.startTime)} – ${formatTimestamp(refChapter.endTime)}).\n\n${refChapter.summary}\n\nKey cues to compare:\n${refChapter.keyPoints.map((kp) => `• ${kp}`).join("\n")}`
+        : `Received ${images.length} ${images.length === 1 ? "image" : "images"} for "${video.title}". Ask a specific question about what you want checked.`,
+      voiceSummary: refChapter
+        ? `I received your image for Step ${refChapter.index}, ${refChapter.title}. ${refChapter.summary}`
+        : `I received your image for ${video.title}.`,
+      citations,
+      followUps: [
+        "Explain the current step",
+        "Summarize all steps",
+        "What should I look for here?",
+      ],
+    };
+  }
 
   // Check if user mentioned a specific step or chapter number
   const stepMatch = q.match(/(?:step|chapter|part|breakpoint)\s*#?\s*(\d+)/i);
@@ -263,7 +291,19 @@ export async function generateAiSupportReply(
           },
           {
             role: "user",
-            content: `Video Context:\n${JSON.stringify(contextPayload)}\n\nUser Question: ${input.message}`,
+            content:
+              input.images && input.images.length > 0
+                ? [
+                    {
+                      type: "text",
+                      text: `Video Context:\n${JSON.stringify(contextPayload)}\n\nUser Question: ${input.message || "Please review the attached image(s) in the context of this therapy step."}`,
+                    },
+                    ...input.images.map((url) => ({
+                      type: "image_url",
+                      image_url: { url },
+                    })),
+                  ]
+                : `Video Context:\n${JSON.stringify(contextPayload)}\n\nUser Question: ${input.message}`,
           },
         ],
       }),

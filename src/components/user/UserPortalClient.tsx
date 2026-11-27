@@ -114,7 +114,7 @@ export function UserPortalClient({
     ) ?? selectedVideo.chapters[0];
 
   return (
-    <div className="space-y-5 pb-0">
+    <div className="space-y-5 pb-8">
       {/* Top Controls Bar: Lesson Switcher + Watch / Practice Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {videos.length > 1 ? (
@@ -207,33 +207,33 @@ export function UserPortalClient({
             </AnimatePresence>
           </div>
 
-          {/* Right 30%: Matches Left 70% height; chapters auto-adjust when rating bar appears */}
+          {/* Right 30%: AI Support matches Left 70% height */}
           <div className="w-full lg:relative lg:w-[30%]">
-            <div className="flex flex-col gap-3 lg:absolute lg:inset-0">
-              <div className="min-h-0 flex-1">
-                <ChaptersAccordionPanel
-                  chapters={selectedVideo.chapters}
-                  currentTime={currentTime}
-                  activeChapterId={activeChapter?.id}
-                  chapterRatings={latestPractice?.chapterRatings}
-                  onSeek={handleSeek}
-                />
-              </div>
-              <StepRatingsBar
-                submission={latestPractice}
-                isComparing={isComparing}
+            <div className="h-[620px] lg:absolute lg:inset-0 lg:h-auto">
+              <AiSupportSection
+                video={selectedVideo}
+                currentTime={currentTime}
+                onSeek={handleSeek}
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* AI Chat & Voice Support Section */}
-      <AiSupportSection
-        video={selectedVideo}
-        currentTime={currentTime}
-        onSeek={handleSeek}
-      />
+      {/* Video Steps & Practice Ratings Section */}
+      <section aria-label="Video steps" className="space-y-3">
+        <ChaptersAccordionPanel
+          chapters={selectedVideo.chapters}
+          currentTime={currentTime}
+          activeChapterId={activeChapter?.id}
+          chapterRatings={latestPractice?.chapterRatings}
+          onSeek={handleSeek}
+        />
+        <StepRatingsBar
+          submission={latestPractice}
+          isComparing={isComparing}
+        />
+      </section>
     </div>
   );
 }
