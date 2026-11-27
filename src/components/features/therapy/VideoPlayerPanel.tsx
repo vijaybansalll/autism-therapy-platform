@@ -386,7 +386,7 @@ export function VideoPlayerPanel({
   return (
     <div
       ref={containerRef}
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
     >
       <div className="relative aspect-video w-full bg-slate-950">
         <video
@@ -433,7 +433,7 @@ export function VideoPlayerPanel({
               initial={{ opacity: 1, scale: 1 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.92 }}
-              className="pointer-events-none absolute inset-0 z-20 m-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-indigo-600 shadow-xl"
+              className="pointer-events-none absolute inset-0 z-20 m-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-indigo-600"
             >
               <Loader2 className="h-6 w-6 animate-spin" />
             </motion.div>
@@ -448,7 +448,7 @@ export function VideoPlayerPanel({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18 }}
-              className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-950 shadow-md"
+              className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-950"
             >
               <span className="h-2 w-2 rounded-full bg-indigo-600" />
               <span className="text-indigo-600 tabular-nums">
@@ -472,7 +472,7 @@ export function VideoPlayerPanel({
               exit={{ opacity: 0, scale: 0.9 }}
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.95 }}
-              className="absolute inset-0 m-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950 shadow-xl"
+              className="absolute inset-0 m-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950"
             >
               <Play className="ml-0.5 h-6 w-6 fill-slate-950" />
             </motion.button>
@@ -486,7 +486,7 @@ export function VideoPlayerPanel({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 8 }}
               transition={{ duration: 0.2 }}
-              className="absolute bottom-3 right-3 z-20 w-36 overflow-hidden rounded-xl border-2 border-white/90 bg-slate-900 shadow-2xl sm:w-44"
+              className="absolute bottom-3 right-3 z-20 w-36 overflow-hidden rounded-xl border-2 border-white/90 bg-slate-900 sm:w-44"
             >
               <div className="relative aspect-video w-full">
                 <video
@@ -543,7 +543,7 @@ export function VideoPlayerPanel({
               style={{
                 left: `${Math.min(92, Math.max(8, hoveredPin.percent))}%`,
               }}
-              className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-0.5 text-[11px] font-semibold text-white shadow-md"
+              className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-0.5 text-[11px] font-semibold text-white"
             >
               <span className="text-indigo-300 tabular-nums">
                 {formatTimestamp(hoveredPin.time)}

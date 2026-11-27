@@ -10,7 +10,7 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body className="flex min-h-screen items-center justify-center bg-slate-50 p-6 font-sans text-slate-950">
-        <div className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+        <div className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center">
           <h1 className="text-lg font-semibold">Application Error</h1>
           <p className="text-sm text-slate-500">
             {error.message || "A critical error occurred. Please reload."}

@@ -49,7 +49,7 @@ export function ChaptersAccordionPanel({
   }, [chapters, openValue]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="flex h-full min-h-0 flex-col rounded-2xl border border-slate-200 bg-white">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2">
           <ListVideo className="h-4 w-4 text-indigo-600" />

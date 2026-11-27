@@ -72,7 +72,7 @@ export function PurchaseHistoryClient() {
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-slate-200/90 bg-white shadow-xs"
+          className="rounded-2xl border border-slate-200/90 bg-white"
         >
           <EmptyState
             icon={ReceiptText}
@@ -102,7 +102,7 @@ export function PurchaseHistoryClient() {
                 className={cn(
                   "flex flex-col justify-between gap-4 rounded-2xl border bg-white p-5 transition-colors sm:flex-row sm:items-center",
                   isActive
-                    ? "border-slate-950/20 shadow-xs"
+                    ? "border-slate-950/20"
                     : "border-slate-200/90"
                 )}
               >

@@ -22,7 +22,7 @@ export function StepRatingsBar({ submission, isComparing }: StepRatingsBarProps)
     return (
       <div
         aria-label="Comparing practice video"
-        className="flex shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+        className="flex shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3"
       >
         <Skeleton className="h-6 w-6 shrink-0 rounded-full" />
         <Skeleton className="h-2.5 flex-1 rounded-full" />
@@ -43,7 +43,7 @@ export function StepRatingsBar({ submission, isComparing }: StepRatingsBarProps)
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 360, damping: 28 }}
         aria-label="Overall practice session rating"
-        className="flex shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+        className="flex shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3"
       >
         <motion.span
           initial={{ scale: 0.6, rotate: -10 }}

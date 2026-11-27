@@ -88,7 +88,7 @@ export function TherapyCardSkeletonGrid({ count = 6 }: { count?: number }) {
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={`card-skel-${idx}`}
-          className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs"
+          className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white"
         >
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="space-y-3 p-4 sm:p-5">

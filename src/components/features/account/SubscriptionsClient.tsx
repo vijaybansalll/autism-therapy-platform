@@ -101,7 +101,7 @@ export function SubscriptionsClient({
                         stiffness: 480,
                         damping: 36,
                       }}
-                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/80"
+                      className="absolute inset-0 -z-10 rounded-full bg-white ring-1 ring-slate-200/80"
                     />
                   )}
                   {option.label}
@@ -143,7 +143,6 @@ export function SubscriptionsClient({
               transition={{ duration: 0.2, delay: idx * 0.04 }}
               className={cn(
                 "relative flex flex-col rounded-xl border border-slate-200/90 bg-slate-100/70 p-1",
-                isRecommended && "shadow-sm",
                 isEnrolled && "ring-2 ring-slate-950/20",
               )}>
               {isRecommended && (
@@ -156,7 +155,7 @@ export function SubscriptionsClient({
               )}
 
               {/* Top Header Inner Card */}
-              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white px-6 pb-4 pt-5 shadow-2xs">
+              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white px-6 pb-4 pt-5">
                 {isRecommended && (
                   <>
                     <Badge className="absolute right-3 top-3 z-10 border-0 bg-indigo-600/15 text-indigo-700">
@@ -189,7 +188,7 @@ export function SubscriptionsClient({
               </div>
 
               {/* Bottom Pricing & Features Inner Card */}
-              <div className="mt-1 flex grow flex-col rounded-lg border border-slate-200/80 bg-white px-6 pb-8 pt-5 shadow-2xs">
+              <div className="mt-1 flex grow flex-col rounded-lg border border-slate-200/80 bg-white px-6 pb-8 pt-5">
                 <div>
                   <p className="mt-2 text-4xl font-semibold tracking-tight text-slate-950 tabular-nums">
                     ${price}

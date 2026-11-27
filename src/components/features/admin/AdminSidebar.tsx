@@ -208,7 +208,7 @@ export function AdminSidebar({
   return (
     <>
       <div className="mb-5 lg:hidden">
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white">
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -247,7 +247,7 @@ export function AdminSidebar({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 shadow-md">
+              className="mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5">
               {navContent}
             </motion.aside>
           )}

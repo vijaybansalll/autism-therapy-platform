@@ -400,7 +400,7 @@ export function AdminUploadPanel({
                     : { duration: 2.8, repeat: Infinity, ease: "easeInOut" }
                 }
                 className={cn(
-                  "relative z-10 flex items-center justify-center rounded-2xl border border-slate-200 bg-white text-indigo-600 shadow-xs",
+                  "relative z-10 flex items-center justify-center rounded-2xl border border-slate-200 bg-white text-indigo-600",
                   isHero ? "h-12 w-12" : "h-10 w-10 rounded-xl"
                 )}
               >
@@ -534,7 +534,7 @@ export function AdminUploadPanel({
               </>
             ) : (
               <div className="flex items-center gap-3">
-                <div className="group relative aspect-video w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-950 shadow-xs sm:w-28">
+                <div className="group relative aspect-video w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-950 sm:w-28">
                   {previewUrl ? (
                     <video
                       src={previewUrl}
@@ -557,7 +557,7 @@ export function AdminUploadPanel({
                   )}
 
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/20 opacity-90 transition-opacity group-hover:opacity-0">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-slate-950 shadow-xs">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-slate-950">
                       <Play className="ml-0.5 h-3 w-3 fill-slate-950" />
                     </span>
                   </div>
@@ -855,7 +855,7 @@ export function AdminUploadPanel({
   );
 
   return (
-    <Card className={cn("w-full border-slate-200 bg-white", isHero && "shadow-sm")}>
+    <Card className="w-full border-slate-200 bg-white">
       <CardContent
         className={cn(isHero ? "space-y-5 p-5 sm:p-6" : "space-y-3 p-4")}
       >

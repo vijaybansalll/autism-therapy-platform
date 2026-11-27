@@ -369,7 +369,7 @@ export function AiSupportSection({
 
   return (
     <section aria-labelledby="ai-support-heading" className="h-full min-h-0">
-      <Card className="relative flex h-full min-h-0 flex-col overflow-hidden border-slate-200/90 bg-white shadow-sm">
+      <Card className="relative flex h-full min-h-0 flex-col overflow-hidden border-slate-200/90 bg-white">
         <header className="flex min-h-[46px] shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-2">
           <h2
             id="ai-support-heading"
@@ -543,7 +543,7 @@ export function AiSupportSection({
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
             className={cn(
-              "relative rounded-2xl border bg-slate-50/60 transition-all focus-within:border-slate-400 focus-within:bg-white focus-within:shadow-xs",
+              "relative rounded-2xl border bg-slate-50/60 transition-all focus-within:border-slate-400 focus-within:bg-white",
               isDragging
                 ? "border-indigo-400 bg-indigo-50/40 ring-2 ring-indigo-500/15"
                 : "border-slate-200"
@@ -563,7 +563,7 @@ export function AiSupportSection({
                       type="button"
                       onClick={() => removeAttachedImage(img.id)}
                       aria-label={`Remove ${img.name}`}
-                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-xs transition hover:bg-slate-950 hover:text-white"
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-950 hover:text-white"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -626,7 +626,7 @@ export function AiSupportSection({
                       exit={{ opacity: 0, y: 4, scale: 0.96 }}
                       transition={{ duration: 0.14 }}
                       role="menu"
-                      className="absolute bottom-10 left-0 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+                      className="absolute bottom-10 left-0 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1.5"
                     >
                       <button
                         type="button"

@@ -207,7 +207,7 @@ export function PublishScheduleCalendarModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="schedule-calendar-title"
-            className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
           >
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3.5">
               <div className="flex items-center gap-2.5">

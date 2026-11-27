@@ -72,7 +72,7 @@ export function HelpSupportClient() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7 lg:col-span-7"
+          className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-7 lg:col-span-7"
         >
           <div className="mb-5 space-y-1">
             <h2 className="text-base font-semibold text-slate-950">
@@ -193,7 +193,7 @@ export function HelpSupportClient() {
         </motion.div>
 
         <div className="space-y-4 lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-6">
             <div className="flex items-start gap-3.5">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-900">
                 <Mail className="h-4 w-4" />
@@ -234,7 +234,7 @@ export function HelpSupportClient() {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-6">
             <h2 className="text-sm font-semibold text-slate-950">
               Quick Answers
             </h2>

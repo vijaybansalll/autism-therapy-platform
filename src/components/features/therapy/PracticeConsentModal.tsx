@@ -37,7 +37,7 @@ export function PracticeConsentModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="practice-consent-title"
-            className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
+            className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
           >
             <button
               type="button"

@@ -1000,13 +1000,6 @@ const PILL_CSS = `
   background: linear-gradient(180deg, rgba(255,255,255,0.5), rgba(255,255,255,0.22));
   -webkit-backdrop-filter: blur(6px) saturate(210%) brightness(1.08);
   backdrop-filter: blur(6px) saturate(210%) brightness(1.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.95),
-    inset 0 -12px 18px -12px rgba(255,255,255,0.75),
-    inset 0 8px 14px -10px rgba(0,0,0,0.1),
-    0 0 0 0.5px rgba(0,0,0,0.05),
-    0 10px 28px rgba(0,0,0,0.12),
-    0 2px 5px rgba(0,0,0,0.07);
 }
 .frog-mascot-pill::before {
   content: "";
@@ -1033,13 +1026,6 @@ const PILL_CSS = `
 .dark .frog-mascot-pill {
   color: #fafafa;
   background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05));
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.3),
-    inset 0 -12px 18px -12px rgba(255,255,255,0.2),
-    inset 0 8px 14px -10px rgba(0,0,0,0.4),
-    0 0 0 0.5px rgba(255,255,255,0.06),
-    0 10px 28px rgba(0,0,0,0.5),
-    0 2px 5px rgba(0,0,0,0.3);
 }
 .dark .frog-mascot-pill::before {
   background: linear-gradient(135deg, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.12) 30%, rgba(255,255,255,0.03) 55%, rgba(255,255,255,0.45) 100%);
@@ -1049,11 +1035,6 @@ const PILL_CSS = `
 .dark .frog-mascot-pill {
   color: #fafafa;
   background: linear-gradient(180deg, rgba(48,48,54,0.78), rgba(28,28,32,0.7));
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.12),
-    0 0 0 0.5px rgba(255,255,255,0.08),
-    0 8px 24px rgba(0,0,0,0.45),
-    0 1px 3px rgba(0,0,0,0.3);
 }
 .dark .frog-mascot-pill::before {
   background: linear-gradient(160deg, rgba(255,255,255,0.28), rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.14));

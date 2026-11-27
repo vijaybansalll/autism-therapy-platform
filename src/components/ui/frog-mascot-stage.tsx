@@ -91,7 +91,7 @@ export function FrogMascotStage({
             onClick={() => setFocus(true)}
             aria-label="Focus AI mascot"
             title="Focus view"
-            className="absolute top-0 right-0 z-10 inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white/90 px-2 py-1 text-[11px] font-semibold text-slate-500 shadow-xs transition-colors hover:border-slate-300 hover:text-slate-900"
+            className="absolute top-0 right-0 z-10 inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white/90 px-2 py-1 text-[11px] font-semibold text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-900"
           >
             <Maximize2 className="h-3 w-3" />
             Focus

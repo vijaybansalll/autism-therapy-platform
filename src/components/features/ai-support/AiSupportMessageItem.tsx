@@ -39,7 +39,7 @@ export function AiSupportMessageItem({
               key={`${msg.id}-img-${idx}`}
               src={src}
               alt={`Uploaded attachment ${idx + 1}`}
-              className="h-20 w-20 rounded-xl border border-slate-200 object-cover shadow-xs"
+              className="h-20 w-20 rounded-xl border border-slate-200 object-cover"
             />
           ))}
         </div>

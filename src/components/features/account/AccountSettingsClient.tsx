@@ -81,7 +81,7 @@ export function AccountSettingsClient() {
       {!hydrated ? (
         <div
           aria-label="Loading account settings"
-          className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8"
+          className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-6">
             <div className="flex items-center gap-4">
@@ -108,7 +108,7 @@ export function AccountSettingsClient() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8"
+        className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8"
       >
         <div className="flex flex-col gap-5 border-b border-slate-100 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">

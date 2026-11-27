@@ -11,7 +11,7 @@ export default function AccountSettingsLoading() {
         <Skeleton className="h-7 w-28 rounded-full" />
       </div>
 
-      <div className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+      <div className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8">
         <div className="flex items-center justify-between border-b border-slate-100 pb-6">
           <div className="flex items-center gap-4">
             <Skeleton className="h-20 w-20 rounded-full" />

@@ -42,7 +42,7 @@ export function TherapyCatalog({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2, delay: idx * 0.04 }}
             onClick={() => onSelectTherapy(vid.id)}
-            className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-left shadow-xs transition-all hover:border-slate-300 hover:shadow-md"
+            className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-left transition-all hover:border-slate-300"
           >
             <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
               {vid.posterDataUrl ? (
@@ -65,7 +65,7 @@ export function TherapyCatalog({
                 {formatTimestamp(vid.duration)}
               </span>
 
-              <span className="absolute inset-0 m-auto flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-slate-950 opacity-0 shadow-lg transition-all duration-200 group-hover:scale-105 group-hover:opacity-100">
+              <span className="absolute inset-0 m-auto flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-slate-950 opacity-0 transition-all duration-200 group-hover:scale-105 group-hover:opacity-100">
                 <Play className="ml-0.5 h-4 w-4 fill-slate-950" />
               </span>
             </div>
