@@ -1,5 +1,10 @@
+import { isSupabaseConfigured } from "@/server/db/supabase";
 import { apiError, parseSafeId } from "@/server/http/api-response";
 import { streamMediaFile } from "@/server/http/media-stream";
+import {
+  PRACTICE_BUCKET,
+  streamFromCloudStorage,
+} from "@/server/storage/cloud-storage";
 import {
   getPracticeSubmissionById,
   resolvePracticeFilePath,
@@ -18,6 +23,16 @@ export async function GET(
 
     const submission = await getPracticeSubmissionById(id);
     if (!submission) return apiError("Practice video not found", 404);
+
+    if (isSupabaseConfigured()) {
+      const cloudResponse = await streamFromCloudStorage({
+        request,
+        bucket: PRACTICE_BUCKET,
+        objectPath: submission.storedFileName,
+        fallbackContentType: submission.mimeType || "video/webm",
+      });
+      if (cloudResponse) return cloudResponse;
+    }
 
     return await streamMediaFile({
       request,

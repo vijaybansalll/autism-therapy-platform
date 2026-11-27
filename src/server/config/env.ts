@@ -14,6 +14,9 @@ export interface ServerEnv {
   openAiApiKey: string | undefined;
   openAiModel: string;
   openAiTimeoutMs: number;
+  supabaseUrl: string | undefined;
+  supabasePublishableKey: string | undefined;
+  supabaseServiceRoleKey: string | undefined;
   storageDir: string;
   maxUploadBytes: number;
   maxAudioBytes: number;
@@ -30,6 +33,19 @@ export function getServerEnv(): ServerEnv {
     DEFAULT_MAX_UPLOAD_MB
   );
 
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+    process.env.SUPABASE_URL?.trim() ||
+    undefined;
+
+  const supabasePublishableKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    undefined;
+
+  const supabaseServiceRoleKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || undefined;
+
   return {
     openAiApiKey: process.env.OPENAI_API_KEY?.trim() || undefined,
     openAiModel: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
@@ -37,6 +53,9 @@ export function getServerEnv(): ServerEnv {
       process.env.OPENAI_TIMEOUT_MS,
       DEFAULT_OPENAI_TIMEOUT_MS
     ),
+    supabaseUrl,
+    supabasePublishableKey,
+    supabaseServiceRoleKey,
     storageDir,
     maxUploadBytes: maxUploadMb * 1024 * 1024,
     maxAudioBytes: DEFAULT_MAX_AUDIO_MB * 1024 * 1024,

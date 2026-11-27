@@ -10,7 +10,9 @@ import { apiError } from "@/server/http/api-response";
 import {
   createVideoRecord,
   listVideos,
+  removeUploadedVideoFile,
   saveUploadedVideoFile,
+  saveVideoPosterImage,
 } from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
@@ -75,52 +77,68 @@ export async function POST(request: Request) {
     const title = rawTitle || titleFromFileName(file.name) || "Uploaded Video";
 
     const id = randomUUID().slice(0, 12);
+    const mimeType = file.type || "video/mp4";
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const storedFileName = await saveUploadedVideoFile(id, file.name, bytes);
-
-    const { chapters, analysis, faqs } = await analyzeVideoContent({
-      title,
-      description,
-      category,
-      subscriptionType,
-      targetAge,
-      therapyGoal,
-      fileName: file.name,
-      duration,
-      width,
-      height,
-      sceneSamples,
-    });
-
-    const now = new Date().toISOString();
-    const record: VideoRecord = {
+    const storedFileName = await saveUploadedVideoFile(
       id,
-      title,
-      description,
-      category,
-      subscriptionType,
-      targetAge,
-      therapyGoal,
-      faqs,
-      fileName: file.name,
-      mimeType: file.type || "video/mp4",
-      fileSize: file.size,
-      duration,
-      width,
-      height,
-      storedFileName,
-      posterDataUrl: posterDataUrl ?? chapters[0]?.thumbnailDataUrl,
-      status: "ready",
-      published,
-      createdAt: now,
-      updatedAt: now,
-      analysis,
-      chapters,
-      sceneSamples,
-    };
+      file.name,
+      bytes,
+      mimeType
+    );
 
-    await createVideoRecord(record);
-    return NextResponse.json({ video: record }, { status: 201 });
+    try {
+      const { chapters, analysis, faqs } = await analyzeVideoContent({
+        title,
+        description,
+        category,
+        subscriptionType,
+        targetAge,
+        therapyGoal,
+        fileName: file.name,
+        duration,
+        width,
+        height,
+        sceneSamples,
+      });
+
+      const resolvedPosterUrl = await saveVideoPosterImage(
+        id,
+        posterDataUrl ?? chapters[0]?.thumbnailDataUrl
+      );
+
+      const now = new Date().toISOString();
+      const record: VideoRecord = {
+        id,
+        title,
+        description,
+        category,
+        subscriptionType,
+        targetAge,
+        therapyGoal,
+        faqs,
+        fileName: file.name,
+        mimeType,
+        fileSize: file.size,
+        duration,
+        width,
+        height,
+        storedFileName,
+        posterDataUrl: resolvedPosterUrl,
+        status: "ready",
+        published,
+        createdAt: now,
+        updatedAt: now,
+        analysis,
+        chapters,
+        sceneSamples,
+      };
+
+      await createVideoRecord(record);
+      return NextResponse.json({ video: record }, { status: 201 });
+    } catch (innerError) {
+      await removeUploadedVideoFile(storedFileName, id).catch(() => undefined);
+      throw innerError;
+    }
   } catch (error) {
     console.error("Video upload/analysis error:", error);
     return apiError("Failed to upload and analyze video.", 500);

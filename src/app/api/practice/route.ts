@@ -8,6 +8,8 @@ import { comparePracticeWithLesson } from "@/server/services/practice-comparator
 import {
   createPracticeSubmission,
   listPracticeSubmissions,
+  removePracticeVideoFile,
+  savePracticePosterImage,
   savePracticeVideoFile,
 } from "@/server/storage/practice.store";
 import { getVideoById } from "@/server/storage/videos.store";
@@ -61,38 +63,54 @@ export async function POST(request: Request) {
     const practiceSamples = parseSceneSamplesJson(formData.get("sceneSamples"));
 
     const id = `pr-${randomUUID().slice(0, 10)}`;
+    const mimeType = file.type || "video/webm";
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const storedFileName = await savePracticeVideoFile(id, file.name, bytes);
-
-    const comparison = comparePracticeWithLesson({
-      lesson,
-      practiceDuration: duration,
-      practiceSamples,
-    });
-
-    const now = new Date().toISOString();
-    const submission: PracticeSubmission = {
+    const storedFileName = await savePracticeVideoFile(
       id,
-      videoId: lesson.id,
-      videoTitle: lesson.title,
-      learnerName,
-      notes,
-      fileName: file.name,
-      mimeType: file.type || "video/webm",
-      fileSize: file.size,
-      duration,
-      storedFileName,
-      posterDataUrl,
-      overallRating: comparison.overallRating,
-      overallScore: comparison.overallScore,
-      chapterRatings: comparison.chapterRatings,
-      reviewedByAdmin: false,
-      createdAt: now,
-      updatedAt: now,
-    };
+      file.name,
+      bytes,
+      mimeType
+    );
 
-    await createPracticeSubmission(submission);
-    return NextResponse.json({ submission }, { status: 201 });
+    try {
+      const comparison = comparePracticeWithLesson({
+        lesson,
+        practiceDuration: duration,
+        practiceSamples,
+      });
+
+      const resolvedPosterUrl = await savePracticePosterImage(
+        id,
+        posterDataUrl
+      );
+
+      const now = new Date().toISOString();
+      const submission: PracticeSubmission = {
+        id,
+        videoId: lesson.id,
+        videoTitle: lesson.title,
+        learnerName,
+        notes,
+        fileName: file.name,
+        mimeType,
+        fileSize: file.size,
+        duration,
+        storedFileName,
+        posterDataUrl: resolvedPosterUrl,
+        overallRating: comparison.overallRating,
+        overallScore: comparison.overallScore,
+        chapterRatings: comparison.chapterRatings,
+        reviewedByAdmin: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await createPracticeSubmission(submission);
+      return NextResponse.json({ submission }, { status: 201 });
+    } catch (innerError) {
+      await removePracticeVideoFile(storedFileName, id).catch(() => undefined);
+      throw innerError;
+    }
   } catch (error) {
     console.error("Practice upload/comparison failed:", error);
     return apiError("Failed to save and compare practice video.", 500);

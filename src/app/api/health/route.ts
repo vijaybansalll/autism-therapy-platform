@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import { NextResponse } from "next/server";
 import { getServerEnv } from "@/server/config/env";
+import { checkSupabaseConnection } from "@/server/db/supabase";
 import { getStorageRoot } from "@/server/storage/paths";
 
 export const runtime = "nodejs";
@@ -18,13 +19,19 @@ export async function GET() {
     storageReady = false;
   }
 
+  const supabase = await checkSupabaseConnection();
+  const healthy = storageReady && (!supabase.configured || supabase.ready);
+
   return NextResponse.json(
     {
-      status: storageReady ? "ok" : "degraded",
+      status: healthy ? "ok" : "degraded",
       timestamp: new Date().toISOString(),
       storageReady,
+      supabaseConfigured: supabase.configured,
+      supabaseReady: supabase.ready,
+      ...(supabase.error ? { supabaseError: supabase.error } : {}),
       aiConfigured: Boolean(env.openAiApiKey),
     },
-    { status: storageReady ? 200 : 503 }
+    { status: healthy ? 200 : 503 }
   );
 }
