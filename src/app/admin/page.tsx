@@ -1,8 +1,8 @@
-import { AdminStudioClient } from "@/components/admin/AdminStudioClient";
-import { listSubscriptionPlans } from "@/lib/plans-store";
-import { listPlatformUsers } from "@/lib/platform-users-store";
-import { listPracticeSubmissions } from "@/lib/practice-store";
-import { listVideosForUI } from "@/lib/video-store";
+import { AdminStudioClient } from "@/components/features/admin/AdminStudioClient";
+import { listSubscriptionPlans } from "@/server/storage/plans.store";
+import { listPracticeSubmissions } from "@/server/storage/practice.store";
+import { listPlatformUsers } from "@/server/storage/users.store";
+import { listVideosForUI } from "@/server/storage/videos.store";
 
 export const dynamic = "force-dynamic";
 

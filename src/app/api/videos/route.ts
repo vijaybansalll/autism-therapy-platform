@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import type { SceneSample, SubscriptionTier, VideoRecord } from "@/lib/types";
-import { analyzeVideoContent } from "@/lib/video-analyzer";
+import { ALLOWED_VIDEO_EXTENSIONS } from "@/shared/constants/therapy";
+import type { SubscriptionTier, VideoRecord } from "@/shared/types/domain";
+import { titleFromFileName } from "@/shared/utils/format";
+import { parseSceneSamplesJson } from "@/shared/validation/schemas";
+import { analyzeVideoContent } from "@/server/ai/video-analyzer";
+import { getServerEnv } from "@/server/config/env";
+import { apiError } from "@/server/http/api-response";
 import {
   createVideoRecord,
   listVideos,
   saveUploadedVideoFile,
-} from "@/lib/video-store";
+} from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
 
@@ -18,7 +23,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ videos });
   } catch (error) {
     console.error("Failed to list videos:", error);
-    return NextResponse.json({ error: "Failed to load videos" }, { status: 500 });
+    return apiError("Failed to load videos", 500);
   }
 }
 
@@ -28,58 +33,49 @@ export async function POST(request: Request) {
     const file = formData.get("file");
 
     if (!(file instanceof File)) {
-      return NextResponse.json(
-        { error: "Please attach a valid video file." },
-        { status: 400 }
+      return apiError("Please attach a valid video file.", 400);
+    }
+
+    if (
+      !file.type.startsWith("video/") &&
+      !ALLOWED_VIDEO_EXTENSIONS.test(file.name)
+    ) {
+      return apiError("Unsupported video format.", 400);
+    }
+
+    const { maxUploadBytes } = getServerEnv();
+    if (file.size === 0 || file.size > maxUploadBytes) {
+      return apiError(
+        `Video file must be between 1 byte and ${Math.round(maxUploadBytes / (1024 * 1024))} MB.`,
+        413
       );
     }
 
     const rawTitle = String(formData.get("title") ?? "").trim();
     const description = String(formData.get("description") ?? "").trim();
-    const category = String(formData.get("category") ?? "Therapy & Coaching").trim();
+    const category = String(
+      formData.get("category") ?? "Therapy & Coaching"
+    ).trim();
     const rawSub = String(formData.get("subscriptionType") ?? "basic").trim();
     const subscriptionType: SubscriptionTier =
       rawSub === "intermediate" || rawSub === "advance" || rawSub === "ultra"
         ? rawSub
         : "basic";
     const targetAge = String(formData.get("targetAge") ?? "").trim() || undefined;
-    const therapyGoal = String(formData.get("therapyGoal") ?? "").trim() || undefined;
+    const therapyGoal =
+      String(formData.get("therapyGoal") ?? "").trim() || undefined;
     const duration = Math.max(1, Number(formData.get("duration") ?? 30) || 30);
     const width = Math.max(0, Number(formData.get("width") ?? 1280) || 1280);
     const height = Math.max(0, Number(formData.get("height") ?? 720) || 720);
     const published = String(formData.get("published") ?? "false") === "true";
-    const posterDataUrl = String(formData.get("posterDataUrl") ?? "").trim() || undefined;
+    const posterDataUrl =
+      String(formData.get("posterDataUrl") ?? "").trim() || undefined;
 
-    let sceneSamples: SceneSample[] = [];
-    const rawSamples = formData.get("sceneSamples");
-    if (typeof rawSamples === "string" && rawSamples.trim()) {
-      try {
-        const parsed = JSON.parse(rawSamples);
-        if (Array.isArray(parsed)) {
-          sceneSamples = parsed
-            .filter(
-              (s): s is SceneSample =>
-                typeof s === "object" &&
-                s !== null &&
-                typeof s.timestamp === "number" &&
-                typeof s.deltaScore === "number"
-            )
-            .slice(0, 48);
-        }
-      } catch {
-        sceneSamples = [];
-      }
-    }
-
-    const fallbackTitle = file.name
-      .replace(/\.[^/.]+$/, "")
-      .replace(/[_-]+/g, " ")
-      .trim();
-    const title = rawTitle || fallbackTitle || "Uploaded Video";
+    const sceneSamples = parseSceneSamplesJson(formData.get("sceneSamples"));
+    const title = rawTitle || titleFromFileName(file.name) || "Uploaded Video";
 
     const id = randomUUID().slice(0, 12);
-    const arrayBuffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
+    const bytes = new Uint8Array(await file.arrayBuffer());
     const storedFileName = await saveUploadedVideoFile(id, file.name, bytes);
 
     const { chapters, analysis, faqs } = await analyzeVideoContent({
@@ -127,9 +123,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ video: record }, { status: 201 });
   } catch (error) {
     console.error("Video upload/analysis error:", error);
-    return NextResponse.json(
-      { error: "Failed to upload and analyze video." },
-      { status: 500 }
-    );
+    return apiError("Failed to upload and analyze video.", 500);
   }
 }

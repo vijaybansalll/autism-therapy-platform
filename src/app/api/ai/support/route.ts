@@ -1,45 +1,27 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { generateAiSupportReply } from "@/lib/ai-support-engine";
-import { getVideoById } from "@/lib/video-store";
+import { supportRequestSchema } from "@/shared/validation/schemas";
+import { generateAiSupportReply } from "@/server/ai/support-engine";
+import { apiError, readJsonBody } from "@/server/http/api-response";
+import { getVideoById } from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
 
-const supportRequestSchema = z
-  .object({
-    videoId: z.string().min(1),
-    message: z.string().max(2000).default(""),
-    images: z.array(z.string().max(4_000_000)).max(4).default([]),
-    currentTime: z.number().min(0).default(0),
-    history: z
-      .array(
-        z.object({
-          role: z.enum(["user", "assistant"]),
-          content: z.string(),
-        })
-      )
-      .max(20)
-      .default([]),
-  })
-  .refine((data) => data.message.trim().length > 0 || data.images.length > 0, {
-    message: "Provide a message or at least one image",
-  });
-
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const parsed = supportRequestSchema.safeParse(body);
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = supportRequestSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid AI support request", details: parsed.error.flatten() },
-        { status: 400 }
+      return apiError(
+        "Invalid AI support request",
+        400,
+        parsed.error.flatten()
       );
     }
 
     const video = await getVideoById(parsed.data.videoId);
-    if (!video) {
-      return NextResponse.json({ error: "Video not found" }, { status: 404 });
-    }
+    if (!video) return apiError("Video not found", 404);
 
     const result = await generateAiSupportReply({
       video,
@@ -52,9 +34,6 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("AI support error:", error);
-    return NextResponse.json(
-      { error: "Failed to generate AI support response" },
-      { status: 500 }
-    );
+    return apiError("Failed to generate AI support response", 500);
   }
 }

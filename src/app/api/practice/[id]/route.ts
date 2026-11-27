@@ -1,28 +1,14 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { scoreToRatingTier } from "@/lib/practice-comparator";
+import { scoreToRatingTier } from "@/shared/constants/ratings";
+import { practicePatchSchema } from "@/shared/validation/schemas";
+import { apiError, parseSafeId, readJsonBody } from "@/server/http/api-response";
 import {
   deletePracticeSubmission,
   getPracticeSubmissionById,
   updatePracticeSubmission,
-} from "@/lib/practice-store";
+} from "@/server/storage/practice.store";
 
 export const runtime = "nodejs";
-
-const ratingTierSchema = z.enum(["poor", "average", "good", "excellent"]);
-
-const patchSchema = z.object({
-  adminNote: z.string().max(500).optional(),
-  chapterRatings: z
-    .array(
-      z.object({
-        chapterId: z.string(),
-        rating: ratingTierSchema,
-        feedback: z.string().optional(),
-      })
-    )
-    .optional(),
-});
 
 const TIER_TO_SCORE = {
   poor: 35,
@@ -35,11 +21,12 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parseSafeId(rawId);
+  if (!id) return apiError("Invalid submission ID", 400);
+
   const submission = await getPracticeSubmissionById(id);
-  if (!submission) {
-    return NextResponse.json({ error: "Submission not found" }, { status: 404 });
-  }
+  if (!submission) return apiError("Submission not found", 404);
   return NextResponse.json({ submission });
 }
 
@@ -48,14 +35,16 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
-    const body = await request.json();
-    const parsed = patchSchema.safeParse(body);
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid submission ID", 400);
+
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = practicePatchSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid rating update", details: parsed.error.flatten() },
-        { status: 400 }
-      );
+      return apiError("Invalid rating update", 400, parsed.error.flatten());
     }
 
     const updated = await updatePracticeSubmission(id, (curr) => {
@@ -94,17 +83,11 @@ export async function PATCH(
       };
     });
 
-    if (!updated) {
-      return NextResponse.json({ error: "Submission not found" }, { status: 404 });
-    }
-
+    if (!updated) return apiError("Submission not found", 404);
     return NextResponse.json({ submission: updated });
   } catch (error) {
     console.error("Failed to update practice submission:", error);
-    return NextResponse.json(
-      { error: "Failed to update practice submission" },
-      { status: 500 }
-    );
+    return apiError("Failed to update practice submission", 500);
   }
 }
 
@@ -112,10 +95,11 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parseSafeId(rawId);
+  if (!id) return apiError("Invalid submission ID", 400);
+
   const deleted = await deletePracticeSubmission(id);
-  if (!deleted) {
-    return NextResponse.json({ error: "Submission not found" }, { status: 404 });
-  }
+  if (!deleted) return apiError("Submission not found", 404);
   return NextResponse.json({ ok: true });
 }

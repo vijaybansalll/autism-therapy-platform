@@ -1,5 +1,5 @@
-import { SubscriptionsClient } from "@/components/user/SubscriptionsClient";
-import { listSubscriptionPlans } from "@/lib/plans-store";
+import { SubscriptionsClient } from "@/components/features/account/SubscriptionsClient";
+import { listSubscriptionPlans } from "@/server/storage/plans.store";
 
 export const dynamic = "force-dynamic";
 

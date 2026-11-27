@@ -1,28 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { comparePracticeWithLesson } from "@/lib/practice-comparator";
+import type { PracticeSubmission } from "@/shared/types/domain";
+import { parseSceneSamplesJson } from "@/shared/validation/schemas";
+import { getServerEnv } from "@/server/config/env";
+import { apiError, parseSafeId } from "@/server/http/api-response";
+import { comparePracticeWithLesson } from "@/server/services/practice-comparator";
 import {
   createPracticeSubmission,
   listPracticeSubmissions,
   savePracticeVideoFile,
-} from "@/lib/practice-store";
-import type { PracticeSubmission, SceneSample } from "@/lib/types";
-import { getVideoById } from "@/lib/video-store";
+} from "@/server/storage/practice.store";
+import { getVideoById } from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const videoId = searchParams.get("videoId") || undefined;
+    const rawVideoId = searchParams.get("videoId");
+    const videoId = rawVideoId ? parseSafeId(rawVideoId) ?? undefined : undefined;
     const submissions = await listPracticeSubmissions({ videoId });
     return NextResponse.json({ submissions });
   } catch (error) {
     console.error("Failed to list practice submissions:", error);
-    return NextResponse.json(
-      { error: "Failed to load practice submissions" },
-      { status: 500 }
-    );
+    return apiError("Failed to load practice submissions", 500);
   }
 }
 
@@ -30,7 +31,8 @@ export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const file = formData.get("file");
-    const videoId = String(formData.get("videoId") ?? "").trim();
+    const rawVideoId = String(formData.get("videoId") ?? "").trim();
+    const videoId = parseSafeId(rawVideoId);
     const learnerName =
       String(formData.get("learnerName") ?? "").trim() || "Child Learner";
     const notes = String(formData.get("notes") ?? "").trim();
@@ -39,40 +41,24 @@ export async function POST(request: Request) {
       String(formData.get("posterDataUrl") ?? "").trim() || undefined;
 
     if (!(file instanceof File)) {
-      return NextResponse.json(
-        { error: "Please record or attach a practice video." },
-        { status: 400 }
-      );
+      return apiError("Please record or attach a practice video.", 400);
+    }
+
+    const { maxUploadBytes } = getServerEnv();
+    if (file.size === 0 || file.size > maxUploadBytes) {
+      return apiError("Practice video size is out of allowed limits.", 413);
+    }
+
+    if (!videoId) {
+      return apiError("Invalid therapy lesson identifier.", 400);
     }
 
     const lesson = await getVideoById(videoId);
     if (!lesson) {
-      return NextResponse.json(
-        { error: "Selected therapy lesson was not found." },
-        { status: 404 }
-      );
+      return apiError("Selected therapy lesson was not found.", 404);
     }
 
-    let practiceSamples: SceneSample[] = [];
-    const rawSamples = formData.get("sceneSamples");
-    if (typeof rawSamples === "string" && rawSamples.trim()) {
-      try {
-        const parsed = JSON.parse(rawSamples);
-        if (Array.isArray(parsed)) {
-          practiceSamples = parsed
-            .filter(
-              (s): s is SceneSample =>
-                typeof s === "object" &&
-                s !== null &&
-                typeof s.timestamp === "number" &&
-                typeof s.deltaScore === "number"
-            )
-            .slice(0, 48);
-        }
-      } catch {
-        practiceSamples = [];
-      }
-    }
+    const practiceSamples = parseSceneSamplesJson(formData.get("sceneSamples"));
 
     const id = `pr-${randomUUID().slice(0, 10)}`;
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -109,9 +95,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ submission }, { status: 201 });
   } catch (error) {
     console.error("Practice upload/comparison failed:", error);
-    return NextResponse.json(
-      { error: "Failed to save and compare practice video." },
-      { status: 500 }
-    );
+    return apiError("Failed to save and compare practice video.", 500);
   }
 }

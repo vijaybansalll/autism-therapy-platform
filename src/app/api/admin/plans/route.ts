@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { planPatchSchema } from "@/shared/validation/schemas";
+import { apiError, readJsonBody } from "@/server/http/api-response";
 import {
   listSubscriptionPlans,
   updateSubscriptionPlanPricing,
-} from "@/lib/plans-store";
+} from "@/server/storage/plans.store";
 
 export const runtime = "nodejs";
-
-const patchPlanSchema = z.object({
-  id: z.enum(["basic", "intermediate", "advance", "ultra"]),
-  monthlyPrice: z.number().min(0).max(99999).optional(),
-  annualPrice: z.number().min(0).max(99999).optional(),
-});
 
 export async function GET() {
   const plans = await listSubscriptionPlans();
@@ -20,13 +15,12 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json();
-    const parsed = patchPlanSchema.safeParse(body);
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = planPatchSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid plan pricing payload" },
-        { status: 400 }
-      );
+      return apiError("Invalid plan pricing payload", 400);
     }
 
     const result = await updateSubscriptionPlanPricing(parsed.data.id, {
@@ -34,16 +28,10 @@ export async function PATCH(request: Request) {
       annualPrice: parsed.data.annualPrice,
     });
 
-    if (!result) {
-      return NextResponse.json({ error: "Plan not found" }, { status: 404 });
-    }
-
+    if (!result) return apiError("Plan not found", 404);
     return NextResponse.json({ plan: result.updated, plans: result.plans });
   } catch (error) {
     console.error("Failed to update plan pricing:", error);
-    return NextResponse.json(
-      { error: "Failed to update plan pricing" },
-      { status: 500 }
-    );
+    return apiError("Failed to update plan pricing", 500);
   }
 }

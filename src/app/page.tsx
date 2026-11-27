@@ -1,11 +1,11 @@
-import { UserPortalClient } from "@/components/user/UserPortalClient";
-import { listPracticeSubmissions } from "@/lib/practice-store";
-import { listVideosForUI } from "@/lib/video-store";
+import { UserPortalClient } from "@/components/features/therapy/UserPortalClient";
+import { listPracticeSubmissions } from "@/server/storage/practice.store";
+import { listVideosForUI } from "@/server/storage/videos.store";
 
 export const dynamic = "force-dynamic";
 
 export default async function UserHomePage(props: {
-  searchParams: Promise<{ video?: string; tab?: string }>;
+  searchParams: Promise<{ video?: string }>;
 }) {
   const searchParams = await props.searchParams;
   const [videos, submissions] = await Promise.all([
@@ -13,13 +13,10 @@ export default async function UserHomePage(props: {
     listPracticeSubmissions(),
   ]);
 
-  const initialTab = searchParams.tab === "practice" ? "practice" : "watch";
-
   return (
     <UserPortalClient
       initialVideos={videos}
       initialVideoId={searchParams.video}
-      initialTab={initialTab}
       initialSubmissions={submissions}
     />
   );

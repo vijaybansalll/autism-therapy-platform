@@ -1,23 +1,12 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { createUserSchema } from "@/shared/validation/schemas";
+import { apiError, readJsonBody } from "@/server/http/api-response";
 import {
   createPlatformUser,
   listPlatformUsers,
-} from "@/lib/platform-users-store";
+} from "@/server/storage/users.store";
 
 export const runtime = "nodejs";
-
-const createSchema = z.object({
-  name: z.string().min(1).max(120),
-  email: z.string().email(),
-  avatarUrl: z.string().max(1_500_000).optional(),
-  role: z.string().max(120).optional(),
-  childName: z.string().max(120).optional(),
-  childAge: z.string().max(60).optional(),
-  subscriptionPlan: z
-    .enum(["basic", "intermediate", "advance", "ultra"])
-    .optional(),
-});
 
 export async function GET() {
   try {
@@ -25,30 +14,23 @@ export async function GET() {
     return NextResponse.json({ users });
   } catch (error) {
     console.error("Failed to list platform users:", error);
-    return NextResponse.json(
-      { error: "Failed to load platform users" },
-      { status: 500 }
-    );
+    return apiError("Failed to load platform users", 500);
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const parsed = createSchema.safeParse(body);
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = createUserSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid user details", details: parsed.error.flatten() },
-        { status: 400 }
-      );
+      return apiError("Invalid user details", 400, parsed.error.flatten());
     }
     const user = await createPlatformUser(parsed.data);
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {
     console.error("Failed to create platform user:", error);
-    return NextResponse.json(
-      { error: "Failed to create platform user" },
-      { status: 500 }
-    );
+    return apiError("Failed to create platform user", 500);
   }
 }

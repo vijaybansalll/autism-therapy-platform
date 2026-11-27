@@ -1,65 +1,25 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { analyzeVideoContent } from "@/lib/video-analyzer";
+import { videoPatchSchema } from "@/shared/validation/schemas";
+import { analyzeVideoContent } from "@/server/ai/video-analyzer";
+import { apiError, parseSafeId, readJsonBody } from "@/server/http/api-response";
 import {
   deleteVideoRecord,
   getVideoById,
   updateVideoRecord,
-} from "@/lib/video-store";
+} from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
-
-const breakpointSchema = z.object({
-  id: z.string(),
-  timestamp: z.number().min(0),
-  label: z.string().min(1),
-  note: z.string(),
-});
-
-const chapterSchema = z.object({
-  id: z.string(),
-  index: z.number().int().min(1),
-  title: z.string().min(1),
-  summary: z.string(),
-  startTime: z.number().min(0),
-  endTime: z.number().min(0),
-  keyPoints: z.array(z.string()),
-  breakpoints: z.array(breakpointSchema),
-  sceneScore: z.number().min(0).max(1),
-  thumbnailDataUrl: z.string().optional(),
-});
-
-const faqSchema = z.object({
-  id: z.string(),
-  question: z.string().min(1),
-  answer: z.string().min(1),
-});
-
-const patchSchema = z.object({
-  title: z.string().min(1).optional(),
-  description: z.string().optional(),
-  category: z.string().optional(),
-  subscriptionType: z
-    .enum(["basic", "intermediate", "advance", "ultra"])
-    .optional(),
-  targetAge: z.string().optional(),
-  therapyGoal: z.string().optional(),
-  faqs: z.array(faqSchema).optional(),
-  published: z.boolean().optional(),
-  scheduledPublishAt: z.string().nullable().optional(),
-  chapters: z.array(chapterSchema).optional(),
-  action: z.enum(["reanalyze"]).optional(),
-});
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parseSafeId(rawId);
+  if (!id) return apiError("Invalid video ID", 400);
+
   const video = await getVideoById(id);
-  if (!video) {
-    return NextResponse.json({ error: "Video not found" }, { status: 404 });
-  }
+  if (!video) return apiError("Video not found", 404);
   return NextResponse.json({ video });
 }
 
@@ -68,20 +28,20 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
-    const body = await request.json();
-    const parsed = patchSchema.safeParse(body);
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid video ID", 400);
+
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = videoPatchSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid update payload", details: parsed.error.flatten() },
-        { status: 400 }
-      );
+      return apiError("Invalid update payload", 400, parsed.error.flatten());
     }
 
     const existing = await getVideoById(id);
-    if (!existing) {
-      return NextResponse.json({ error: "Video not found" }, { status: 404 });
-    }
+    if (!existing) return apiError("Video not found", 404);
 
     const data = parsed.data;
     let nextChapters = data.chapters ?? existing.chapters;
@@ -147,7 +107,7 @@ export async function PATCH(
     return NextResponse.json({ video: updated });
   } catch (error) {
     console.error("Failed to update video:", error);
-    return NextResponse.json({ error: "Failed to update video" }, { status: 500 });
+    return apiError("Failed to update video", 500);
   }
 }
 
@@ -155,10 +115,11 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parseSafeId(rawId);
+  if (!id) return apiError("Invalid video ID", 400);
+
   const deleted = await deleteVideoRecord(id);
-  if (!deleted) {
-    return NextResponse.json({ error: "Video not found" }, { status: 404 });
-  }
+  if (!deleted) return apiError("Video not found", 404);
   return NextResponse.json({ ok: true });
 }

@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { AppMain } from "@/components/AppMain";
-import { TopNav } from "@/components/TopNav";
+import { AppMain } from "@/components/layout/AppMain";
+import { TopNav } from "@/components/layout/TopNav";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Autism — Video Chapters & AI Voice Support",
+  title: {
+    default: "Autism — Guided Therapy Videos & AI Support",
+    template: "%s | Autism",
+  },
   description:
-    "Upload videos in Admin Studio, auto-generate chapters and breakpoints, and explore them on the User Side with a 70:30 layout and AI Chat & Voice Support.",
+    "Guided autism therapy video lessons with chapter breakpoints, live webcam practice alignment, and AI chat & voice support.",
 };
 
 export default function RootLayout({

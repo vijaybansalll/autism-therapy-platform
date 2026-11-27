@@ -1,51 +1,28 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import type { LivePracticeAnalysis } from "@/lib/types";
-import { formatTimestamp } from "@/lib/utils";
-import { getVideoById } from "@/lib/video-store";
+import type { LivePracticeAnalysis } from "@/shared/types/domain";
+import { formatTimestamp } from "@/shared/utils/format";
+import { practiceSessionSchema } from "@/shared/validation/schemas";
+import {
+  requestOpenAiJson,
+  type OpenAiContentPart,
+} from "@/server/ai/openai-client";
+import { apiError, readJsonBody } from "@/server/http/api-response";
+import { getVideoById } from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
 
-const mismatchSchema = z.object({
-  id: z.string(),
-  timestamp: z.number(),
-  chapterIndex: z.number(),
-  chapterTitle: z.string(),
-  alignmentScore: z.number(),
-  issue: z.string(),
-  suggestion: z.string(),
-  webcamSnapshot: z.string(),
-  videoSnapshot: z.string().optional(),
-});
-
-const requestSchema = z.object({
-  analysis: z.object({
-    sessionId: z.string(),
-    videoId: z.string(),
-    videoTitle: z.string(),
-    completedAt: z.string(),
-    sampleCount: z.number(),
-    overallScore: z.number(),
-    overallRating: z.enum(["poor", "average", "good", "excellent"]),
-    summary: z.string(),
-    mismatches: z.array(mismatchSchema).max(6),
-  }),
-});
-
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const parsed = requestSchema.safeParse(body);
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = practiceSessionSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid practice session payload" },
-        { status: 400 }
-      );
+      return apiError("Invalid practice session payload", 400);
     }
 
     const baseAnalysis: LivePracticeAnalysis = parsed.data.analysis;
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
-    if (!apiKey || baseAnalysis.mismatches.length === 0) {
+    if (baseAnalysis.mismatches.length === 0) {
       return NextResponse.json({ analysis: baseAnalysis });
     }
 
@@ -54,10 +31,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ analysis: baseAnalysis });
     }
 
-    const contentParts: Array<
-      | { type: "text"; text: string }
-      | { type: "image_url"; image_url: { url: string } }
-    > = [
+    const contentParts: OpenAiContentPart[] = [
       {
         type: "text",
         text: `Compare the learner's webcam practice snapshots against the therapy video "${video.title}".
@@ -95,43 +69,24 @@ Return strict JSON: { "summary": string, "items": [{ "index": number, "issue": s
       }
     }
 
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        temperature: 0.3,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are an encouraging autism therapy coach reviewing webcam practice snapshots vs. therapy lesson frames. Be clear, specific, and supportive.",
-          },
-          { role: "user", content: contentParts },
-        ],
-      }),
-    });
-
-    if (!res.ok) {
-      return NextResponse.json({ analysis: baseAnalysis });
-    }
-
-    const json = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const raw = json.choices?.[0]?.message?.content;
-    if (!raw) {
-      return NextResponse.json({ analysis: baseAnalysis });
-    }
-
-    const aiData = JSON.parse(raw) as {
+    const aiData = await requestOpenAiJson<{
       summary?: string;
       items?: Array<{ index?: number; issue?: string; suggestion?: string }>;
-    };
+    }>({
+      temperature: 0.3,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are an encouraging autism therapy coach reviewing webcam practice snapshots vs. therapy lesson frames. Be clear, specific, and supportive.",
+        },
+        { role: "user", content: contentParts },
+      ],
+    });
+
+    if (!aiData) {
+      return NextResponse.json({ analysis: baseAnalysis });
+    }
 
     const enrichedMismatches = baseAnalysis.mismatches.map((m, idx) => {
       const match = aiData.items?.find((it) => it.index === idx + 1);
@@ -149,10 +104,8 @@ Return strict JSON: { "summary": string, "items": [{ "index": number, "issue": s
         mismatches: enrichedMismatches,
       },
     });
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to review practice session" },
-      { status: 500 }
-    );
+  } catch (error) {
+    console.error("Practice session analysis failed:", error);
+    return apiError("Failed to review practice session", 500);
   }
 }

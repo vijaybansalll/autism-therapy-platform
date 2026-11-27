@@ -1,37 +1,28 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { updateUserSchema } from "@/shared/validation/schemas";
+import { apiError, parseSafeId, readJsonBody } from "@/server/http/api-response";
 import {
   deletePlatformUser,
   updatePlatformUser,
-} from "@/lib/platform-users-store";
+} from "@/server/storage/users.store";
 
 export const runtime = "nodejs";
-
-const patchSchema = z.object({
-  name: z.string().min(1).max(120).optional(),
-  email: z.string().email().optional(),
-  role: z.string().max(120).optional(),
-  childName: z.string().max(120).optional(),
-  childAge: z.string().max(60).optional(),
-  subscriptionPlan: z
-    .enum(["basic", "intermediate", "advance", "ultra"])
-    .optional(),
-  status: z.enum(["active", "suspended"]).optional(),
-});
 
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
-    const body = await request.json();
-    const parsed = patchSchema.safeParse(body);
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid user ID", 400);
+
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = updateUserSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid user update", details: parsed.error.flatten() },
-        { status: 400 }
-      );
+      return apiError("Invalid user update", 400, parsed.error.flatten());
     }
 
     const d = parsed.data;
@@ -46,16 +37,11 @@ export async function PATCH(
       status: d.status ?? curr.status,
     }));
 
-    if (!updated) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
+    if (!updated) return apiError("User not found", 404);
     return NextResponse.json({ user: updated });
   } catch (error) {
     console.error("Failed to update user:", error);
-    return NextResponse.json(
-      { error: "Failed to update user" },
-      { status: 500 }
-    );
+    return apiError("Failed to update user", 500);
   }
 }
 
@@ -63,10 +49,11 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = parseSafeId(rawId);
+  if (!id) return apiError("Invalid user ID", 400);
+
   const ok = await deletePlatformUser(id);
-  if (!ok) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
-  }
+  if (!ok) return apiError("User not found", 404);
   return NextResponse.json({ ok: true });
 }
