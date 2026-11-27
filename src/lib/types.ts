@@ -97,6 +97,30 @@ export interface SupportCitation {
   chapterId: string;
 }
 
+export interface PracticeMismatchItem {
+  id: string;
+  timestamp: number;
+  chapterIndex: number;
+  chapterTitle: string;
+  alignmentScore: number;
+  issue: string;
+  suggestion: string;
+  webcamSnapshot: string;
+  videoSnapshot?: string;
+}
+
+export interface LivePracticeAnalysis {
+  sessionId: string;
+  videoId: string;
+  videoTitle: string;
+  completedAt: string;
+  sampleCount: number;
+  overallScore: number;
+  overallRating: RatingTier;
+  summary: string;
+  mismatches: PracticeMismatchItem[];
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -106,4 +130,5 @@ export interface ChatMessage {
   images?: string[];
   citations?: SupportCitation[];
   followUps?: string[];
+  practiceAnalysis?: LivePracticeAnalysis;
 }

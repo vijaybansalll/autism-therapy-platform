@@ -19,7 +19,11 @@ import { VideoPlayerPanel } from "@/components/user/VideoPlayerPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { PracticeSubmission, VideoRecord } from "@/lib/types";
+import type {
+  LivePracticeAnalysis,
+  PracticeSubmission,
+  VideoRecord,
+} from "@/lib/types";
 import { cn, formatTimestamp } from "@/lib/utils";
 
 interface UserPortalClientProps {
@@ -60,6 +64,9 @@ export function UserPortalClient({
     time: number;
     nonce: number;
   } | null>(null);
+  const [livePracticeAnalysis, setLivePracticeAnalysis] =
+    React.useState<LivePracticeAnalysis | null>(null);
+  const [isAnalyzingPractice, setIsAnalyzingPractice] = React.useState(false);
 
   const selectedVideo = videos.find((v) => v.id === selectedId) ?? videos[0];
   const latestPractice = selectedVideo
@@ -70,6 +77,7 @@ export function UserPortalClient({
     setSelectedId(id);
     setCurrentTime(0);
     setSeekRequest(null);
+    setLivePracticeAnalysis(null);
   };
 
   const handleSeek = React.useCallback((timestamp: number) => {
@@ -175,9 +183,9 @@ export function UserPortalClient({
 
       {/* Single-Page Tabbed Lessons Section in 70:30 Layout */}
       <section aria-label="Therapy lesson and practice">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
-          {/* Left 70% */}
-          <div className="w-full lg:w-[70%]">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+          {/* Left 70% Column: Video/Practice + Video Steps (scrolls while AI Support stays sticky) */}
+          <div className="w-full space-y-5 lg:w-[70%]">
             <AnimatePresence mode="wait" initial={false}>
               {activeTab === "watch" ? (
                 <motion.div
@@ -195,6 +203,8 @@ export function UserPortalClient({
                     onTimeUpdate={setCurrentTime}
                     onSeek={handleSeek}
                     onStartPractice={() => setActiveTab("practice")}
+                    onPracticeSessionComplete={setLivePracticeAnalysis}
+                    onPracticeAnalyzingChange={setIsAnalyzingPractice}
                   />
                 </motion.div>
               ) : (
@@ -213,34 +223,36 @@ export function UserPortalClient({
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {/* Video Steps & Practice Ratings inside the 70% Video Column */}
+            <div aria-label="Video steps" className="space-y-3">
+              <ChaptersAccordionPanel
+                chapters={selectedVideo.chapters}
+                currentTime={currentTime}
+                activeChapterId={activeChapter?.id}
+                chapterRatings={latestPractice?.chapterRatings}
+                onSeek={handleSeek}
+              />
+              <StepRatingsBar
+                submission={latestPractice}
+                isComparing={isComparing}
+              />
+            </div>
           </div>
 
-          {/* Right 30%: AI Support matches Left 70% height */}
-          <div className="w-full lg:relative lg:w-[30%]">
-            <div className="h-[620px] lg:absolute lg:inset-0 lg:h-auto">
+          {/* Right 30% Column: Sticky AI Support */}
+          <div className="w-full lg:sticky lg:top-[4.5rem] lg:w-[30%]">
+            <div className="h-[620px] lg:h-[calc(100dvh-5.5rem)]">
               <AiSupportSection
                 video={selectedVideo}
                 currentTime={currentTime}
                 onSeek={handleSeek}
+                practiceAnalysis={livePracticeAnalysis}
+                isAnalyzingPractice={isAnalyzingPractice}
               />
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Video Steps & Practice Ratings Section */}
-      <section aria-label="Video steps" className="space-y-3">
-        <ChaptersAccordionPanel
-          chapters={selectedVideo.chapters}
-          currentTime={currentTime}
-          activeChapterId={activeChapter?.id}
-          chapterRatings={latestPractice?.chapterRatings}
-          onSeek={handleSeek}
-        />
-        <StepRatingsBar
-          submission={latestPractice}
-          isComparing={isComparing}
-        />
       </section>
     </div>
   );

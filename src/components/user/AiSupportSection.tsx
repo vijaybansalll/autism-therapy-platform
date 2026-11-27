@@ -17,13 +17,24 @@ import { Card } from "@/components/ui/card";
 import type { FrogMascotState } from "@/components/ui/ai-bot";
 import FrogMascotDemo from "@/components/ui/demo";
 import { Textarea } from "@/components/ui/textarea";
-import type { ChatMessage, SupportCitation, VideoRecord } from "@/lib/types";
+import type {
+  ChatMessage,
+  LivePracticeAnalysis,
+  SupportCitation,
+  VideoRecord,
+} from "@/lib/types";
+import {
+  formatRatingLabel,
+  getRatingBadgeClasses,
+} from "@/lib/rating-ui";
 import { cn, formatTimestamp } from "@/lib/utils";
 
 interface AiSupportSectionProps {
   video: VideoRecord;
   currentTime: number;
   onSeek: (timestamp: number) => void;
+  practiceAnalysis?: LivePracticeAnalysis | null;
+  isAnalyzingPractice?: boolean;
 }
 
 type VoiceStatus = "idle" | "listening" | "thinking" | "speaking";
@@ -115,6 +126,8 @@ export function AiSupportSection({
   video,
   currentTime,
   onSeek,
+  practiceAnalysis,
+  isAnalyzingPractice = false,
 }: AiSupportSectionProps) {
   const [input, setInput] = React.useState("");
   const [attachedImages, setAttachedImages] = React.useState<AttachedImage[]>(
@@ -144,16 +157,43 @@ export function AiSupportSection({
   const audioChunksRef = React.useRef<BlobPart[]>([]);
   const latestTranscriptRef = React.useRef<string>("");
   const isStoppingRef = React.useRef(false);
+  const lastSessionIdRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     setMessages([buildWelcomeMessage(video)]);
+    lastSessionIdRef.current = null;
   }, [video.id, video.title, video.chapters]);
+
+  React.useEffect(() => {
+    if (!practiceAnalysis) return;
+    if (lastSessionIdRef.current === practiceAnalysis.sessionId) return;
+    lastSessionIdRef.current = practiceAnalysis.sessionId;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `pa-${practiceAnalysis.sessionId}`,
+        role: "assistant",
+        inputMode: "text",
+        createdAt: practiceAnalysis.completedAt,
+        content: practiceAnalysis.summary,
+        practiceAnalysis,
+        followUps:
+          practiceAnalysis.mismatches.length > 0
+            ? [
+                `How can I improve Step ${practiceAnalysis.mismatches[0].chapterIndex}?`,
+                "Summarize the key focus cues",
+              ]
+            : ["Summarize all steps", "What should I practice next?"],
+      },
+    ]);
+  }, [practiceAnalysis]);
 
   React.useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages, isLoading]);
+  }, [messages, isLoading, isAnalyzingPractice]);
 
   React.useEffect(() => {
     if (!plusMenuOpen) return;
@@ -601,7 +641,7 @@ export function AiSupportSection({
   const mascotState: FrogMascotState =
     voiceStatus === "listening"
       ? "working"
-      : isLoading || voiceStatus === "thinking"
+      : isLoading || isAnalyzingPractice || voiceStatus === "thinking"
         ? "thinking"
         : voiceStatus === "speaking"
           ? "done"
@@ -688,6 +728,95 @@ export function AiSupportSection({
                         {msg.content.replace(/\*\*/g, "")}
                       </div>
 
+                      {!isUser && msg.practiceAnalysis && (
+                        <div className="mt-3 space-y-2.5 border-t border-slate-200/80 pt-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                              Practice Analysis
+                            </span>
+                            <span
+                              className={cn(
+                                "rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                                getRatingBadgeClasses(
+                                  msg.practiceAnalysis.overallRating
+                                )
+                              )}
+                            >
+                              {msg.practiceAnalysis.overallScore}% ·{" "}
+                              {formatRatingLabel(
+                                msg.practiceAnalysis.overallRating
+                              )}
+                            </span>
+                          </div>
+
+                          {msg.practiceAnalysis.mismatches.length > 0 && (
+                            <div className="space-y-2">
+                              {msg.practiceAnalysis.mismatches.map((m) => (
+                                <div
+                                  key={m.id}
+                                  className="space-y-2 rounded-xl border border-slate-200 bg-white p-2.5"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => onSeek(m.timestamp)}
+                                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 cursor-pointer tabular-nums"
+                                    >
+                                      {formatTimestamp(m.timestamp)} · Step{" "}
+                                      {m.chapterIndex}
+                                    </button>
+                                    <span className="text-[11px] font-semibold text-amber-700 tabular-nums">
+                                      {m.alignmentScore}% match
+                                    </span>
+                                  </div>
+
+                                  <p className="text-xs font-medium text-slate-800">
+                                    {m.issue}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">
+                                    Tip: {m.suggestion}
+                                  </p>
+
+                                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => onSeek(m.timestamp)}
+                                      className="group overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left cursor-pointer"
+                                    >
+                                      <img
+                                        src={m.webcamSnapshot}
+                                        alt={`Webcam practice at ${formatTimestamp(m.timestamp)}`}
+                                        className="aspect-video w-full object-cover transition-transform group-hover:scale-105"
+                                      />
+                                      <div className="px-1.5 py-1 text-[10px] font-semibold text-slate-600">
+                                        Your Practice
+                                      </div>
+                                    </button>
+
+                                    {m.videoSnapshot && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onSeek(m.timestamp)}
+                                        className="group overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left cursor-pointer"
+                                      >
+                                        <img
+                                          src={m.videoSnapshot}
+                                          alt={`Therapy video at ${formatTimestamp(m.timestamp)}`}
+                                          className="aspect-video w-full object-cover transition-transform group-hover:scale-105"
+                                        />
+                                        <div className="px-1.5 py-1 text-[10px] font-semibold text-slate-600">
+                                          Video ({formatTimestamp(m.timestamp)})
+                                        </div>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       {!isUser && msg.citations && msg.citations.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200/70 pt-2">
                           {msg.citations.map((c, idx) => (
@@ -723,12 +852,17 @@ export function AiSupportSection({
               );
             })}
 
-            {isLoading && (
+            {(isLoading || isAnalyzingPractice) && (
               <div className="flex items-start">
-                <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.2s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.1s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
+                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-600">
+                  {isAnalyzingPractice && (
+                    <span>Analyzing practice session</span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.2s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.1s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
+                  </span>
                 </div>
               </div>
             )}
