@@ -136,22 +136,28 @@ export const practiceSessionSchema = z.object({
     sampleCount: z.number().int().min(0),
     overallScore: z.number().min(0).max(100),
     overallRating: ratingTierSchema,
-    summary: z.string().max(2000),
+    summary: z.string().max(2500),
+    improvementPoints: z.array(z.string().max(500)).max(8).optional(),
     mismatches: z
       .array(
         z.object({
           id: z.string().min(1),
+          breakpointId: z.string().max(80).optional(),
+          breakpointLabel: z.string().max(160).optional(),
           timestamp: z.number().min(0),
           chapterIndex: z.number().int().min(1),
           chapterTitle: z.string(),
           alignmentScore: z.number().min(0).max(100),
+          videoMovement: z.number().min(0).max(100).optional(),
+          webcamMovement: z.number().min(0).max(100).optional(),
           issue: z.string(),
           suggestion: z.string(),
+          improvementPoints: z.array(z.string().max(500)).max(6).optional(),
           webcamSnapshot: z.string(),
           videoSnapshot: z.string().optional(),
         })
       )
-      .max(6),
+      .max(10),
   }),
 });
 

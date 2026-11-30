@@ -5,9 +5,17 @@ import type {
   SubscriptionTier,
   TherapyFaq,
   VideoAnalysis,
+  VideoCaptionCue,
 } from "@/shared/types/domain";
 import { formatTimestamp, titleFromFileName } from "@/shared/utils/format";
+import {
+  isGeminiConfigured,
+  parseDataUrlToInlineImage,
+  requestGeminiJson,
+  type GeminiInlineContent,
+} from "@/server/ai/gemini-client";
 import { requestOpenAiJson } from "@/server/ai/openai-client";
+import { retrieveRelevantKnowledge } from "@/server/ai/rag-engine";
 
 interface AnalyzeInput {
   title: string;
@@ -278,6 +286,8 @@ export function buildDeterministicVideoAnalysis(input: AnalyzeInput): {
     (s) => s.deltaScore >= 0.14
   ).length;
 
+  const captions = buildFallbackCaptions(chapters, safeDuration);
+
   const analysis: VideoAnalysis = {
     overview:
       input.description.trim() ||
@@ -288,6 +298,7 @@ export function buildDeterministicVideoAnalysis(input: AnalyzeInput): {
     sceneChangesDetected: Math.max(sceneChangesDetected, chapters.length - 1),
     analysisMethod: "scene-telemetry-engine",
     analyzedAt: new Date().toISOString(),
+    captions,
   };
 
   const tierLabel = (input.subscriptionType ?? "basic").replace(/^[a-z]/, (c) =>
@@ -301,15 +312,17 @@ export function buildDeterministicVideoAnalysis(input: AnalyzeInput): {
   const firstStep = chapters[0];
   const midStep = chapters[Math.min(1, chapters.length - 1)];
 
+  const lastStep = chapters[chapters.length - 1];
+
   const faqs: TherapyFaq[] = [
     {
       id: "faq-1",
-      question: `What is the main goal of "${topicLabel}"?`,
+      question: `What is the main therapy goal of "${topicLabel}"?`,
       answer: `${input.description.trim() || `This ${input.category} session focuses on ${goalText}.`} It is designed for ${ageText} and structured across ${chapters.length} guided steps (${formatTimestamp(input.duration)} total).`,
     },
     {
       id: "faq-2",
-      question: `How should a parent or caregiver prepare before starting Step 1?`,
+      question: "How should a parent or caregiver prepare before starting Step 1?",
       answer: firstStep
         ? `Begin at ${formatTimestamp(firstStep.startTime)} (${firstStep.title}): ${firstStep.summary} ${firstStep.keyPoints.join(". ")}.`
         : "Prepare a quiet, low-distraction space and keep visual cues visible at eye level.",
@@ -327,9 +340,335 @@ export function buildDeterministicVideoAnalysis(input: AnalyzeInput): {
       question: `Which subscription plan includes "${topicLabel}" and how often should we practice?`,
       answer: `This therapy is included on the ${tierLabel} plan and above. Practicing 1–2 short sessions daily alongside the live practice webcam helps reinforce consistency.`,
     },
+    {
+      id: "faq-5",
+      question: `What key video breakpoints should I watch closely in "${topicLabel}"?`,
+      answer: `Follow the ${analysis.totalBreakpoints} marked breakpoints across ${chapters.length} steps—starting with ${firstStep ? `${firstStep.title} (${formatTimestamp(firstStep.startTime)})` : "Step 1"} through ${lastStep ? `${lastStep.title} (${formatTimestamp(lastStep.startTime)})` : "the closing reinforcement"}—pausing at each cue so the child can respond.`,
+    },
+    {
+      id: "faq-6",
+      question: "How can I use webcam practice comparison to help my child improve?",
+      answer: `Enable webcam practice before pressing Play so breakpoints are captured alongside the therapy video. Afterward, review the comparison percentage and improvement points inside AI Support to repeat any low-scoring step.`,
+    },
   ];
 
   return { chapters, analysis, faqs };
+}
+
+function finalizeFaqList(
+  aiFaqs: Array<{ question?: string; answer?: string }> | undefined,
+  fallbackFaqs: TherapyFaq[]
+): TherapyFaq[] {
+  const seenQuestions = new Set<string>();
+  const collected: TherapyFaq[] = [];
+
+  for (const item of aiFaqs ?? []) {
+    const q = item.question?.trim();
+    const a = item.answer?.trim();
+    if (!q || !a) continue;
+    const key = q.toLowerCase();
+    if (seenQuestions.has(key)) continue;
+    seenQuestions.add(key);
+    collected.push({
+      id: `faq-${collected.length + 1}`,
+      question: q,
+      answer: a,
+    });
+    if (collected.length >= 10) break;
+  }
+
+  for (const fb of fallbackFaqs) {
+    if (collected.length >= 5) break;
+    const key = fb.question.trim().toLowerCase();
+    if (seenQuestions.has(key)) continue;
+    seenQuestions.add(key);
+    collected.push({
+      id: `faq-${collected.length + 1}`,
+      question: fb.question,
+      answer: fb.answer,
+    });
+  }
+
+  return collected;
+}
+
+interface AiBreakpointDraft {
+  timestamp?: number;
+  label?: string;
+  note?: string;
+}
+
+interface AiChapterDraft {
+  index?: number;
+  title?: string;
+  summary?: string;
+  startTime?: number;
+  endTime?: number;
+  keyPoints?: string[];
+  breakpoints?: AiBreakpointDraft[];
+}
+
+function pickRepresentativeFrames(
+  samples: SceneSample[],
+  maxFrames = 8
+): SceneSample[] {
+  const withThumbs = samples
+    .filter((s) => Boolean(s.thumbnailDataUrl))
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  if (withThumbs.length <= maxFrames) return withThumbs;
+
+  const picked: SceneSample[] = [];
+  for (let i = 0; i < maxFrames; i++) {
+    const idx = Math.round((i * (withThumbs.length - 1)) / (maxFrames - 1));
+    const item = withThumbs[idx];
+    if (item && !picked.includes(item)) {
+      picked.push(item);
+    }
+  }
+  return picked;
+}
+
+/**
+ * Normalizes AI/RAG-generated chapters and breakpoints so timestamps remain
+ * contiguous within [0, duration] and carry scene telemetry + thumbnails.
+ */
+export function normalizeAiChapters(params: {
+  aiChapters: AiChapterDraft[] | undefined;
+  duration: number;
+  sceneSamples: SceneSample[];
+  fallbackChapters: Chapter[];
+}): Chapter[] {
+  const { aiChapters, duration, sceneSamples, fallbackChapters } = params;
+  const safeDuration = Number(Math.max(4, duration || 30).toFixed(1));
+
+  const validDrafts = (aiChapters ?? [])
+    .filter((c) => Boolean(c.title?.trim()))
+    .slice(0, 8);
+
+  if (validDrafts.length === 0) return fallbackChapters;
+
+  const sortedDrafts = [...validDrafts].sort((a, b) => {
+    const at =
+      typeof a.startTime === "number" && Number.isFinite(a.startTime)
+        ? a.startTime
+        : a.index ?? 0;
+    const bt =
+      typeof b.startTime === "number" && Number.isFinite(b.startTime)
+        ? b.startTime
+        : b.index ?? 0;
+    return at - bt;
+  });
+
+  const count = sortedDrafts.length;
+  const minSpan = Math.min(1.5, safeDuration / (count * 1.5));
+  const starts: number[] = [0];
+
+  for (let i = 1; i < count; i++) {
+    const prevStart = starts[i - 1];
+    const remainingSlots = count - i;
+    const maxAllowed = Number((safeDuration - remainingSlots * minSpan).toFixed(1));
+    const candidateRaw = sortedDrafts[i].startTime;
+    const evenFallback = Number(
+      (
+        prevStart +
+        (safeDuration - prevStart) / (remainingSlots + 1)
+      ).toFixed(1)
+    );
+
+    const nextStart =
+      typeof candidateRaw === "number" &&
+      Number.isFinite(candidateRaw) &&
+      candidateRaw >= prevStart + minSpan &&
+      candidateRaw <= maxAllowed
+        ? Number(candidateRaw.toFixed(1))
+        : Math.max(Number((prevStart + minSpan).toFixed(1)), evenFallback);
+
+    starts.push(Math.min(maxAllowed, nextStart));
+  }
+
+  return sortedDrafts.map((draft, idx) => {
+    const startTime = starts[idx];
+    const endTime = idx === count - 1 ? safeDuration : starts[idx + 1];
+    const chIndex = idx + 1;
+    const cleanedTitle = draft
+      .title!.trim()
+      .replace(/^step\s+\d+\s*[:\-–.]\s*/i, "")
+      .trim();
+    const title = (cleanedTitle || draft.title!.trim()).slice(0, 180);
+    const fb = fallbackChapters[Math.min(idx, fallbackChapters.length - 1)];
+
+    const segmentSamples = sceneSamples.filter(
+      (s) => s.timestamp >= startTime && s.timestamp <= endTime
+    );
+    const anchorSample =
+      segmentSamples.find((s) => s.thumbnailDataUrl) ??
+      findClosestSample(
+        sceneSamples,
+        startTime + Math.min(2, (endTime - startTime) * 0.25)
+      );
+    const maxDelta = segmentSamples.reduce(
+      (max, s) => Math.max(max, s.deltaScore),
+      fb?.sceneScore ?? 0.3
+    );
+
+    const maxBpTime = Math.max(startTime, Number((endTime - 0.1).toFixed(1)));
+    const normalizedBps: Breakpoint[] = [];
+    for (const rawBp of (draft.breakpoints ?? []).slice(0, 4)) {
+      const bpLabel = rawBp.label?.trim();
+      if (!bpLabel) continue;
+      const rawTs =
+        typeof rawBp.timestamp === "number" && Number.isFinite(rawBp.timestamp)
+          ? rawBp.timestamp
+          : startTime;
+      const clampedTs = Number(
+        Math.max(startTime, Math.min(maxBpTime, rawTs)).toFixed(1)
+      );
+      if (normalizedBps.some((b) => Math.abs(b.timestamp - clampedTs) < 0.6)) {
+        continue;
+      }
+      normalizedBps.push({
+        id: `bp-${chIndex}-${normalizedBps.length + 1}`,
+        timestamp: clampedTs,
+        label: bpLabel.slice(0, 140),
+        note:
+          rawBp.note?.trim().slice(0, 460) ||
+          `${bpLabel} (${formatTimestamp(clampedTs)})`,
+      });
+    }
+
+    normalizedBps.sort((a, b) => a.timestamp - b.timestamp);
+    if (normalizedBps.length === 0) {
+      normalizedBps.push({
+        id: `bp-${chIndex}-1`,
+        timestamp: startTime,
+        label: `${title} Cue`.slice(0, 140),
+        note: `${title} (${formatTimestamp(startTime)})`,
+      });
+    }
+
+    const cleanKeyPoints = (draft.keyPoints ?? [])
+      .map((kp) => kp.trim())
+      .filter(Boolean)
+      .slice(0, 4);
+
+    return {
+      id: `ch-${chIndex}`,
+      index: chIndex,
+      title,
+      summary:
+        draft.summary?.trim().slice(0, 1400) ||
+        fb?.summary ||
+        `Practice ${title} calmly between ${formatTimestamp(startTime)} and ${formatTimestamp(endTime)}.`,
+      startTime,
+      endTime,
+      keyPoints:
+        cleanKeyPoints.length > 0 ? cleanKeyPoints : fb?.keyPoints ?? [title],
+      breakpoints: normalizedBps,
+      sceneScore: Number(Math.min(0.99, Math.max(0.22, maxDelta)).toFixed(2)),
+      thumbnailDataUrl: anchorSample?.thumbnailDataUrl ?? fb?.thumbnailDataUrl,
+    };
+  });
+}
+
+interface AiCaptionDraft {
+  startTime?: number;
+  endTime?: number;
+  text?: string;
+}
+
+function buildFallbackCaptions(
+  chapters: Chapter[],
+  duration: number
+): VideoCaptionCue[] {
+  const safeDuration = Number(Math.max(4, duration || 30).toFixed(1));
+  const cues: VideoCaptionCue[] = [];
+
+  for (const ch of chapters) {
+    const chStart = Number(Math.max(0, ch.startTime).toFixed(1));
+    const chEnd = Number(Math.min(safeDuration, Math.max(chStart + 1, ch.endTime)).toFixed(1));
+    const span = chEnd - chStart;
+    const subCount = span >= 7 && ch.keyPoints.length > 0 ? 2 : 1;
+
+    for (let i = 0; i < subCount; i++) {
+      const startTime = Number((chStart + (span * i) / subCount).toFixed(1));
+      const endTime = Number(
+        Math.min(safeDuration, chStart + (span * (i + 1)) / subCount).toFixed(1)
+      );
+      if (endTime <= startTime) continue;
+      const text =
+        i === 0
+          ? `${ch.title}: ${ch.keyPoints[0] ?? ch.summary}`
+          : ch.keyPoints[1] ?? ch.breakpoints[0]?.note ?? ch.summary;
+      cues.push({
+        id: `cap-${cues.length + 1}`,
+        startTime,
+        endTime,
+        text: text.trim().slice(0, 200),
+      });
+    }
+  }
+
+  return cues;
+}
+
+export function normalizeAiCaptions(params: {
+  aiCaptions: AiCaptionDraft[] | undefined;
+  duration: number;
+  chapters: Chapter[];
+}): VideoCaptionCue[] {
+  const { aiCaptions, duration, chapters } = params;
+  const safeDuration = Number(Math.max(4, duration || 30).toFixed(1));
+
+  const cleaned = (aiCaptions ?? [])
+    .filter((c) => Boolean(c.text?.trim()))
+    .map((c, idx) => ({
+      startTime:
+        typeof c.startTime === "number" && Number.isFinite(c.startTime)
+          ? c.startTime
+          : idx * 3,
+      endTime:
+        typeof c.endTime === "number" && Number.isFinite(c.endTime)
+          ? c.endTime
+          : (idx + 1) * 3,
+      text: c.text!.trim().slice(0, 220),
+    }))
+    .sort((a, b) => a.startTime - b.startTime)
+    .slice(0, 40);
+
+  if (cleaned.length === 0) {
+    return buildFallbackCaptions(chapters, safeDuration);
+  }
+
+  const normalized: VideoCaptionCue[] = [];
+  for (let i = 0; i < cleaned.length; i++) {
+    const curr = cleaned[i];
+    const prevEnd = normalized[normalized.length - 1]?.endTime ?? 0;
+    const startTime = Number(
+      Math.max(prevEnd, Math.min(safeDuration - 0.5, curr.startTime)).toFixed(1)
+    );
+    const nextStart = cleaned[i + 1]?.startTime;
+    const rawEnd = Math.max(startTime + 0.8, curr.endTime);
+    const boundedEnd =
+      typeof nextStart === "number" && nextStart > startTime + 0.6
+        ? Math.min(rawEnd, nextStart)
+        : rawEnd;
+    const endTime = Number(
+      Math.min(safeDuration, Math.max(startTime + 0.5, boundedEnd)).toFixed(1)
+    );
+    if (endTime <= startTime) continue;
+
+    normalized.push({
+      id: `cap-${normalized.length + 1}`,
+      startTime,
+      endTime,
+      text: curr.text,
+    });
+  }
+
+  return normalized.length > 0
+    ? normalized
+    : buildFallbackCaptions(chapters, safeDuration);
 }
 
 export async function analyzeVideoContent(input: AnalyzeInput): Promise<{
@@ -339,87 +678,221 @@ export async function analyzeVideoContent(input: AnalyzeInput): Promise<{
 }> {
   const base = buildDeterministicVideoAnalysis(input);
 
-  const parsed = await requestOpenAiJson<{
+  const relatedKnowledge = await retrieveRelevantKnowledge({
+    query: `${input.title} ${input.category} ${input.therapyGoal ?? ""} ${input.description}`,
+    topK: 6,
+  }).catch(() => []);
+
+  const safeDuration = Number(Math.max(4, input.duration || 30).toFixed(1));
+  const analysisRequestPayload = {
+    title: input.title,
+    description: input.description,
+    category: input.category,
+    subscriptionType: input.subscriptionType ?? "basic",
+    targetAge: input.targetAge ?? "",
+    therapyGoal: input.therapyGoal ?? "",
+    durationSeconds: safeDuration,
+    recommendedChapterCount: safeDuration < 20 ? "3-4" : safeDuration < 60 ? "4-5" : "5-6",
+    relatedTherapyKnowledgeRAG: relatedKnowledge.map((m) => ({
+      lesson: m.chunk.videoTitle,
+      sourceType: m.chunk.sourceType,
+      timestamp: m.chunk.timestamp,
+      title: m.chunk.title,
+      content: m.chunk.content,
+    })),
+    sceneTimeline: input.sceneSamples.map((s) => ({
+      timestamp: Number(s.timestamp.toFixed(1)),
+      motionDelta: Number(s.deltaScore.toFixed(2)),
+      ...(typeof s.audioEnergy === "number"
+        ? { audioEnergy: Number(s.audioEnergy.toFixed(2)) }
+        : {}),
+    })),
+  };
+
+  type AnalyzedAiResponse = {
     overview?: string;
+    pacing?: string;
     detectedTopics?: string[];
-    chapters?: Array<{
-      index: number;
-      title?: string;
-      summary?: string;
-      keyPoints?: string[];
-    }>;
+    chapters?: AiChapterDraft[];
+    captions?: AiCaptionDraft[];
     faqs?: Array<{
       question?: string;
       answer?: string;
     }>;
-  }>({
-    temperature: 0.3,
-    messages: [
-      {
-        role: "system",
-        content:
-          "You structure child autism therapy videos into clear parent/child practice chapters and accurate caregiver FAQs. Return JSON: { overview: string, detectedTopics: string[], chapters: [{ index: number, title: string, summary: string, keyPoints: string[] }], faqs: [{ question: string, answer: string }] } with 4-5 helpful FAQs grounded in the provided therapy details and timestamps.",
+  };
+
+  let parsed: AnalyzedAiResponse | null = null;
+
+  if (isGeminiConfigured()) {
+    const frameSamples = pickRepresentativeFrames(input.sceneSamples, 8);
+    const promptText = `Analyze this autism therapy video using the timestamped visual frames, scene motion/audio timeline, metadata, and retrieved RAG therapy knowledge.
+
+Your job is to GENERATE directly from the video content and RAG context:
+1) overview, pacing, and 2-4 detectedTopics
+2) 3 to 6 sequential chapters covering 0 to ${safeDuration} seconds, each with accurate startTime, endTime, specific title, summary, 2-3 keyPoints, AND 1 to 3 exact breakpoints inside [startTime, endTime] (each breakpoint with timestamp, concise cue label, and parent coaching note)
+3) Time-synced closed captions (captions) covering 0 to ${safeDuration} seconds in 2.5–5s subtitle segments with clear, parent-friendly spoken/visual narration cues
+4) 5 to 10 (aim for 6-8) practical caregiver FAQ questions and answers grounded in those chapters, breakpoints, captions, and RAG guidance.
+
+Metadata, Timeline & RAG Knowledge:
+${JSON.stringify(analysisRequestPayload)}`;
+
+    const geminiParts: GeminiInlineContent[] = [{ type: "text", text: promptText }];
+    for (const frame of frameSamples) {
+      const inlineImg = frame.thumbnailDataUrl
+        ? parseDataUrlToInlineImage(frame.thumbnailDataUrl)
+        : null;
+      if (!inlineImg) continue;
+      geminiParts.push({
+        type: "text",
+        text: `Video frame at ${formatTimestamp(frame.timestamp)} (${frame.timestamp.toFixed(1)}s, motionDelta=${frame.deltaScore.toFixed(2)}):`,
+      });
+      geminiParts.push(inlineImg);
+    }
+
+    const geminiInput: string | GeminiInlineContent[] =
+      geminiParts.length > 1 ? geminiParts : promptText;
+
+    parsed = await requestGeminiJson<AnalyzedAiResponse>({
+      systemInstruction:
+        "You are an expert autism therapy video analyst using Multimodal Vision + RAG. Inspect every timestamped video frame and scene motion peak to dynamically segment the lesson into sequential Chapters and exact Breakpoints (with real timestamps, specific action cue labels, and supportive caregiver notes), generate timed closed Captions covering 0..durationSeconds, and generate 5 to 10 (aim for 6-8) caregiver FAQ questions grounded in the video content and retrieved RAG examples.",
+      input: geminiInput,
+      temperature: 0.3,
+      schema: {
+        type: "object",
+        properties: {
+          overview: { type: "string" },
+          pacing: { type: "string" },
+          detectedTopics: {
+            type: "array",
+            items: { type: "string" },
+          },
+          chapters: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                index: { type: "integer" },
+                title: { type: "string" },
+                summary: { type: "string" },
+                startTime: { type: "number" },
+                endTime: { type: "number" },
+                keyPoints: {
+                  type: "array",
+                  items: { type: "string" },
+                },
+                breakpoints: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      timestamp: { type: "number" },
+                      label: { type: "string" },
+                      note: { type: "string" },
+                    },
+                    required: ["timestamp", "label", "note"],
+                  },
+                },
+              },
+              required: [
+                "index",
+                "title",
+                "summary",
+                "startTime",
+                "endTime",
+                "keyPoints",
+                "breakpoints",
+              ],
+            },
+          },
+          captions: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                startTime: { type: "number" },
+                endTime: { type: "number" },
+                text: { type: "string" },
+              },
+              required: ["startTime", "endTime", "text"],
+            },
+          },
+          faqs: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                question: { type: "string" },
+                answer: { type: "string" },
+              },
+              required: ["question", "answer"],
+            },
+          },
+        },
+        required: [
+          "overview",
+          "pacing",
+          "detectedTopics",
+          "chapters",
+          "captions",
+          "faqs",
+        ],
       },
-      {
-        role: "user",
-        content: JSON.stringify({
-          title: input.title,
-          description: input.description,
-          category: input.category,
-          subscriptionType: input.subscriptionType ?? "basic",
-          targetAge: input.targetAge ?? "",
-          therapyGoal: input.therapyGoal ?? "",
-          durationSeconds: input.duration,
-          chapters: base.chapters.map((c) => ({
-            index: c.index,
-            startTime: c.startTime,
-            endTime: c.endTime,
-            sceneScore: c.sceneScore,
-          })),
-        }),
-      },
-    ],
-  });
+    });
+  }
+
+  if (!parsed) {
+    parsed = await requestOpenAiJson<AnalyzedAiResponse>({
+      temperature: 0.3,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You structure child autism therapy videos using RAG knowledge and scene telemetry. Return JSON: { overview, pacing, detectedTopics: string[], chapters: [{ index, title, summary, startTime, endTime, keyPoints: string[], breakpoints: [{ timestamp, label, note }] }], captions: [{ startTime, endTime, text }], faqs: [{ question, answer }] } generating dynamic Chapters + Breakpoints + timed Captions covering 0..durationSeconds and 5 to 10 (target 6-8) caregiver FAQs.",
+        },
+        {
+          role: "user",
+          content: JSON.stringify(analysisRequestPayload),
+        },
+      ],
+    });
+  }
 
   if (!parsed) return base;
 
-  const enhancedChapters = base.chapters.map((ch) => {
-    const match = parsed.chapters?.find((item) => item.index === ch.index);
-    if (!match) return ch;
-    return {
-      ...ch,
-      title: match.title?.trim() || ch.title,
-      summary: match.summary?.trim() || ch.summary,
-      keyPoints:
-        Array.isArray(match.keyPoints) && match.keyPoints.length > 0
-          ? match.keyPoints.slice(0, 3)
-          : ch.keyPoints,
-    };
+  const generatedChapters = normalizeAiChapters({
+    aiChapters: parsed.chapters,
+    duration: safeDuration,
+    sceneSamples: input.sceneSamples,
+    fallbackChapters: base.chapters,
   });
 
-  const enhancedFaqs: TherapyFaq[] =
-    Array.isArray(parsed.faqs) && parsed.faqs.length > 0
-      ? parsed.faqs
-          .filter((f) => f.question?.trim() && f.answer?.trim())
-          .slice(0, 6)
-          .map((f, idx) => ({
-            id: `faq-${idx + 1}`,
-            question: f.question!.trim(),
-            answer: f.answer!.trim(),
-          }))
-      : base.faqs;
+  const generatedCaptions = normalizeAiCaptions({
+    aiCaptions: parsed.captions,
+    duration: safeDuration,
+    chapters: generatedChapters,
+  });
+
+  const totalBreakpoints = generatedChapters.reduce(
+    (sum, ch) => sum + ch.breakpoints.length,
+    0
+  );
+
+  const enhancedFaqs = finalizeFaqList(parsed.faqs, base.faqs);
 
   return {
-    chapters: enhancedChapters,
+    chapters: generatedChapters,
     analysis: {
       ...base.analysis,
       overview: parsed.overview?.trim() || base.analysis.overview,
+      pacing: parsed.pacing?.trim() || base.analysis.pacing,
+      totalBreakpoints,
       detectedTopics:
         Array.isArray(parsed.detectedTopics) && parsed.detectedTopics.length > 0
           ? parsed.detectedTopics.slice(0, 4)
           : base.analysis.detectedTopics,
       analysisMethod: "multimodal-ai",
+      captions: generatedCaptions,
     },
-    faqs: enhancedFaqs.length > 0 ? enhancedFaqs : base.faqs,
+    faqs: enhancedFaqs,
   };
 }

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { videoPatchSchema } from "@/shared/validation/schemas";
+import {
+  indexVideoForRag,
+  removeVideoFromRag,
+} from "@/server/ai/rag-engine";
 import { analyzeVideoContent } from "@/server/ai/video-analyzer";
 import { apiError, parseSafeId, readJsonBody } from "@/server/http/api-response";
 import {
@@ -104,6 +108,12 @@ export async function PATCH(
       };
     });
 
+    if (updated) {
+      await indexVideoForRag(updated).catch((err) => {
+        console.warn("RAG indexing skipped on update:", err);
+      });
+    }
+
     return NextResponse.json({ video: updated });
   } catch (error) {
     console.error("Failed to update video:", error);
@@ -121,5 +131,8 @@ export async function DELETE(
 
   const deleted = await deleteVideoRecord(id);
   if (!deleted) return apiError("Video not found", 404);
+  await removeVideoFromRag(id).catch((err) => {
+    console.warn("RAG cleanup skipped on delete:", err);
+  });
   return NextResponse.json({ ok: true });
 }

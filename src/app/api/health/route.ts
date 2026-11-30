@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import { NextResponse } from "next/server";
+import { getRagStats } from "@/server/ai/rag-engine";
 import { getServerEnv } from "@/server/config/env";
 import { checkSupabaseConnection } from "@/server/db/supabase";
 import { getStorageRoot } from "@/server/storage/paths";
@@ -19,7 +20,10 @@ export async function GET() {
     storageReady = false;
   }
 
-  const supabase = await checkSupabaseConnection();
+  const [supabase, ragStats] = await Promise.all([
+    checkSupabaseConnection(),
+    getRagStats().catch(() => ({ indexedChunks: 0, indexedVideos: 0 })),
+  ]);
   const healthy = storageReady && (!supabase.configured || supabase.ready);
 
   return NextResponse.json(
@@ -30,7 +34,11 @@ export async function GET() {
       supabaseConfigured: supabase.configured,
       supabaseReady: supabase.ready,
       ...(supabase.error ? { supabaseError: supabase.error } : {}),
-      aiConfigured: Boolean(env.openAiApiKey),
+      geminiConfigured: Boolean(env.googleApiKey),
+      ragEnabled: Boolean(env.googleApiKey),
+      ragIndexedChunks: ragStats.indexedChunks,
+      ragIndexedVideos: ragStats.indexedVideos,
+      aiConfigured: Boolean(env.googleApiKey || env.openAiApiKey),
     },
     { status: healthy ? 200 : 503 }
   );

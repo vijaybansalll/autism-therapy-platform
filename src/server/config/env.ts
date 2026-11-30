@@ -3,6 +3,7 @@ import path from "node:path";
 const DEFAULT_MAX_UPLOAD_MB = 500;
 const DEFAULT_MAX_AUDIO_MB = 25;
 const DEFAULT_OPENAI_TIMEOUT_MS = 20_000;
+const DEFAULT_GEMINI_TIMEOUT_MS = 30_000;
 
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback;
@@ -11,6 +12,11 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 }
 
 export interface ServerEnv {
+  googleApiKey: string | undefined;
+  geminiModel: string;
+  geminiEmbeddingModel: string;
+  geminiTranscribeModel: string;
+  geminiTimeoutMs: number;
   openAiApiKey: string | undefined;
   openAiModel: string;
   openAiTimeoutMs: number;
@@ -46,7 +52,22 @@ export function getServerEnv(): ServerEnv {
   const supabaseServiceRoleKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || undefined;
 
+  const googleApiKey =
+    process.env.GOOGLE_API_KEY?.trim() ||
+    process.env.GEMINI_API_KEY?.trim() ||
+    undefined;
+
   return {
+    googleApiKey,
+    geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
+    geminiEmbeddingModel:
+      process.env.GEMINI_EMBEDDING_MODEL?.trim() || "gemini-embedding-2",
+    geminiTranscribeModel:
+      process.env.GEMINI_TRANSCRIBE_MODEL?.trim() || "gemini-3.5-transcribe",
+    geminiTimeoutMs: parsePositiveInt(
+      process.env.GEMINI_TIMEOUT_MS,
+      DEFAULT_GEMINI_TIMEOUT_MS
+    ),
     openAiApiKey: process.env.OPENAI_API_KEY?.trim() || undefined,
     openAiModel: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
     openAiTimeoutMs: parsePositiveInt(

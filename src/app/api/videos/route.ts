@@ -10,6 +10,7 @@ import type {
 } from "@/shared/types/domain";
 import { titleFromFileName } from "@/shared/utils/format";
 import { parseSceneSamplesJson } from "@/shared/validation/schemas";
+import { indexVideoForRag } from "@/server/ai/rag-engine";
 import { analyzeVideoContent } from "@/server/ai/video-analyzer";
 import { getServerEnv } from "@/server/config/env";
 import { isSupabaseConfigured } from "@/server/db/supabase";
@@ -139,7 +140,11 @@ async function analyzeAndPersistVideo(input: {
     sceneSamples: input.sceneSamples,
   };
 
-  return createVideoRecord(record);
+  const created = await createVideoRecord(record);
+  await indexVideoForRag(created).catch((err) => {
+    console.warn("RAG indexing skipped on upload:", err);
+  });
+  return created;
 }
 
 export async function GET(request: Request) {

@@ -204,7 +204,7 @@ export function AdminTherapyWorkspace({
         setVideo(data.video);
         setDraftChapters(data.video.chapters);
         setDraftFaqs(data.video.faqs || []);
-        setSavedNotice("Re-analyzed chapters, breakpoints, and FAQs");
+        setSavedNotice("Re-analyzed chapters, breakpoints, captions, and FAQs");
       } else {
         setErrorNotice(data.error || "Failed to re-analyze video.");
       }

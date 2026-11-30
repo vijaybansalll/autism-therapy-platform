@@ -3,6 +3,7 @@
 import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  Captions,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -30,6 +31,7 @@ import { formatTimestamp } from "@/shared/utils/format";
 import {
   buildLocalPracticeAnalysis,
   captureLivePracticeSample,
+  extractVideoBreakpoints,
   type FrameCaptureContext,
   type LiveFrameSample,
 } from "@/client/practice/live-analyzer";
@@ -62,6 +64,7 @@ export function VideoPlayerPanel({
   const progressBarRef = React.useRef<HTMLDivElement | null>(null);
 
   const liveSamplesRef = React.useRef<LiveFrameSample[]>([]);
+  const capturedBreakpointIdsRef = React.useRef<Set<string>>(new Set());
   const frameCtxRef = React.useRef<FrameCaptureContext>({
     prevWebcamPixels: null,
     prevVideoPixels: null,
@@ -69,10 +72,18 @@ export function VideoPlayerPanel({
   const activeChapterRef = React.useRef<Chapter | undefined>(activeChapter);
   activeChapterRef.current = activeChapter;
 
+  const targetBreakpoints = React.useMemo(
+    () => extractVideoBreakpoints(video),
+    [video]
+  );
+  const targetBreakpointsRef = React.useRef(targetBreakpoints);
+  targetBreakpointsRef.current = targetBreakpoints;
+
   const [isLoadingMedia, setIsLoadingMedia] = React.useState(true);
   const [isBuffering, setIsBuffering] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [isMuted, setIsMuted] = React.useState(false);
+  const [showCaptions, setShowCaptions] = React.useState(true);
   const [playbackRate, setPlaybackRate] = React.useState<number>(1);
   const [duration, setDuration] = React.useState<number>(video.duration || 1);
   const [hoveredPin, setHoveredPin] = React.useState<{
@@ -123,6 +134,7 @@ export function VideoPlayerPanel({
     setShowConsentModal(false);
     setConsentError(null);
     liveSamplesRef.current = [];
+    capturedBreakpointIdsRef.current.clear();
     frameCtxRef.current = { prevWebcamPixels: null, prevVideoPixels: null };
     stopWebcam();
 
@@ -153,46 +165,67 @@ export function VideoPlayerPanel({
   React.useEffect(() => {
     if (!isPlaying || !webcamStream) return;
 
-    const sampleOnce = () => {
+    // Single synchronized 550ms loop so video & webcam pixel deltas span identical intervals
+    const tickSample = () => {
       const lessonEl = videoRef.current;
       const camEl = webcamVideoRef.current;
       if (!lessonEl || !camEl) return;
 
+      const t = lessonEl.currentTime;
+      const hit = targetBreakpointsRef.current.find(
+        (bp) =>
+          !capturedBreakpointIdsRef.current.has(bp.id) &&
+          t >= Math.max(0, bp.timestamp - 0.35) &&
+          t <= bp.timestamp + 1.5
+      );
+
+      if (hit) {
+        capturedBreakpointIdsRef.current.add(hit.id);
+      }
+
+      const matchChapter = hit
+        ? video.chapters.find((c) => c.index === hit.chapterIndex) ??
+          activeChapterRef.current
+        : activeChapterRef.current;
+
       const sample = captureLivePracticeSample({
         lessonVideo: lessonEl,
         webcamVideo: camEl,
-        chapter: activeChapterRef.current,
-        currentTime: lessonEl.currentTime,
+        chapter: matchChapter,
+        breakpoint: hit,
+        currentTime: t,
         ctxState: frameCtxRef.current,
       });
+      if (!sample) return;
 
-      if (sample) {
-        liveSamplesRef.current.push(sample);
-        if (liveSamplesRef.current.length > 40) {
-          const sorted = [...liveSamplesRef.current].sort(
-            (a, b) => a.alignmentScore - b.alignmentScore
-          );
-          const flagged = sorted.slice(0, 10);
-          const recent = liveSamplesRef.current.slice(-24);
-          const merged = Array.from(new Set([...flagged, ...recent])).sort(
-            (a, b) => a.timestamp - b.timestamp
-          );
-          liveSamplesRef.current = merged;
-        }
-        setLiveAlignment({
-          score: sample.alignmentScore,
-          aligned: sample.alignmentScore >= 72 && sample.issue === null,
-        });
+      liveSamplesRef.current.push(sample);
+      if (liveSamplesRef.current.length > 56) {
+        const bpSamples = liveSamplesRef.current.filter((s) =>
+          Boolean(s.breakpointId)
+        );
+        const sorted = [...liveSamplesRef.current]
+          .filter((s) => !s.breakpointId)
+          .sort((a, b) => a.alignmentScore - b.alignmentScore);
+        const flagged = sorted.slice(0, 10);
+        const recent = liveSamplesRef.current.slice(-24);
+        liveSamplesRef.current = Array.from(
+          new Set([...bpSamples, ...flagged, ...recent])
+        ).sort((a, b) => a.timestamp - b.timestamp);
       }
+
+      setLiveAlignment({
+        score: sample.alignmentScore,
+        aligned: sample.alignmentScore >= 72 && sample.issue === null,
+      });
     };
 
-    const initialTimer = window.setTimeout(sampleOnce, 700);
-    const interval = window.setInterval(sampleOnce, 1600);
+    const primeTimer = window.setTimeout(tickSample, 120);
+    const interval = window.setInterval(tickSample, 550);
     return () => {
-      window.clearTimeout(initialTimer);
+      window.clearTimeout(primeTimer);
       window.clearInterval(interval);
     };
-  }, [isPlaying, webcamStream]);
+  }, [isPlaying, webcamStream, video.chapters]);
 
   const finalizePracticeSession = React.useCallback(async () => {
     const hadWebcam = Boolean(webcamStreamRef.current);
@@ -204,6 +237,7 @@ export function VideoPlayerPanel({
       liveSamplesRef.current
     );
     liveSamplesRef.current = [];
+    capturedBreakpointIdsRef.current.clear();
     frameCtxRef.current = { prevWebcamPixels: null, prevVideoPixels: null };
 
     onPracticeAnalyzingChange?.(true);
@@ -306,6 +340,7 @@ export function VideoPlayerPanel({
       webcamStreamRef.current = stream;
       setWebcamStream(stream);
       liveSamplesRef.current = [];
+      capturedBreakpointIdsRef.current.clear();
       frameCtxRef.current = { prevWebcamPixels: null, prevVideoPixels: null };
       setConsentState("accepted");
       setShowConsentModal(false);
@@ -403,11 +438,34 @@ export function VideoPlayerPanel({
     } else if (e.key.toLowerCase() === "m") {
       e.preventDefault();
       toggleMute();
+    } else if (e.key.toLowerCase() === "c") {
+      e.preventDefault();
+      setShowCaptions((v) => !v);
     } else if (e.key.toLowerCase() === "f") {
       e.preventDefault();
       handleFullscreen();
     }
   };
+
+  const captionCues = React.useMemo(() => {
+    const stored = video.analysis?.captions ?? [];
+    if (stored.length > 0) return stored;
+    return video.chapters.map((ch, idx) => ({
+      id: `fallback-cap-${idx + 1}`,
+      startTime: ch.startTime,
+      endTime: ch.endTime,
+      text: ch.keyPoints[0] ? `${ch.title}: ${ch.keyPoints[0]}` : ch.summary,
+    }));
+  }, [video.analysis?.captions, video.chapters]);
+
+  const activeCaption = React.useMemo(() => {
+    if (!showCaptions || captionCues.length === 0) return null;
+    return (
+      captionCues.find(
+        (c) => currentTime >= c.startTime && currentTime <= c.endTime
+      ) ?? null
+    );
+  }, [showCaptions, captionCues, currentTime]);
 
   const activeIndex = video.chapters.findIndex((c) => c.id === activeChapter?.id);
   const prevChapter = activeIndex > 0 ? video.chapters[activeIndex - 1] : null;
@@ -519,6 +577,27 @@ export function VideoPlayerPanel({
         </AnimatePresence>
 
         <AnimatePresence>
+          {showCaptions && activeCaption && !showConsentModal && (
+            <motion.div
+              key={activeCaption.id}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.14 }}
+              aria-live="polite"
+              className={cn(
+                "pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center",
+                webcamStream && "pr-36 sm:pr-48"
+              )}
+            >
+              <p className="max-w-[88%] rounded-lg bg-slate-950/85 px-3 py-1.5 text-center text-xs font-medium leading-snug text-white shadow-sm backdrop-blur-xs sm:text-sm">
+                {activeCaption.text}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
           {webcamStream && (
             <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 8 }}
@@ -555,10 +634,10 @@ export function VideoPlayerPanel({
                     setIsPlaying(false);
                     void finalizePracticeSession();
                   }}
-                  title="Finish practice & send analysis to AI Support"
-                  className="absolute bottom-1.5 right-1.5 cursor-pointer rounded-full bg-slate-950/80 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-indigo-600"
+                  title="Finish practice & compare breakpoints in AI Support"
+                  className="absolute bottom-1.5 right-1.5 cursor-pointer rounded-full bg-slate-950/85 px-2.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-indigo-600"
                 >
-                  Finish
+                  Finish & Compare
                 </button>
               </div>
             </motion.div>
@@ -732,6 +811,25 @@ export function VideoPlayerPanel({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <ActionTooltip
+              label={showCaptions ? "Hide captions (C)" : "Show captions (C)"}
+            >
+              <button
+                type="button"
+                aria-pressed={showCaptions}
+                aria-label={showCaptions ? "Hide captions" : "Show captions"}
+                onClick={() => setShowCaptions((v) => !v)}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition",
+                  showCaptions
+                    ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                    : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                )}
+              >
+                <Captions className="h-3.5 w-3.5" />
+                <span>CC</span>
+              </button>
+            </ActionTooltip>
             <ActionTooltip label="Playback speed">
               <button
                 type="button"

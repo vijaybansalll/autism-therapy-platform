@@ -25,6 +25,13 @@ export interface Chapter {
   thumbnailDataUrl?: string;
 }
 
+export interface VideoCaptionCue {
+  id: string;
+  startTime: number;
+  endTime: number;
+  text: string;
+}
+
 export interface VideoAnalysis {
   overview: string;
   detectedTopics: string[];
@@ -33,6 +40,7 @@ export interface VideoAnalysis {
   sceneChangesDetected: number;
   analysisMethod: "multimodal-ai" | "scene-telemetry-engine";
   analyzedAt: string;
+  captions?: VideoCaptionCue[];
 }
 
 export type SubscriptionTier = "basic" | "intermediate" | "advance" | "ultra";
@@ -141,12 +149,17 @@ export interface SupportCitation {
 
 export interface PracticeMismatchItem {
   id: string;
+  breakpointId?: string;
+  breakpointLabel?: string;
   timestamp: number;
   chapterIndex: number;
   chapterTitle: string;
   alignmentScore: number;
+  videoMovement?: number;
+  webcamMovement?: number;
   issue: string;
   suggestion: string;
+  improvementPoints?: string[];
   webcamSnapshot: string;
   videoSnapshot?: string;
 }
@@ -160,6 +173,7 @@ export interface LivePracticeAnalysis {
   overallScore: number;
   overallRating: RatingTier;
   summary: string;
+  improvementPoints?: string[];
   mismatches: PracticeMismatchItem[];
 }
 

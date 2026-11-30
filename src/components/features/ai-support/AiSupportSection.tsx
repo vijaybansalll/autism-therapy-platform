@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowUp,
   Camera,
+  HelpCircle,
   ImagePlus,
   Loader2,
   Mic,
@@ -71,7 +72,7 @@ const MASCOT_STATUS_LABELS: Partial<Record<FrogMascotState, string | null>> = {
 function buildWelcomeMessage(video: VideoRecord): ChatMessage {
   const faqPrompts =
     video.faqs && video.faqs.length > 0
-      ? video.faqs.slice(0, 3).map((f) => f.question)
+      ? video.faqs.slice(0, 10).map((f) => f.question)
       : ["Summarize", "Current step", "Breakpoints"];
 
   return {
@@ -79,7 +80,7 @@ function buildWelcomeMessage(video: VideoRecord): ChatMessage {
     role: "assistant",
     inputMode: "text",
     createdAt: new Date().toISOString(),
-    content: `Ask about "${video.title}" (${video.chapters.length} steps), attach an image, or use Speak.`,
+    content: `Ask about "${video.title}" (${video.chapters.length} steps), pick one of the ${video.faqs?.length ?? 0} therapy FAQs below, attach an image, or use Speak.`,
     citations: video.chapters.slice(0, 3).map((c) => ({
       timestamp: c.startTime,
       label: `${String(c.index).padStart(2, "0")}`,
@@ -105,6 +106,7 @@ export function AiSupportSection({
   const [isLoading, setIsLoading] = React.useState(false);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = React.useState(false);
+  const [faqsOpen, setFaqsOpen] = React.useState(false);
 
   const [messages, setMessages] = React.useState<ChatMessage[]>(() => [
     buildWelcomeMessage(video),
@@ -245,6 +247,7 @@ export function AiSupportSection({
   React.useEffect(() => {
     setMessages([buildWelcomeMessage(video)]);
     setHasInteracted(false);
+    setFaqsOpen(false);
     lastSessionIdRef.current = null;
   }, [video.id, video.title, video.chapters, video.faqs]);
 
@@ -383,6 +386,8 @@ export function AiSupportSection({
 
   const mascotStatusLabel = MASCOT_STATUS_LABELS[mascotState] ?? null;
 
+  const videoFaqs = video.faqs?.slice(0, 10) ?? [];
+
   return (
     <section aria-labelledby="ai-support-heading" className="h-full min-h-0">
       <Card className="relative flex h-full min-h-0 flex-col overflow-hidden border-slate-200/90 bg-white">
@@ -406,6 +411,22 @@ export function AiSupportSection({
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-1.5"
               >
+                {videoFaqs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFaqsOpen((v) => !v)}
+                    aria-expanded={faqsOpen}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition",
+                      faqsOpen
+                        ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+                    )}
+                  >
+                    <HelpCircle className="h-3 w-3" />
+                    <span>FAQs ({videoFaqs.length})</span>
+                  </button>
+                )}
                 {mascotStatusLabel && (
                   <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600">
                     {mascotStatusLabel}
@@ -426,6 +447,46 @@ export function AiSupportSection({
           </AnimatePresence>
         </header>
 
+        <AnimatePresence>
+          {!isInitialView && faqsOpen && videoFaqs.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.16 }}
+              className="shrink-0 overflow-hidden border-b border-slate-200/80 bg-slate-50/80"
+            >
+              <div className="max-h-40 space-y-1.5 overflow-y-auto px-3.5 py-2.5">
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  <span>Therapy FAQs ({videoFaqs.length})</span>
+                  <button
+                    type="button"
+                    onClick={() => setFaqsOpen(false)}
+                    className="cursor-pointer text-slate-400 hover:text-slate-700"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {videoFaqs.map((faq) => (
+                    <button
+                      key={faq.id}
+                      type="button"
+                      onClick={() => {
+                        setFaqsOpen(false);
+                        void sendMessage(faq.question, "text", []);
+                      }}
+                      className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-left text-[11px] font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-slate-950"
+                    >
+                      {faq.question}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <div
           ref={scrollContainerRef}
           className="min-h-0 flex-1 overflow-y-auto bg-white px-3.5 py-4"
@@ -436,35 +497,42 @@ export function AiSupportSection({
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.2 }}
-              className="flex h-full min-h-[260px] flex-col items-center justify-center gap-4 px-2 text-center"
+              className="flex min-h-full flex-col items-center justify-center gap-3 px-1 py-2 text-center"
             >
               <FrogMascotStage
                 embedded
                 name="Voice AI"
-                size={140}
+                size={124}
                 showTag={false}
                 statusLabels={MASCOT_STATUS_LABELS}
                 state={mascotState}
                 showFocusButton={false}
               />
 
-              <div className="max-w-[260px] space-y-2.5">
+              <div className="w-full max-w-[310px] space-y-2.5">
                 <p className="text-xs leading-relaxed text-slate-500">
                   {messages[0]?.content}
                 </p>
 
                 {messages[0]?.followUps && messages[0].followUps.length > 0 && (
-                  <div className="flex flex-wrap justify-center gap-1.5">
-                    {messages[0].followUps.map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        onClick={() => void sendMessage(q, "text", [])}
-                        className="cursor-pointer rounded-full border border-slate-200/90 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
-                      >
-                        {q}
-                      </button>
-                    ))}
+                  <div className="space-y-1.5">
+                    {videoFaqs.length > 0 && (
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        Generated Therapy FAQs ({videoFaqs.length})
+                      </p>
+                    )}
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                      {messages[0].followUps.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => void sendMessage(q, "text", [])}
+                          className="cursor-pointer rounded-full border border-slate-200/90 bg-white px-2.5 py-1 text-left text-[11px] font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-slate-950"
+                        >
+                          {q}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
