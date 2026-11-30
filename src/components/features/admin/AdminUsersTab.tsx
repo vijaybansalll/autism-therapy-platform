@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
+  AlertCircle,
   Camera,
   Check,
   Loader2,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   UserCheck,
@@ -14,6 +16,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { AdminBreadcrumbs } from "@/components/features/admin/AdminBreadcrumbs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,34 +33,40 @@ import { compressImageFile } from "@/client/media/image-compress";
 import { useUserStore } from "@/client/store/user-store";
 
 interface AdminUsersTabProps {
-  users: PlatformUser[];
-  onUsersChange: React.Dispatch<React.SetStateAction<PlatformUser[]>>;
-  onNotice?: (message: string) => void;
-  onError?: (message: string) => void;
-  openAddFormSignal?: number;
+  initialUsers: PlatformUser[];
 }
 
-export function AdminUsersTab({
-  users,
-  onUsersChange,
-  onNotice,
-  onError,
-  openAddFormSignal = 0,
-}: AdminUsersTabProps) {
+type StatusFilter = "all" | "active" | "suspended";
+type PlanFilter = "all" | SubscriptionTier;
+type ActivityFilter = "all" | "active_learners" | "zero_sessions" | "high_engagement";
+type SortOption = "newest" | "oldest" | "sessions_desc" | "name_asc" | "plan_tier";
+
+const PLAN_SORT_ORDER: Record<SubscriptionTier, number> = {
+  basic: 1,
+  intermediate: 2,
+  advance: 3,
+  ultra: 4,
+};
+
+export function AdminUsersTab({ initialUsers }: AdminUsersTabProps) {
   const { profile: activeClientProfile } = useUserStore();
+  const [users, setUsers] = React.useState<PlatformUser[]>(initialUsers);
+
   const [query, setQuery] = React.useState("");
-  const [showAddForm, setShowAddForm] = React.useState(openAddFormSignal > 0);
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
+  const [planFilter, setPlanFilter] = React.useState<PlanFilter>("all");
+  const [roleFilter, setRoleFilter] = React.useState<string>("all");
+  const [activityFilter, setActivityFilter] =
+    React.useState<ActivityFilter>("all");
+  const [sortBy, setSortBy] = React.useState<SortOption>("newest");
 
-  React.useEffect(() => {
-    if (openAddFormSignal > 0) {
-      setShowAddForm(true);
-    }
-  }, [openAddFormSignal]);
-
+  const [showAddForm, setShowAddForm] = React.useState(false);
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(
     null
   );
+  const [savedNotice, setSavedNotice] = React.useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = React.useState<string | null>(null);
 
   const [newName, setNewName] = React.useState("");
   const [newEmail, setNewEmail] = React.useState("");
@@ -70,21 +79,95 @@ export function AdminUsersTab({
   const [creating, setCreating] = React.useState(false);
   const avatarInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const filteredUsers = users.filter((u) => {
+  const roles = React.useMemo(() => {
+    const unique = new Set<string>();
+    for (const u of users) {
+      if (u.role?.trim()) unique.add(u.role.trim());
+    }
+    return Array.from(unique);
+  }, [users]);
+
+  const filteredUsers = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      u.name.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q) ||
-      u.childName.toLowerCase().includes(q) ||
-      u.subscriptionPlan.toLowerCase().includes(q)
-    );
-  });
+    const list = users.filter((u) => {
+      if (statusFilter !== "all" && u.status !== statusFilter) return false;
+      if (planFilter !== "all" && u.subscriptionPlan !== planFilter) {
+        return false;
+      }
+      if (roleFilter !== "all" && u.role !== roleFilter) return false;
+      if (activityFilter === "active_learners" && u.sessionsCompleted <= 0) {
+        return false;
+      }
+      if (activityFilter === "zero_sessions" && u.sessionsCompleted !== 0) {
+        return false;
+      }
+      if (activityFilter === "high_engagement" && u.sessionsCompleted < 10) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.childName.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q)
+      );
+    });
+
+    return [...list].sort((a, b) => {
+      switch (sortBy) {
+        case "oldest":
+          return (
+            new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()
+          );
+        case "sessions_desc":
+          return b.sessionsCompleted - a.sessionsCompleted;
+        case "name_asc":
+          return a.name.localeCompare(b.name);
+        case "plan_tier":
+          return (
+            PLAN_SORT_ORDER[b.subscriptionPlan] -
+            PLAN_SORT_ORDER[a.subscriptionPlan]
+          );
+        case "newest":
+        default:
+          return (
+            new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime()
+          );
+      }
+    });
+  }, [
+    users,
+    query,
+    statusFilter,
+    planFilter,
+    roleFilter,
+    activityFilter,
+    sortBy,
+  ]);
+
+  const hasActiveFilters =
+    query.trim().length > 0 ||
+    statusFilter !== "all" ||
+    planFilter !== "all" ||
+    roleFilter !== "all" ||
+    activityFilter !== "all" ||
+    sortBy !== "newest";
+
+  const resetFilters = () => {
+    setQuery("");
+    setStatusFilter("all");
+    setPlanFilter("all");
+    setRoleFilter("all");
+    setActivityFilter("all");
+    setSortBy("newest");
+  };
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newEmail.trim() || creating) return;
     setCreating(true);
+    setErrorNotice(null);
+    setSavedNotice(null);
     try {
       const res = await fetch("/api/admin/users", {
         method: "POST",
@@ -98,20 +181,23 @@ export function AdminUsersTab({
           subscriptionPlan: newPlan,
         }),
       });
-      const data = (await res.json()) as { user?: PlatformUser; error?: string };
+      const data = (await res.json()) as {
+        user?: PlatformUser;
+        error?: string;
+      };
       if (res.ok && data.user) {
-        onUsersChange((prev) => [data.user!, ...prev]);
+        setUsers((prev) => [data.user!, ...prev]);
         setNewName("");
         setNewEmail("");
         setNewAvatarUrl(undefined);
         setNewChildName("");
         setShowAddForm(false);
-        onNotice?.(`Added user ${data.user.name}`);
+        setSavedNotice(`Added user ${data.user.name}`);
       } else {
-        onError?.(data.error || "Unable to create user.");
+        setErrorNotice(data.error || "Unable to create user.");
       }
     } catch {
-      onError?.("Network error while creating user.");
+      setErrorNotice("Network error while creating user.");
     } finally {
       setCreating(false);
     }
@@ -122,23 +208,27 @@ export function AdminUsersTab({
     patch: Partial<Pick<PlatformUser, "subscriptionPlan" | "status">>
   ) => {
     setSavingId(userId);
+    setErrorNotice(null);
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
       });
-      const data = (await res.json()) as { user?: PlatformUser; error?: string };
+      const data = (await res.json()) as {
+        user?: PlatformUser;
+        error?: string;
+      };
       if (res.ok && data.user) {
-        onUsersChange((prev) =>
+        setUsers((prev) =>
           prev.map((u) => (u.id === userId ? data.user! : u))
         );
-        onNotice?.(`Updated ${data.user.name}`);
+        setSavedNotice(`Updated ${data.user.name}`);
       } else {
-        onError?.(data.error || "Unable to update user.");
+        setErrorNotice(data.error || "Unable to update user.");
       }
     } catch {
-      onError?.("Network error while updating user.");
+      setErrorNotice("Network error while updating user.");
     } finally {
       setSavingId(null);
     }
@@ -146,72 +236,245 @@ export function AdminUsersTab({
 
   const handleDeleteUser = async (user: PlatformUser) => {
     setSavingId(user.id);
+    setErrorNotice(null);
     try {
       const res = await fetch(`/api/admin/users/${user.id}`, {
         method: "DELETE",
       });
       if (res.ok) {
         setConfirmDeleteId(null);
-        onUsersChange((prev) => prev.filter((u) => u.id !== user.id));
-        onNotice?.(`Removed ${user.name}`);
+        setUsers((prev) => prev.filter((u) => u.id !== user.id));
+        setSavedNotice(`Removed ${user.name}`);
       } else {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        onError?.(data.error || "Unable to remove user.");
+        setErrorNotice(data.error || "Unable to remove user.");
       }
     } catch {
-      onError?.("Network error while removing user.");
+      setErrorNotice("Network error while removing user.");
     } finally {
       setSavingId(null);
     }
   };
 
   const activeCount = users.filter((u) => u.status === "active").length;
+  const suspendedCount = users.length - activeCount;
 
   return (
-    <div className="space-y-5">
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18 }}
+      className="space-y-6"
+    >
+      <AdminBreadcrumbs items={[{ label: "Users" }]} />
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <h1 className="font-display text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+            Platform Users
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 tabular-nums">
+            {users.length} total families · {activeCount} active ·{" "}
+            {suspendedCount} suspended
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant={showAddForm ? "outline" : "primary"}
+          size="sm"
+          onClick={() => setShowAddForm((v) => !v)}
+        >
+          {showAddForm ? (
+            <>
+              <X className="h-3.5 w-3.5" />
+              Close Form
+            </>
+          ) : (
+            <>
+              <UserPlus className="h-3.5 w-3.5" />
+              Add User
+            </>
+          )}
+        </Button>
+      </div>
+
+      <AnimatePresence>
+        {errorNotice && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
+          >
+            <span className="flex items-center gap-1.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              {errorNotice}
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => setErrorNotice(null)}
+              className="cursor-pointer rounded-full p-1 text-rose-500 transition hover:bg-rose-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+
+        {savedNotice && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
+          >
+            <span className="flex items-center gap-1.5">
+              <Check className="h-4 w-4 text-emerald-600" />
+              {savedNotice}
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss notice"
+              onClick={() => setSavedNotice(null)}
+              className="cursor-pointer rounded-full p-1 text-emerald-600 transition hover:bg-emerald-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Comprehensive User Filters Bar */}
+      <Card className="p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
+          <div className="relative lg:col-span-3">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, email, learner..."
+              aria-label="Search platform users"
+              className="h-9 pl-8 text-xs font-medium"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              aria-label="Filter users by status"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="all">All Statuses</option>
+              <option value="active">Active ({activeCount})</option>
+              <option value="suspended">Suspended ({suspendedCount})</option>
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={planFilter}
+              onChange={(e) => setPlanFilter(e.target.value as PlanFilter)}
+              aria-label="Filter users by subscription plan"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="all">All Plans</option>
+              {SUBSCRIPTION_TIER_OPTIONS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              aria-label="Filter users by role"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="all">All Roles</option>
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={activityFilter}
+              onChange={(e) =>
+                setActivityFilter(e.target.value as ActivityFilter)
+              }
+              aria-label="Filter users by session activity"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="all">All Activity</option>
+              <option value="active_learners">1+ Sessions</option>
+              <option value="high_engagement">10+ Sessions</option>
+              <option value="zero_sessions">0 Sessions</option>
+            </select>
+          </div>
+
+          <div className="lg:col-span-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!hasActiveFilters}
+              onClick={resetFilters}
+              className="h-9 w-full text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
+          <span className="tabular-nums">
+            Showing{" "}
+            <strong className="text-slate-800">{filteredUsers.length}</strong>{" "}
+            of <strong className="text-slate-800">{users.length}</strong> users
+          </span>
+
+          <label className="inline-flex items-center gap-2 font-medium text-slate-600">
+            <span>Sort by</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              aria-label="Sort users"
+              className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="newest">Newest Joined</option>
+              <option value="oldest">Oldest Joined</option>
+              <option value="sessions_desc">Most Sessions</option>
+              <option value="name_asc">Name (A–Z)</option>
+              <option value="plan_tier">Highest Plan Tier</option>
+            </select>
+          </label>
+        </div>
+      </Card>
+
       <Card className="overflow-hidden border-slate-200 bg-white">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-indigo-600" />
             <CardTitle className="text-sm font-semibold sm:text-base">
-              Platform Users
+              Users Directory
             </CardTitle>
             <Badge variant="secondary" className="tabular-nums">
-              {users.length}
+              {filteredUsers.length}
             </Badge>
             <Badge variant="success" className="text-[10px] tabular-nums">
               {activeCount} Active
             </Badge>
-          </div>
-
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <div className="relative flex-1 sm:w-56">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search users or plan..."
-                aria-label="Search platform users"
-                className="h-8 pl-8 text-xs font-semibold"
-              />
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setShowAddForm((v) => !v)}
-            >
-              {showAddForm ? (
-                <>
-                  <X className="h-3.5 w-3.5" />
-                  Close
-                </>
-              ) : (
-                <>
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Add User
-                </>
-              )}
-            </Button>
           </div>
         </CardHeader>
 
@@ -328,6 +591,7 @@ export function AdminUsersTab({
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-3">User</th>
+                  <th className="px-3 py-3">Role</th>
                   <th className="px-3 py-3">Learner</th>
                   <th className="px-3 py-3">Subscription Plan</th>
                   <th className="px-3 py-3">Sessions</th>
@@ -337,26 +601,26 @@ export function AdminUsersTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {creating && <TableSkeletonRows rows={1} columns={7} />}
+                {creating && <TableSkeletonRows rows={1} columns={8} />}
                 {filteredUsers.length === 0 && !creating ? (
                   <TableEmptyRow
-                    colSpan={7}
+                    colSpan={8}
                     icon={UserCheck}
                     title="No data found"
                     description={
-                      query.trim()
-                        ? `No users match "${query.trim()}".`
+                      hasActiveFilters
+                        ? "No users match the selected filters."
                         : "No platform users have been added yet."
                     }
                     action={
-                      query.trim() ? (
+                      hasActiveFilters ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => setQuery("")}
+                          onClick={resetFilters}
                         >
-                          Clear search
+                          Clear filters
                         </Button>
                       ) : (
                         <Button
@@ -406,6 +670,12 @@ export function AdminUsersTab({
                           </div>
                         </td>
 
+                        <td className="px-3 py-3 text-slate-600">
+                          <Badge variant="outline" className="text-[10px]">
+                            {user.role}
+                          </Badge>
+                        </td>
+
                         <td className="px-3 py-3 font-medium text-slate-700">
                           {user.childName}{" "}
                           <span className="text-slate-400">
@@ -434,7 +704,7 @@ export function AdminUsersTab({
                           </select>
                         </td>
 
-                        <td className="px-3 py-3 font-semibold text-slate-700 tabular-nums">
+                        <td className="px-3 py-3 font-mono font-semibold text-slate-700 tabular-nums">
                           {user.sessionsCompleted}
                         </td>
 
@@ -506,7 +776,7 @@ export function AdminUsersTab({
                                 size="icon"
                                 aria-label={`Delete ${user.name}`}
                                 onClick={() => setConfirmDeleteId(user.id)}
-                                className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                className="h-7 w-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -522,6 +792,6 @@ export function AdminUsersTab({
           </div>
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 }

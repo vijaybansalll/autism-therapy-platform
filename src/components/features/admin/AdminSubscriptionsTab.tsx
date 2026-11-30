@@ -2,148 +2,292 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
   Check,
+  CircleCheck,
   ExternalLink,
-  Film,
+  Loader2,
   Pencil,
   Plus,
-  UploadCloud,
+  Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
+import { AdminBreadcrumbs } from "@/components/features/admin/AdminBreadcrumbs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   SUBSCRIPTION_PLANS,
-  SUBSCRIPTION_TIER_OPTIONS,
   type PlanId,
   type SubscriptionPlanMeta,
 } from "@/shared/constants/plans";
-import type {
-  PlatformUser,
-  SubscriptionTier,
-  VideoRecord,
-} from "@/shared/types/domain";
+import type { PlatformUser } from "@/shared/types/domain";
 import { cn } from "@/shared/utils/cn";
-import { formatTimestamp } from "@/shared/utils/format";
 
 interface AdminSubscriptionsTabProps {
-  plans?: SubscriptionPlanMeta[];
-  videos: VideoRecord[];
-  users: PlatformUser[];
-  savingId: string | null;
-  onUpdatePlanPricing: (
-    planId: PlanId,
-    pricing: { monthlyPrice: number; annualPrice: number }
-  ) => Promise<boolean>;
-  onChangeVideoTier: (videoId: string, tier: SubscriptionTier) => Promise<void>;
-  onTogglePublish: (video: VideoRecord) => Promise<void>;
-  onOpenVideoWorkspace: (videoId: string) => void;
-  onUploadToTier: (tier: SubscriptionTier) => void;
+  initialPlans?: SubscriptionPlanMeta[];
+  initialUsers: PlatformUser[];
+}
+
+interface PlanDraft {
+  tierLabel: string;
+  title: string;
+  description: string;
+  monthlyPrice: string;
+  annualPrice: string;
+  ctaLabel: string;
+  popular: boolean;
+  unlimitedTherapies: boolean;
+  maxTherapies: string;
+  benefits: string[];
+}
+
+function planToDraft(plan: SubscriptionPlanMeta): PlanDraft {
+  return {
+    tierLabel: plan.tierLabel,
+    title: plan.title,
+    description: plan.description,
+    monthlyPrice: String(plan.monthlyPrice),
+    annualPrice: String(plan.annualPrice),
+    ctaLabel: plan.ctaLabel,
+    popular: Boolean(plan.popular),
+    unlimitedTherapies: plan.maxTherapies === null,
+    maxTherapies: String(plan.maxTherapies ?? 4),
+    benefits: [...plan.benefits],
+  };
 }
 
 export function AdminSubscriptionsTab({
-  plans = SUBSCRIPTION_PLANS,
-  videos,
-  users,
-  savingId,
-  onUpdatePlanPricing,
-  onChangeVideoTier,
-  onTogglePublish,
-  onOpenVideoWorkspace,
-  onUploadToTier,
+  initialPlans = SUBSCRIPTION_PLANS,
+  initialUsers,
 }: AdminSubscriptionsTabProps) {
+  const [plans, setPlans] = React.useState<SubscriptionPlanMeta[]>(initialPlans);
   const [selectedPlanFilter, setSelectedPlanFilter] = React.useState<
     "all" | PlanId
   >("all");
+
   const [editingPlanId, setEditingPlanId] = React.useState<PlanId | null>(null);
-  const [draftMonthly, setDraftMonthly] = React.useState("");
-  const [draftAnnual, setDraftAnnual] = React.useState("");
+  const [draft, setDraft] = React.useState<PlanDraft | null>(null);
   const [savingPlanId, setSavingPlanId] = React.useState<PlanId | null>(null);
+  const [savedNotice, setSavedNotice] = React.useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = React.useState<string | null>(null);
 
   const packageGroups = React.useMemo(() => {
     return plans.map((plan) => {
-      const assignedVideos = videos.filter(
-        (v) => (v.subscriptionType ?? "basic") === plan.id
-      );
-      const activeSubscribersCount = users.filter(
+      const activeSubscribersCount = initialUsers.filter(
         (u) => u.subscriptionPlan === plan.id && u.status === "active"
       ).length;
 
       return {
         plan,
-        assignedVideos,
         activeSubscribersCount,
       };
     });
-  }, [plans, videos, users]);
+  }, [plans, initialUsers]);
 
   const visibleGroups =
     selectedPlanFilter === "all"
       ? packageGroups
       : packageGroups.filter((g) => g.plan.id === selectedPlanFilter);
 
-  const startEditPrice = (plan: SubscriptionPlanMeta) => {
+  const startEditingPlan = (plan: SubscriptionPlanMeta) => {
     setEditingPlanId(plan.id);
-    setDraftMonthly(String(plan.monthlyPrice));
-    setDraftAnnual(String(plan.annualPrice));
+    setDraft(planToDraft(plan));
+    setErrorNotice(null);
   };
 
-  const handleSavePrice = async (planId: PlanId) => {
-    const monthly = Number(draftMonthly);
-    const annual = Number(draftAnnual);
+  const cancelEditingPlan = () => {
+    setEditingPlanId(null);
+    setDraft(null);
+  };
+
+  const handleSavePlan = async (planId: PlanId) => {
+    if (!draft) return;
+    const monthlyPrice = Number(draft.monthlyPrice);
+    const annualPrice = Number(draft.annualPrice);
+    const maxTherapies = draft.unlimitedTherapies
+      ? null
+      : Math.max(1, Math.round(Number(draft.maxTherapies) || 1));
+    const benefits = draft.benefits.map((b) => b.trim()).filter(Boolean);
+
     if (
-      !Number.isFinite(monthly) ||
-      !Number.isFinite(annual) ||
-      monthly < 0 ||
-      annual < 0
+      !draft.title.trim() ||
+      !draft.tierLabel.trim() ||
+      !draft.description.trim() ||
+      !draft.ctaLabel.trim() ||
+      !Number.isFinite(monthlyPrice) ||
+      !Number.isFinite(annualPrice) ||
+      monthlyPrice < 0 ||
+      annualPrice < 0 ||
+      benefits.length === 0
     ) {
+      setErrorNotice(
+        "Please fill in all card fields, non-negative prices, and at least one benefit."
+      );
       return;
     }
+
     setSavingPlanId(planId);
+    setErrorNotice(null);
+    setSavedNotice(null);
     try {
-      const ok = await onUpdatePlanPricing(planId, {
-        monthlyPrice: monthly,
-        annualPrice: annual,
+      const res = await fetch("/api/admin/plans", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: planId,
+          tierLabel: draft.tierLabel.trim(),
+          title: draft.title.trim(),
+          description: draft.description.trim(),
+          monthlyPrice,
+          annualPrice,
+          popular: draft.popular,
+          ctaLabel: draft.ctaLabel.trim(),
+          benefits,
+          maxTherapies,
+        }),
       });
-      if (ok) {
+      const data = (await res.json()) as {
+        plan?: SubscriptionPlanMeta;
+        plans?: SubscriptionPlanMeta[];
+        error?: string;
+      };
+      if (res.ok && data.plans) {
+        setPlans(data.plans);
         setEditingPlanId(null);
+        setDraft(null);
+        setSavedNotice(
+          `Saved all client card details for ${data.plan?.title ?? planId}`
+        );
+      } else {
+        setErrorNotice(data.error || "Failed to save subscription card.");
       }
+    } catch {
+      setErrorNotice("Network error while saving subscription card.");
     } finally {
       setSavingPlanId(null);
     }
   };
 
+  const updateBenefit = (index: number, value: string) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const next = [...prev.benefits];
+      next[index] = value;
+      return { ...prev, benefits: next };
+    });
+  };
+
+  const addBenefit = () => {
+    setDraft((prev) =>
+      prev
+        ? { ...prev, benefits: [...prev.benefits, "New included benefit"] }
+        : prev
+    );
+  };
+
+  const removeBenefit = (index: number) => {
+    setDraft((prev) => {
+      if (!prev || prev.benefits.length <= 1) return prev;
+      return {
+        ...prev,
+        benefits: prev.benefits.filter((_, i) => i !== index),
+      };
+    });
+  };
+
+  const moveBenefit = (index: number, delta: -1 | 1) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const target = index + delta;
+      if (target < 0 || target >= prev.benefits.length) return prev;
+      const next = [...prev.benefits];
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...prev, benefits: next };
+    });
+  };
+
   return (
     <motion.div
-      key="admin-subscriptions-tab"
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.18 }}
       className="space-y-6"
     >
+      <AdminBreadcrumbs items={[{ label: "Subscriptions" }]} />
+
       <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
-            Subscriptions
+          <h1 className="font-display text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+            Subscriptions &amp; Cards
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Edit package pricing and manage assigned therapy videos.
+          <p className="mt-1 text-sm text-slate-600">
+            Customize every detail of the client-facing subscription cards.
           </p>
         </div>
 
-        <Link href="/subscriptions">
+        <Link href="/subscriptions" prefetch>
           <Button type="button" variant="outline" size="sm">
             <ExternalLink className="h-3.5 w-3.5" />
-            Public Pricing
+            View Client Pricing
           </Button>
         </Link>
       </div>
+
+      <AnimatePresence>
+        {errorNotice && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
+          >
+            <span className="flex items-center gap-1.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              {errorNotice}
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => setErrorNotice(null)}
+              className="cursor-pointer rounded-full p-1 text-rose-500 transition hover:bg-rose-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+
+        {savedNotice && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
+          >
+            <span className="flex items-center gap-1.5">
+              <Check className="h-4 w-4 text-emerald-600" />
+              {savedNotice}
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss notice"
+              onClick={() => setSavedNotice(null)}
+              className="cursor-pointer rounded-full p-1 text-emerald-600 transition hover:bg-emerald-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -156,9 +300,9 @@ export function AdminSubscriptionsTab({
               : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
           )}
         >
-          All ({videos.length})
+          All Plans ({plans.length})
         </button>
-        {packageGroups.map(({ plan, assignedVideos }) => {
+        {packageGroups.map(({ plan, activeSubscribersCount }) => {
           const active = selectedPlanFilter === plan.id;
           return (
             <button
@@ -172,234 +316,406 @@ export function AdminSubscriptionsTab({
                   : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               )}
             >
-              {plan.title} · ${plan.monthlyPrice}/mo ({assignedVideos.length})
+              {plan.title} · ${plan.monthlyPrice}/mo ({activeSubscribersCount})
             </button>
           );
         })}
       </div>
 
-      <div className="space-y-5">
-        {visibleGroups.map(({ plan, assignedVideos, activeSubscribersCount }) => {
-          const isEditingPrice = editingPlanId === plan.id;
-          const isSavingPrice = savingPlanId === plan.id;
+      <div className="space-y-6">
+        {visibleGroups.map(({ plan, activeSubscribersCount }) => {
+          const isEditing = editingPlanId === plan.id && draft !== null;
+          const isSaving = savingPlanId === plan.id;
 
           return (
             <Card
               key={plan.id}
               className="overflow-hidden border-slate-200 bg-white"
             >
-              <CardHeader className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <CardHeader className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="text-[10px]">
+                      {plan.tierLabel}
+                    </Badge>
                     <CardTitle className="text-base font-semibold text-slate-950">
                       {plan.title}
                     </CardTitle>
-
-                    {!isEditingPrice ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-600 tabular-nums">
-                          ${plan.monthlyPrice}/mo · ${plan.annualPrice}/mo annual
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => startEditPrice(plan)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-950"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Edit Price
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-                          Monthly $
-                          <Input
-                            type="number"
-                            min={0}
-                            step="1"
-                            value={draftMonthly}
-                            onChange={(e) => setDraftMonthly(e.target.value)}
-                            aria-label={`${plan.title} monthly price`}
-                            className="h-7 w-20 bg-white px-2 text-xs font-semibold tabular-nums"
-                          />
-                        </label>
-                        <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-                          Annual $
-                          <Input
-                            type="number"
-                            min={0}
-                            step="1"
-                            value={draftAnnual}
-                            onChange={(e) => setDraftAnnual(e.target.value)}
-                            aria-label={`${plan.title} annual price`}
-                            className="h-7 w-20 bg-white px-2 text-xs font-semibold tabular-nums"
-                          />
-                        </label>
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isSavingPrice}
-                          onClick={() => void handleSavePrice(plan.id)}
-                          className="h-7 px-2.5 text-xs"
-                        >
-                          <Check className="h-3 w-3" />
-                          Save
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isSavingPrice}
-                          onClick={() => setEditingPlanId(null)}
-                          className="h-7 px-2 text-xs"
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
-                      </div>
+                    {plan.popular && (
+                      <Badge className="text-[10px]">
+                        <Sparkles className="h-3 w-3" />
+                        Most Popular
+                      </Badge>
                     )}
+                    <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums">
+                      ${plan.monthlyPrice}/mo · ${plan.annualPrice}/mo annual
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 tabular-nums">
                     {activeSubscribersCount} active subscribers ·{" "}
-                    {assignedVideos.length}{" "}
-                    {assignedVideos.length === 1 ? "video" : "videos"}
+                    {plan.maxTherapies === null
+                      ? "Unlimited catalog access"
+                      : `Up to ${plan.maxTherapies} therapies`}
                   </p>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onUploadToTier(plan.id)}
-                >
-                  <UploadCloud className="h-3.5 w-3.5 text-indigo-600" />
-                  Upload to {plan.title}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!isEditing ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => startEditingPlan(plan)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit Plan
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isSaving}
+                      onClick={cancelEditingPlan}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Close Editor
+                    </Button>
+                  )}
+                </div>
               </CardHeader>
 
-              <CardContent className="p-0">
-                {assignedVideos.length === 0 ? (
-                  <EmptyState
-                    compact
-                    icon={Film}
-                    title="No data found"
-                    description={`No therapy videos are assigned to ${plan.title} yet.`}
-                    action={
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onUploadToTier(plan.id)}
-                      >
-                        <Plus className="h-3.5 w-3.5 text-indigo-600" />
-                        Add video to {plan.title}
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <div className="divide-y divide-slate-100">
-                    {assignedVideos.map((video) => {
-                      const busy = savingId === video.id;
-                      return (
-                        <div
-                          key={video.id}
-                          className="flex flex-col gap-3 px-5 py-3.5 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            {video.posterDataUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={video.posterDataUrl}
-                                alt={video.title}
-                                className="h-11 w-20 shrink-0 rounded-lg border border-slate-200 object-cover"
+              {/* Full Client Card Editor */}
+              <AnimatePresence initial={false}>
+                {isEditing && draft && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden border-b border-slate-200 bg-indigo-50/25"
+                  >
+                    <div className="space-y-5 p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-display text-sm font-semibold text-slate-950">
+                            Client Subscription Card Editor
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Every field here directly updates the card shown on
+                            the public Subscriptions page.
+                          </p>
+                        </div>
+
+                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800">
+                          <input
+                            type="checkbox"
+                            checked={draft.popular}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                popular: e.target.checked,
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-indigo-600"
+                          />
+                          <span>Highlight as &ldquo;Most Popular&rdquo;</span>
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={`${plan.id}-title`}
+                            className="text-xs font-semibold text-slate-700"
+                          >
+                            Plan Title
+                          </label>
+                          <Input
+                            id={`${plan.id}-title`}
+                            value={draft.title}
+                            onChange={(e) =>
+                              setDraft({ ...draft, title: e.target.value })
+                            }
+                            className="h-9 text-xs font-semibold"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={`${plan.id}-tier-label`}
+                            className="text-xs font-semibold text-slate-700"
+                          >
+                            Tier Badge Label
+                          </label>
+                          <Input
+                            id={`${plan.id}-tier-label`}
+                            value={draft.tierLabel}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                tierLabel: e.target.value,
+                              })
+                            }
+                            className="h-9 text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={`${plan.id}-monthly`}
+                            className="text-xs font-semibold text-slate-700"
+                          >
+                            Monthly Price ($)
+                          </label>
+                          <Input
+                            id={`${plan.id}-monthly`}
+                            type="number"
+                            min={0}
+                            step="1"
+                            value={draft.monthlyPrice}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                monthlyPrice: e.target.value,
+                              })
+                            }
+                            className="h-9 font-mono text-xs font-semibold tabular-nums"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={`${plan.id}-annual`}
+                            className="text-xs font-semibold text-slate-700"
+                          >
+                            Annual Price ($/mo)
+                          </label>
+                          <Input
+                            id={`${plan.id}-annual`}
+                            type="number"
+                            min={0}
+                            step="1"
+                            value={draft.annualPrice}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                annualPrice: e.target.value,
+                              })
+                            }
+                            className="h-9 font-mono text-xs font-semibold tabular-nums"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="space-y-1.5 lg:col-span-6">
+                          <label
+                            htmlFor={`${plan.id}-desc`}
+                            className="text-xs font-semibold text-slate-700"
+                          >
+                            Card Description
+                          </label>
+                          <Textarea
+                            id={`${plan.id}-desc`}
+                            value={draft.description}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                description: e.target.value,
+                              })
+                            }
+                            className="min-h-[76px] text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5 lg:col-span-3">
+                          <label
+                            htmlFor={`${plan.id}-cta`}
+                            className="text-xs font-semibold text-slate-700"
+                          >
+                            Button CTA Text
+                          </label>
+                          <Input
+                            id={`${plan.id}-cta`}
+                            value={draft.ctaLabel}
+                            onChange={(e) =>
+                              setDraft({ ...draft, ctaLabel: e.target.value })
+                            }
+                            className="h-9 text-xs font-semibold"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5 lg:col-span-3">
+                          <span className="block text-xs font-semibold text-slate-700">
+                            Therapy Access Limit
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
+                              <input
+                                type="checkbox"
+                                checked={draft.unlimitedTherapies}
+                                onChange={(e) =>
+                                  setDraft({
+                                    ...draft,
+                                    unlimitedTherapies: e.target.checked,
+                                  })
+                                }
+                                className="h-3.5 w-3.5 accent-indigo-600"
                               />
-                            ) : (
-                              <div className="flex h-11 w-20 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-400">
-                                <Film className="h-4 w-4" />
-                              </div>
+                              Unlimited
+                            </label>
+                            {!draft.unlimitedTherapies && (
+                              <Input
+                                type="number"
+                                min={1}
+                                max={999}
+                                value={draft.maxTherapies}
+                                onChange={(e) =>
+                                  setDraft({
+                                    ...draft,
+                                    maxTherapies: e.target.value,
+                                  })
+                                }
+                                aria-label="Maximum therapies count"
+                                className="h-9 w-20 font-mono text-xs tabular-nums"
+                              />
                             )}
-
-                            <div className="min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => onOpenVideoWorkspace(video.id)}
-                                className="cursor-pointer truncate text-left text-sm font-semibold text-slate-950 hover:text-indigo-600"
-                              >
-                                {video.title}
-                              </button>
-                              <p className="truncate text-xs text-slate-500 tabular-nums">
-                                {video.category} · {formatTimestamp(video.duration)}{" "}
-                                · {video.chapters.length} steps
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void onTogglePublish(video)}
-                              className="cursor-pointer"
-                              title={
-                                video.published
-                                  ? "Click to unpublish"
-                                  : "Click to publish"
-                              }
-                            >
-                              <Badge
-                                variant={video.published ? "success" : "outline"}
-                                className="text-[10px]"
-                              >
-                                {video.published
-                                  ? "Live"
-                                  : video.scheduledPublishAt
-                                    ? "Scheduled"
-                                    : "Draft"}
-                              </Badge>
-                            </button>
-
-                            <select
-                              value={video.subscriptionType ?? "basic"}
-                              disabled={busy}
-                              aria-label={`Package tier for ${video.title}`}
-                              onChange={(e) =>
-                                void onChangeVideoTier(
-                                  video.id,
-                                  e.target.value as SubscriptionTier
-                                )
-                              }
-                              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800"
-                            >
-                              {SUBSCRIPTION_TIER_OPTIONS.map((opt) => (
-                                <option key={opt.id} value={opt.id}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => onOpenVideoWorkspace(video.id)}
-                              className="h-8 text-xs"
-                            >
-                              Edit
-                            </Button>
-
-                            <Link
-                              href={`/?video=${video.id}`}
-                              aria-label={`Preview ${video.title}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-800"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </Link>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                      </div>
+
+                      {/* Benefits List Editor */}
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-700">
+                            Card Benefits / Features ({draft.benefits.length})
+                          </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={addBenefit}
+                            className="h-7 px-2.5 text-xs"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Add Benefit
+                          </Button>
+                        </div>
+
+                        <div className="space-y-2">
+                          {draft.benefits.map((benefit, idx) => (
+                            <div
+                              key={`${plan.id}-ben-${idx}`}
+                              className="flex items-center gap-2"
+                            >
+                              <CircleCheck className="h-4 w-4 shrink-0 text-indigo-500" />
+                              <Input
+                                value={benefit}
+                                onChange={(e) =>
+                                  updateBenefit(idx, e.target.value)
+                                }
+                                aria-label={`Benefit ${idx + 1}`}
+                                className="h-8 flex-1 text-xs"
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={idx === 0}
+                                aria-label="Move benefit up"
+                                onClick={() => moveBenefit(idx, -1)}
+                                className="h-8 w-8"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={idx === draft.benefits.length - 1}
+                                aria-label="Move benefit down"
+                                onClick={() => moveBenefit(idx, 1)}
+                                className="h-8 w-8"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={draft.benefits.length <= 1}
+                                aria-label="Remove benefit"
+                                onClick={() => removeBenefit(idx)}
+                                className="h-8 w-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/80 pt-3">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isSaving}
+                          onClick={cancelEditingPlan}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          disabled={isSaving}
+                          onClick={() => void handleSavePlan(plan.id)}
+                        >
+                          {isSaving ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                          Save Plan Changes
+                        </Button>
+                      </div>
+                    </div>
+                  </motion.div>
                 )}
-              </CardContent>
+              </AnimatePresence>
+
+              {!isEditing && (
+                <CardContent className="grid grid-cols-1 gap-4 px-5 py-4 lg:grid-cols-12">
+                  <div className="space-y-1 lg:col-span-5">
+                    <p className="text-xs font-semibold text-slate-700">
+                      Client Card Copy
+                    </p>
+                    <p className="text-xs leading-relaxed text-slate-500">
+                      {plan.description}
+                    </p>
+                    <p className="pt-1 text-[11px] font-medium text-slate-500">
+                      CTA Button:{" "}
+                      <span className="font-semibold text-slate-800">
+                        {plan.ctaLabel}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="lg:col-span-7">
+                    <p className="mb-1.5 text-xs font-semibold text-slate-700">
+                      Included Benefits ({plan.benefits.length})
+                    </p>
+                    <ul className="grid grid-cols-1 gap-1.5 text-xs text-slate-600 sm:grid-cols-2">
+                      {plan.benefits.map((b) => (
+                        <li key={b} className="flex items-start gap-1.5">
+                          <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          <span className="leading-snug">{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </CardContent>
+              )}
             </Card>
           );
         })}

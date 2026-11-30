@@ -63,8 +63,15 @@ export const videoPatchSchema = z.object({
 
 export const planPatchSchema = z.object({
   id: subscriptionTierSchema,
+  tierLabel: z.string().trim().min(1).max(80).optional(),
+  title: z.string().trim().min(1).max(80).optional(),
+  description: z.string().trim().min(1).max(400).optional(),
   monthlyPrice: z.number().min(0).max(99999).optional(),
   annualPrice: z.number().min(0).max(99999).optional(),
+  popular: z.boolean().optional(),
+  ctaLabel: z.string().trim().min(1).max(80).optional(),
+  benefits: z.array(z.string().trim().min(1).max(200)).min(1).max(12).optional(),
+  maxTherapies: z.number().int().min(1).max(999).nullable().optional(),
 });
 
 export const createUserSchema = z.object({

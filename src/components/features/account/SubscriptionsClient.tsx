@@ -165,25 +165,28 @@ export function SubscriptionsClient({
               {/* Top Header Inner Card */}
               <div className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white px-6 pb-4 pt-5">
                 {isRecommended && (
-                  <>
-                    <Badge className="absolute right-3 top-3 z-10 border-0 bg-indigo-600/15 text-indigo-700">
-                      Most Popular
-                    </Badge>
-                    <div
-                      className="pointer-events-none absolute -left-2 -top-px inset-0 z-0 opacity-60"
-                      style={CIRCUIT_BOARD_STYLE}
-                    />
-                  </>
+                  <div
+                    className="pointer-events-none absolute -left-2 -top-px inset-0 z-0 opacity-60"
+                    style={CIRCUIT_BOARD_STYLE}
+                  />
                 )}
 
                 <div className="relative z-10">
-                  <div className="mb-5 flex items-center justify-between gap-2">
-                    <Icon className="h-6 w-6 text-indigo-600" />
-                    {isEnrolled && (
-                      <span className="rounded-full bg-slate-950 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                        Active Plan
-                      </span>
-                    )}
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                    <Icon className="h-6 w-6 shrink-0 text-indigo-600" />
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {isEnrolled && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Active Plan
+                        </span>
+                      )}
+                      {isRecommended && (
+                        <Badge className="border-0 bg-indigo-600/15 text-[10px] text-indigo-700">
+                          Most Popular
+                        </Badge>
+                      )}
+                    </div>
                   </div>
 
                   <h2 className="text-2xl font-medium tracking-tight text-slate-950">

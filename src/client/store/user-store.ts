@@ -28,10 +28,29 @@ export interface PurchaseRecord {
   status: "active" | "previous";
 }
 
+export type DocumentCategory =
+  | "Medical History"
+  | "Assessment / Evaluation"
+  | "Therapy Plan / IEP"
+  | "Prescription / Report"
+  | "Other";
+
+export interface UserDocument {
+  id: string;
+  name: string;
+  category: DocumentCategory;
+  mimeType: string;
+  size: number;
+  dataUrl: string;
+  notes?: string;
+  uploadedAt: string;
+}
+
 export interface UserStoreState {
   profile: UserProfile;
   enrolledPlan: PlanId | null;
   purchases: PurchaseRecord[];
+  documents: UserDocument[];
   loggedIn: boolean;
   hydrated: boolean;
 }
@@ -39,6 +58,7 @@ export interface UserStoreState {
 const PROFILE_KEY = "kindstep-user-profile";
 const PLAN_KEY = "kindstep-enrolled-plan";
 const PURCHASES_KEY = "kindstep-purchase-history";
+const DOCUMENTS_KEY = "kindstep-user-documents";
 const AUTH_KEY = "kindstep-user-logged-in";
 const STORE_EVENT = "kindstep-user-store-updated";
 
@@ -68,6 +88,7 @@ export function readUserStore(): UserStoreState {
       profile: DEFAULT_PROFILE,
       enrolledPlan: null,
       purchases: [],
+      documents: [],
       loggedIn: true,
       hydrated: false,
     };
@@ -123,6 +144,17 @@ export function readUserStore(): UserStoreState {
     }
   }
 
+  let documents: UserDocument[] = [];
+  try {
+    const rawDocs = window.localStorage.getItem(DOCUMENTS_KEY);
+    if (rawDocs) {
+      const parsed: unknown = JSON.parse(rawDocs);
+      if (Array.isArray(parsed)) documents = parsed as UserDocument[];
+    }
+  } catch {
+    documents = [];
+  }
+
   let loggedIn = true;
   try {
     const rawAuth = window.localStorage.getItem(AUTH_KEY);
@@ -131,7 +163,14 @@ export function readUserStore(): UserStoreState {
     loggedIn = true;
   }
 
-  return { profile, enrolledPlan, purchases, loggedIn, hydrated: true };
+  return {
+    profile,
+    enrolledPlan,
+    purchases,
+    documents,
+    loggedIn,
+    hydrated: true,
+  };
 }
 
 function emitStoreChange() {
@@ -143,6 +182,41 @@ function emitStoreChange() {
 export function saveUserProfile(nextProfile: UserProfile): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
+  emitStoreChange();
+}
+
+export function addUserDocument(
+  doc: Omit<UserDocument, "id" | "uploadedAt">
+): { ok: true; document: UserDocument } | { ok: false; error: string } {
+  const newDoc: UserDocument = {
+    ...doc,
+    id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    uploadedAt: new Date().toISOString(),
+  };
+
+  if (typeof window !== "undefined") {
+    try {
+      const current = readUserStore();
+      const next = [newDoc, ...current.documents];
+      window.localStorage.setItem(DOCUMENTS_KEY, JSON.stringify(next));
+      emitStoreChange();
+    } catch {
+      return {
+        ok: false,
+        error:
+          "Browser storage limit reached. Try uploading a smaller document (under 2 MB) or removing older files.",
+      };
+    }
+  }
+
+  return { ok: true, document: newDoc };
+}
+
+export function removeUserDocument(docId: string): void {
+  if (typeof window === "undefined") return;
+  const current = readUserStore();
+  const next = current.documents.filter((d) => d.id !== docId);
+  window.localStorage.setItem(DOCUMENTS_KEY, JSON.stringify(next));
   emitStoreChange();
 }
 
@@ -191,6 +265,7 @@ export function useUserStore(): UserStoreState {
     profile: DEFAULT_PROFILE,
     enrolledPlan: null,
     purchases: [],
+    documents: [],
     loggedIn: true,
     hydrated: false,
   });

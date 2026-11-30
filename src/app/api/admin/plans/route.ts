@@ -3,7 +3,7 @@ import { planPatchSchema } from "@/shared/validation/schemas";
 import { apiError, readJsonBody } from "@/server/http/api-response";
 import {
   listSubscriptionPlans,
-  updateSubscriptionPlanPricing,
+  updateSubscriptionPlan,
 } from "@/server/storage/plans.store";
 
 export const runtime = "nodejs";
@@ -20,18 +20,20 @@ export async function PATCH(request: Request) {
 
     const parsed = planPatchSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
-      return apiError("Invalid plan pricing payload", 400);
+      return apiError(
+        "Invalid subscription plan payload",
+        400,
+        parsed.error.flatten()
+      );
     }
 
-    const result = await updateSubscriptionPlanPricing(parsed.data.id, {
-      monthlyPrice: parsed.data.monthlyPrice,
-      annualPrice: parsed.data.annualPrice,
-    });
+    const { id, ...patch } = parsed.data;
+    const result = await updateSubscriptionPlan(id, patch);
 
     if (!result) return apiError("Plan not found", 404);
     return NextResponse.json({ plan: result.updated, plans: result.plans });
   } catch (error) {
-    console.error("Failed to update plan pricing:", error);
-    return apiError("Failed to update plan pricing", 500);
+    console.error("Failed to update subscription plan:", error);
+    return apiError("Failed to update subscription plan", 500);
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
@@ -7,13 +8,16 @@ import {
   Award,
   CreditCard,
   Crown,
+  LayoutList,
   ReceiptText,
   Sprout,
+  Table2,
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SPRING_SNAPPY } from "@/shared/constants/motion";
 import type { PlanId } from "@/shared/constants/plans";
 import { cn } from "@/shared/utils/cn";
 import { formatOrderDate } from "@/shared/utils/format";
@@ -26,11 +30,14 @@ const PLAN_ICON: Record<PlanId, React.ComponentType<{ className?: string }>> = {
   ultra: Crown,
 };
 
+type ViewMode = "list" | "table";
+
 export function PurchaseHistoryClient() {
   const { purchases, enrolledPlan, hydrated } = useUserStore();
+  const [viewMode, setViewMode] = React.useState<ViewMode>("list");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 pb-12">
+    <div className="mx-auto max-w-5xl space-y-8 pb-12">
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
@@ -42,12 +49,56 @@ export function PurchaseHistoryClient() {
           </p>
         </div>
 
-        <Link href="/subscriptions" prefetch>
-          <Button variant="outline" className="rounded-full px-5 text-xs sm:text-sm">
-            {enrolledPlan ? "Change Plan" : "Browse Plans"}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Purchase history view format"
+            className="relative inline-flex rounded-full border border-slate-200/90 bg-slate-100/90 p-1"
+          >
+            {(
+              [
+                { id: "list", label: "List", icon: LayoutList },
+                { id: "table", label: "Table", icon: Table2 },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = viewMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setViewMode(opt.id)}
+                  className={cn(
+                    "relative z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+                    active
+                      ? "text-slate-950"
+                      : "text-slate-600 hover:text-slate-900"
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="purchase-view-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/90"
+                    />
+                  )}
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Link href="/subscriptions" prefetch>
+            <Button
+              variant="outline"
+              className="rounded-full px-5 text-xs sm:text-sm"
+            >
+              {enrolledPlan ? "Change Plan" : "Browse Plans"}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {!hydrated ? (
@@ -87,6 +138,88 @@ export function PurchaseHistoryClient() {
               </Link>
             }
           />
+        </motion.div>
+      ) : viewMode === "table" ? (
+        <motion.div
+          key="purchase-table-view"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18 }}
+          className="surface-card overflow-hidden rounded-2xl"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-3">Plan</th>
+                  <th className="px-3 py-3">Invoice ID</th>
+                  <th className="px-3 py-3">Billing</th>
+                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Amount</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {purchases.map((item) => {
+                  const Icon = PLAN_ICON[item.planId] ?? CreditCard;
+                  const isActive = item.status === "active";
+                  return (
+                    <tr
+                      key={item.id}
+                      className="transition-colors hover:bg-slate-50/70"
+                    >
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700">
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <span className="font-semibold text-slate-950">
+                            {item.planTitle} Plan
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3.5 font-mono text-[11px] text-slate-600">
+                        {item.id}
+                      </td>
+                      <td className="px-3 py-3.5 capitalize text-slate-600">
+                        {item.billing}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-slate-600 tabular-nums">
+                        {formatOrderDate(item.purchasedAt)}
+                      </td>
+                      <td className="px-3 py-3.5 font-mono font-semibold text-slate-950 tabular-nums">
+                        ${item.amount.toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                            isActive
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                              : "bg-slate-100 text-slate-600"
+                          )}
+                        >
+                          {isActive ? "Active" : "Previous"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <Link href="/subscriptions" prefetch>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 rounded-full px-3 text-xs"
+                          >
+                            Manage
+                          </Button>
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </motion.div>
       ) : (
         <div className="space-y-3">
@@ -146,7 +279,9 @@ export function PurchaseHistoryClient() {
                       ${item.amount.toFixed(2)}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      {item.billing === "annual" ? "Billed yearly" : "Billed monthly"}
+                      {item.billing === "annual"
+                        ? "Billed yearly"
+                        : "Billed monthly"}
                     </div>
                   </div>
 
