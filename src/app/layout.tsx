@@ -5,6 +5,7 @@ import { TopNav } from "@/components/layout/TopNav";
 import { AppProviders } from "@/components/providers/AppProviders";
 import "./globals.css";
 
+// inter fonts
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
@@ -42,8 +43,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
-    >
+      className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-screen bg-slate-50 text-slate-950 antialiased selection:bg-indigo-100 selection:text-indigo-900">
         <AppProviders>
           <TopNav />
