@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowUp,
   Camera,
-  HelpCircle,
   ImagePlus,
   Loader2,
   Mic,
@@ -19,6 +18,7 @@ import { AiSupportMessageItem } from "@/components/features/ai-support/AiSupport
 import { useVoiceCapture } from "@/components/features/ai-support/useVoiceCapture";
 import { Card } from "@/components/ui/card";
 import type { FrogMascotState } from "@/components/ui/frog-mascot";
+import { LiquidFlipText } from "@/components/ui/liquid-text";
 import { Textarea } from "@/components/ui/textarea";
 
 const FrogMascotStage = dynamic(
@@ -61,6 +61,13 @@ interface AttachedImage {
   dataUrl: string;
 }
 
+const BOT_TAGLINES = [
+  "Watch & Practice",
+  "Step by Step",
+  "Live Feedback",
+  "Calm Guidance",
+];
+
 const MASCOT_STATUS_LABELS: Partial<Record<FrogMascotState, string | null>> = {
   idle: null,
   working: "Listening…",
@@ -68,27 +75,6 @@ const MASCOT_STATUS_LABELS: Partial<Record<FrogMascotState, string | null>> = {
   done: "Speaking…",
   limit: "Notice",
 };
-
-function buildWelcomeMessage(video: VideoRecord): ChatMessage {
-  const faqPrompts =
-    video.faqs && video.faqs.length > 0
-      ? video.faqs.slice(0, 10).map((f) => f.question)
-      : ["Summarize", "Current step", "Breakpoints"];
-
-  return {
-    id: `welcome-${video.id}`,
-    role: "assistant",
-    inputMode: "text",
-    createdAt: new Date().toISOString(),
-    content: `Ask about "${video.title}" (${video.chapters.length} steps), pick one of the ${video.faqs?.length ?? 0} therapy FAQs below, attach an image, or use Speak.`,
-    citations: video.chapters.slice(0, 3).map((c) => ({
-      timestamp: c.startTime,
-      label: `${String(c.index).padStart(2, "0")}`,
-      chapterId: c.id,
-    })),
-    followUps: faqPrompts,
-  };
-}
 
 export function AiSupportSection({
   video,
@@ -106,11 +92,8 @@ export function AiSupportSection({
   const [isLoading, setIsLoading] = React.useState(false);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = React.useState(false);
-  const [faqsOpen, setFaqsOpen] = React.useState(false);
 
-  const [messages, setMessages] = React.useState<ChatMessage[]>(() => [
-    buildWelcomeMessage(video),
-  ]);
+  const [messages, setMessages] = React.useState<ChatMessage[]>([]);
 
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
   const plusMenuRef = React.useRef<HTMLDivElement | null>(null);
@@ -166,6 +149,29 @@ export function AiSupportSection({
               role: m.role,
               content: m.content,
             })),
+            practiceSession: practiceAnalysis
+              ? {
+                  overallScore: practiceAnalysis.overallScore,
+                  overallRating: practiceAnalysis.overallRating,
+                  summary: practiceAnalysis.summary,
+                  improvementPoints: practiceAnalysis.improvementPoints,
+                  checkpoints: practiceAnalysis.mismatches.map((m) => ({
+                    timestamp: m.timestamp,
+                    chapterIndex: m.chapterIndex,
+                    chapterTitle: m.chapterTitle,
+                    breakpointLabel: m.breakpointLabel,
+                    alignmentScore: m.alignmentScore,
+                    visualMatchScore: m.visualMatchScore,
+                    ragSimilarityScore: m.ragSimilarityScore,
+                    videoMovement: m.videoMovement,
+                    webcamMovement: m.webcamMovement,
+                    matchedElements: m.matchedElements,
+                    missingElements: m.missingElements,
+                    issue: m.issue,
+                    improvementPoints: m.improvementPoints,
+                  })),
+                }
+              : undefined,
           }),
         });
 
@@ -212,7 +218,7 @@ export function AiSupportSection({
         setIsLoading(false);
       }
     },
-    [attachedImages, currentTime, isLoading, messages, video.id]
+    [attachedImages, currentTime, isLoading, messages, practiceAnalysis, video.id]
   );
 
   const handleVoiceTranscript = React.useCallback(
@@ -245,11 +251,10 @@ export function AiSupportSection({
   setVoiceStatusRef.current = setVoiceStatus;
 
   React.useEffect(() => {
-    setMessages([buildWelcomeMessage(video)]);
+    setMessages([]);
     setHasInteracted(false);
-    setFaqsOpen(false);
     lastSessionIdRef.current = null;
-  }, [video.id, video.title, video.chapters, video.faqs]);
+  }, [video.id]);
 
   React.useEffect(() => {
     if (!practiceAnalysis) return;
@@ -270,9 +275,13 @@ export function AiSupportSection({
           practiceAnalysis.mismatches.length > 0
             ? [
                 `How can I improve Step ${practiceAnalysis.mismatches[0].chapterIndex}?`,
-                "Summarize the key focus cues",
+                "Compare my webcam elements with the video",
+                "Summarize my webcam practice score",
               ]
-            : ["Summarize all steps", "What should I practice next?"],
+            : [
+                "Summarize this video's steps",
+                "What happened in my webcam practice?",
+              ],
       },
     ]);
   }, [practiceAnalysis]);
@@ -379,14 +388,12 @@ export function AiSupportSection({
 
   const isInitialView =
     !hasInteracted &&
-    messages.length <= 1 &&
+    messages.length === 0 &&
     !isLoading &&
     !isAnalyzingPractice &&
     voiceStatus === "idle";
 
   const mascotStatusLabel = MASCOT_STATUS_LABELS[mascotState] ?? null;
-
-  const videoFaqs = video.faqs?.slice(0, 10) ?? [];
 
   return (
     <section aria-labelledby="ai-support-heading" className="h-full min-h-0">
@@ -411,22 +418,6 @@ export function AiSupportSection({
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-1.5"
               >
-                {videoFaqs.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setFaqsOpen((v) => !v)}
-                    aria-expanded={faqsOpen}
-                    className={cn(
-                      "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition",
-                      faqsOpen
-                        ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
-                    )}
-                  >
-                    <HelpCircle className="h-3 w-3" />
-                    <span>FAQs ({videoFaqs.length})</span>
-                  </button>
-                )}
                 {mascotStatusLabel && (
                   <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600">
                     {mascotStatusLabel}
@@ -447,46 +438,6 @@ export function AiSupportSection({
           </AnimatePresence>
         </header>
 
-        <AnimatePresence>
-          {!isInitialView && faqsOpen && videoFaqs.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.16 }}
-              className="shrink-0 overflow-hidden border-b border-slate-200/80 bg-slate-50/80"
-            >
-              <div className="max-h-40 space-y-1.5 overflow-y-auto px-3.5 py-2.5">
-                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                  <span>Therapy FAQs ({videoFaqs.length})</span>
-                  <button
-                    type="button"
-                    onClick={() => setFaqsOpen(false)}
-                    className="cursor-pointer text-slate-400 hover:text-slate-700"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {videoFaqs.map((faq) => (
-                    <button
-                      key={faq.id}
-                      type="button"
-                      onClick={() => {
-                        setFaqsOpen(false);
-                        void sendMessage(faq.question, "text", []);
-                      }}
-                      className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-left text-[11px] font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-slate-950"
-                    >
-                      {faq.question}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         <div
           ref={scrollContainerRef}
           className="min-h-0 flex-1 overflow-y-auto bg-white px-3.5 py-4"
@@ -497,45 +448,18 @@ export function AiSupportSection({
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.2 }}
-              className="flex min-h-full flex-col items-center justify-center gap-3 px-1 py-2 text-center"
+              className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 px-2 text-center"
             >
               <FrogMascotStage
                 embedded
                 name="Voice AI"
-                size={124}
+                size={140}
                 showTag={false}
                 statusLabels={MASCOT_STATUS_LABELS}
                 state={mascotState}
                 showFocusButton={false}
               />
-
-              <div className="w-full max-w-[310px] space-y-2.5">
-                <p className="text-xs leading-relaxed text-slate-500">
-                  {messages[0]?.content}
-                </p>
-
-                {messages[0]?.followUps && messages[0].followUps.length > 0 && (
-                  <div className="space-y-1.5">
-                    {videoFaqs.length > 0 && (
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Generated Therapy FAQs ({videoFaqs.length})
-                      </p>
-                    )}
-                    <div className="flex flex-wrap justify-center gap-1.5">
-                      {messages[0].followUps.map((q) => (
-                        <button
-                          key={q}
-                          type="button"
-                          onClick={() => void sendMessage(q, "text", [])}
-                          className="cursor-pointer rounded-full border border-slate-200/90 bg-white px-2.5 py-1 text-left text-[11px] font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-slate-950"
-                        >
-                          {q}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <LiquidFlipText texts={BOT_TAGLINES} />
             </motion.div>
           ) : (
             <div className="space-y-4">

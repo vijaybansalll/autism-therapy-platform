@@ -323,9 +323,9 @@ export function captureLivePracticeSample(params: {
   const videoPct = Math.round(smoothedVideo * 100);
 
   let issue: string | null = null;
-  let suggestion = `Keep mirroring the movement pace shown in Step ${chapterIndex} (${cueLabel}).`;
+  let suggestion = `Keep mirroring the pacing and gestures shown in Step ${chapterIndex} (${cueLabel}).`;
   let improvementPoints: string[] = [
-    `Maintain steady pacing with "${cueLabel}" (${webcamPct}% webcam vs ${videoPct}% video movement).`,
+    `Maintain steady engagement and pacing with "${cueLabel}" at ${formatTimestamp(cueTime)}.`,
     `Continue reinforcing Step ${chapterIndex} with clear visual attention.`,
   ];
 
@@ -338,18 +338,18 @@ export function captureLivePracticeSample(params: {
     ];
   } else if (alignmentScore < 72) {
     if (smoothedWebcam < smoothedVideo) {
-      issue = `Webcam movement (${webcamPct}%) was much lower than the therapy video (${videoPct}%) at "${cueLabel}".`;
+      issue = `Webcam activity was lower than the therapy video demonstration at "${cueLabel}".`;
       suggestion = `Replay ${formatTimestamp(cueTime)} and prompt the learner to mirror the action.`;
       improvementPoints = [
         `Replay ${formatTimestamp(cueTime)} (${cueLabel}) and pause for 3–5 seconds of clear modeling.`,
-        "Offer gentle pointing or hand-over-hand guidance to match the therapy video movement.",
+        "Offer gentle pointing or hand-over-hand guidance to match the therapy video action.",
       ];
     } else {
-      issue = `Webcam movement (${webcamPct}%) exceeded the calm therapy video pace (${videoPct}%) at "${cueLabel}".`;
+      issue = `Webcam activity moved faster than the calm therapy video pace at "${cueLabel}".`;
       suggestion = "Slow down gestures and pause briefly to match the lesson cadence.";
       improvementPoints = [
         "Slow down prompts and leave 2–3 seconds of calm wait time between cues.",
-        `Match the steady posture and movement level shown at ${formatTimestamp(cueTime)}.`,
+        `Match the steady posture and cadence shown at ${formatTimestamp(cueTime)}.`,
       ];
     }
   }

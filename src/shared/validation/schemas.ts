@@ -122,6 +122,33 @@ export const supportRequestSchema = z
       )
       .max(20)
       .default([]),
+    practiceSession: z
+      .object({
+        overallScore: z.number().min(0).max(100),
+        overallRating: ratingTierSchema,
+        summary: z.string().max(2500),
+        improvementPoints: z.array(z.string().max(500)).max(8).optional(),
+        checkpoints: z
+          .array(
+            z.object({
+              timestamp: z.number().min(0),
+              chapterIndex: z.number().int().min(1),
+              chapterTitle: z.string().max(200),
+              breakpointLabel: z.string().max(160).optional(),
+              alignmentScore: z.number().min(0).max(100),
+              visualMatchScore: z.number().min(0).max(100).optional(),
+              ragSimilarityScore: z.number().min(0).max(100).optional(),
+              videoMovement: z.number().min(0).max(100).optional(),
+              webcamMovement: z.number().min(0).max(100).optional(),
+              matchedElements: z.array(z.string().max(120)).max(10).optional(),
+              missingElements: z.array(z.string().max(120)).max(10).optional(),
+              issue: z.string().max(1000),
+              improvementPoints: z.array(z.string().max(500)).max(6).optional(),
+            })
+          )
+          .max(10),
+      })
+      .optional(),
   })
   .refine((data) => data.message.trim().length > 0 || data.images.length > 0, {
     message: "Provide a message or at least one image",

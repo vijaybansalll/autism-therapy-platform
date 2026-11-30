@@ -144,31 +144,6 @@ export function AiSupportMessageItem({
                           {m.issue}
                         </p>
 
-                        {(m.visualMatchScore !== undefined ||
-                          m.ragSimilarityScore !== undefined ||
-                          (m.videoMovement !== undefined &&
-                            m.webcamMovement !== undefined)) && (
-                          <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold text-slate-600 tabular-nums">
-                            {m.visualMatchScore !== undefined && (
-                              <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5">
-                                Visuals: {m.visualMatchScore}%
-                              </span>
-                            )}
-                            {m.ragSimilarityScore !== undefined && (
-                              <span className="rounded-md border border-indigo-200 bg-indigo-50/70 px-1.5 py-0.5 text-indigo-700">
-                                RAG match: {m.ragSimilarityScore}%
-                              </span>
-                            )}
-                            {m.videoMovement !== undefined &&
-                              m.webcamMovement !== undefined && (
-                                <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5">
-                                  Motion: {m.webcamMovement}% vs{" "}
-                                  {m.videoMovement}%
-                                </span>
-                              )}
-                          </div>
-                        )}
-
                         {((m.matchedElements && m.matchedElements.length > 0) ||
                           (m.missingElements &&
                             m.missingElements.length > 0)) && (

@@ -12,6 +12,30 @@ import {
 } from "@/server/ai/openai-client";
 import { retrieveRelevantKnowledge } from "@/server/ai/rag-engine";
 
+export interface SupportPracticeCheckpoint {
+  timestamp: number;
+  chapterIndex: number;
+  chapterTitle: string;
+  breakpointLabel?: string;
+  alignmentScore: number;
+  visualMatchScore?: number;
+  ragSimilarityScore?: number;
+  videoMovement?: number;
+  webcamMovement?: number;
+  matchedElements?: string[];
+  missingElements?: string[];
+  issue: string;
+  improvementPoints?: string[];
+}
+
+export interface SupportPracticeSession {
+  overallScore: number;
+  overallRating: string;
+  summary: string;
+  improvementPoints?: string[];
+  checkpoints: SupportPracticeCheckpoint[];
+}
+
 interface AiSupportInput {
   video: VideoRecord;
   allVideos?: VideoRecord[];
@@ -19,6 +43,7 @@ interface AiSupportInput {
   images?: string[];
   currentTime: number;
   history: Array<{ role: "user" | "assistant"; content: string }>;
+  practiceSession?: SupportPracticeSession;
 }
 
 export interface AiSupportResult {
@@ -217,8 +242,93 @@ export function buildDeterministicSupportReply(
     }
   }
 
+  if (
+    q.includes("webcam") ||
+    q.includes("practice") ||
+    q.includes("score") ||
+    q.includes("match") ||
+    q.includes("element") ||
+    q.includes("missing") ||
+    q.includes("improve")
+  ) {
+    if (input.practiceSession) {
+      const ps = input.practiceSession;
+      const psCitations: SupportCitation[] = ps.checkpoints
+        .slice(0, 3)
+        .map((cp) => {
+          const ch = chapters.find((c) => c.index === cp.chapterIndex);
+          return {
+            timestamp: cp.timestamp,
+            label: cp.breakpointLabel ?? cp.chapterTitle,
+            chapterId: ch?.id ?? chapters[0]?.id ?? "ch-1",
+          };
+        });
+      const cpLines = ps.checkpoints
+        .slice(0, 4)
+        .map(
+          (cp) =>
+            `• ${formatTimestamp(cp.timestamp)} (${cp.breakpointLabel ?? `Step ${cp.chapterIndex}`}): ${cp.alignmentScore}% match — ${cp.issue}`
+        )
+        .join("\n");
+      const impLines = (ps.improvementPoints ?? [])
+        .map((pt) => `• ${pt}`)
+        .join("\n");
+
+      return {
+        reply: `**Webcam Practice Summary (${ps.overallScore}% Overall Match)**\n${ps.summary}${cpLines ? `\n\n**Breakpoints:**\n${cpLines}` : ""}${impLines ? `\n\n**Improvement Points:**\n${impLines}` : ""}`,
+        voiceSummary: `Your webcam practice scored ${ps.overallScore} percent overall. ${ps.summary}`,
+        citations: psCitations,
+        followUps:
+          ps.checkpoints.length > 0
+            ? [
+                `Explain Step ${ps.checkpoints[0].chapterIndex} in "${video.title}"`,
+                "Show all video breakpoints",
+              ]
+            : ["Summarize this video's steps", "Show all video breakpoints"],
+      };
+    }
+  }
+
+  const STOP_WORDS = new Set([
+    "the",
+    "and",
+    "for",
+    "with",
+    "that",
+    "this",
+    "from",
+    "what",
+    "when",
+    "where",
+    "which",
+    "who",
+    "how",
+    "can",
+    "could",
+    "should",
+    "would",
+    "does",
+    "did",
+    "are",
+    "was",
+    "were",
+    "will",
+    "have",
+    "has",
+    "had",
+    "about",
+    "into",
+    "your",
+    "you",
+    "their",
+    "they",
+    "our",
+  ]);
   const faqs = video.faqs ?? [];
-  const words = q.split(/\s+/).filter((w) => w.length >= 3);
+  const words = q
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
   if (faqs.length > 0 && words.length > 0) {
     const scoredFaqs = faqs
       .map((faq) => {
@@ -232,11 +342,7 @@ export function buildDeterministicSupportReply(
       .sort((a, b) => b.score - a.score);
 
     const topFaq = scoredFaqs[0];
-    if (topFaq && topFaq.score >= 3) {
-      const otherFaqPrompts = faqs
-        .filter((f) => f.id !== topFaq.faq.id)
-        .slice(0, 2)
-        .map((f) => f.question);
+    if (topFaq && topFaq.score >= 4) {
       const refChapter = activeChapter ?? chapters[0];
       const faqCitations: SupportCitation[] = refChapter
         ? [
@@ -251,52 +357,67 @@ export function buildDeterministicSupportReply(
         reply: `${topFaq.faq.question}\n\n${topFaq.faq.answer}`,
         voiceSummary: topFaq.faq.answer,
         citations: faqCitations,
-        followUps:
-          otherFaqPrompts.length > 0
-            ? otherFaqPrompts
-            : ["Summarize all steps", "Explain the current step"],
+        followUps: [
+          "Summarize this video's steps",
+          "What happens at the current step?",
+          ...(input.practiceSession ? ["Review my webcam practice results"] : []),
+        ].slice(0, 3),
       };
     }
   }
 
   const scoredChapters = chapters
     .map((ch) => {
-      const haystack = `${ch.title} ${ch.summary} ${ch.keyPoints.join(" ")}`.toLowerCase();
+      const captionMatchText = (video.analysis?.captions ?? [])
+        .filter((cap) => cap.startTime >= ch.startTime && cap.startTime < ch.endTime)
+        .map((cap) => cap.text)
+        .join(" ");
+      const haystack = `${video.title} ${video.description} ${video.therapyGoal ?? ""} ${ch.title} ${ch.summary} ${ch.keyPoints.join(" ")} ${ch.breakpoints.map((b) => `${b.label} ${b.note}`).join(" ")} ${captionMatchText}`.toLowerCase();
       const score = words.reduce((acc, w) => (haystack.includes(w) ? acc + 1 : acc), 0);
       return { ch, score };
     })
     .sort((a, b) => b.score - a.score);
 
-  const best = scoredChapters[0]?.score
-    ? scoredChapters[0].ch
-    : activeChapter ?? chapters[0];
-  const citations: SupportCitation[] = best
-    ? [
-        {
-          timestamp: best.startTime,
-          label: `Step ${best.index}: ${best.title}`,
-          chapterId: best.id,
-        },
-        ...best.breakpoints.slice(0, 1).map((bp) => ({
-          timestamp: bp.timestamp,
-          label: bp.label,
-          chapterId: best.id,
-        })),
-      ]
-    : [];
+  const topChapterMatch = scoredChapters[0];
+  if (!topChapterMatch || topChapterMatch.score === 0) {
+    return {
+      reply: `I can only answer questions strictly grounded in **"${video.title}"** (${chapters.length} steps)${input.practiceSession ? " and your completed webcam practice session" : ""}. Please ask about a specific step, breakpoint, caption cue, or your webcam practice comparison rather than general topics.`,
+      voiceSummary: `I can only answer questions about ${video.title} and your webcam practice session. Ask about a specific video step, breakpoint, or your practice results.`,
+      citations: [],
+      followUps: [
+        "Summarize this video's steps",
+        "Explain Step 1",
+        ...(input.practiceSession
+          ? ["Review my webcam practice results"]
+          : ["Show all video breakpoints"]),
+      ],
+    };
+  }
+
+  const best = topChapterMatch.ch;
+  const citations: SupportCitation[] = [
+    {
+      timestamp: best.startTime,
+      label: `Step ${best.index}: ${best.title}`,
+      chapterId: best.id,
+    },
+    ...best.breakpoints.slice(0, 1).map((bp) => ({
+      timestamp: bp.timestamp,
+      label: bp.label,
+      chapterId: best.id,
+    })),
+  ];
 
   return {
-    reply: best
-      ? `Based on **"${video.title}"** (currently at ${formatTimestamp(currentTime)}), the most relevant section is **Step ${best.index}: ${best.title}** (${formatTimestamp(best.startTime)} – ${formatTimestamp(best.endTime)}).\n\n${best.summary}\n\n• ${best.keyPoints.join("\n• ")}`
-      : `I'm ready to help with "${video.title}". Ask me about any chapter, breakpoint, or timestamp!`,
-    voiceSummary: best
-      ? `The closest section for your question is Step ${best.index}, ${best.title}, starting at ${formatTimestamp(best.startTime)}. ${best.summary}`
-      : `Ask me about any chapter or timestamp in ${video.title}.`,
+    reply: `Based on **"${video.title}"** (${formatTimestamp(best.startTime)} – ${formatTimestamp(best.endTime)}), **Step ${best.index}: ${best.title}** covers:\n\n${best.summary}\n\n• ${best.keyPoints.join("\n• ")}`,
+    voiceSummary: `In ${video.title}, Step ${best.index} is ${best.title}, from ${formatTimestamp(best.startTime)} to ${formatTimestamp(best.endTime)}. ${best.summary}`,
     citations,
     followUps: [
       "Summarize all steps",
       "What happens at my current timestamp?",
-      "Show every breakpoint",
+      ...(input.practiceSession
+        ? ["Review my webcam practice results"]
+        : ["Show every breakpoint"]),
     ],
   };
 }
@@ -310,12 +431,16 @@ export async function generateAiSupportReply(
     input.message.trim() ||
     `Step at ${formatTimestamp(input.currentTime)} in ${input.video.title}`;
 
-  const ragMatches = await retrieveRelevantKnowledge({
+  const rawRagMatches = await retrieveRelevantKnowledge({
     query: queryForRag,
     activeVideo: input.video,
-    allVideos: input.allVideos,
-    topK: 6,
+    topK: 8,
   }).catch(() => []);
+
+  // Strictly scope RAG retrieval to ONLY the active therapy video
+  const ragMatches = rawRagMatches
+    .filter((m) => m.chunk.videoId === input.video.id)
+    .slice(0, 6);
 
   const retrievedContext = ragMatches.map((m) => ({
     lesson: m.chunk.videoTitle,
@@ -342,10 +467,6 @@ export async function generateAiSupportReply(
       end: formatTimestamp(c.endTime),
       text: c.text,
     })),
-    faqs: (input.video.faqs ?? []).map((f) => ({
-      question: f.question,
-      answer: f.answer,
-    })),
     chapters: input.video.chapters.map((c) => ({
       index: c.index,
       title: c.title,
@@ -356,8 +477,10 @@ export async function generateAiSupportReply(
       breakpoints: c.breakpoints.map((b) => ({
         time: formatTimestamp(b.timestamp),
         label: b.label,
+        note: b.note,
       })),
     })),
+    practiceSession: input.practiceSession ?? null,
   };
 
   if (isGeminiConfigured()) {
@@ -369,9 +492,9 @@ export async function generateAiSupportReply(
             .join("\n")}`
         : "";
 
-    const promptText = `Retrieved RAG Context & Video Metadata:\n${JSON.stringify(contextPayload)}${historyBlock}\n\nUser Question: ${
+    const promptText = `Strict Therapy Video & Webcam Practice Context:\n${JSON.stringify(contextPayload)}${historyBlock}\n\nUser Question: ${
       input.message ||
-      "Please review the attached image(s) in the context of this therapy step."
+      "Please review the attached image(s) strictly in the context of this therapy step."
     }`;
 
     const inlineImages = (input.images ?? [])
@@ -390,9 +513,9 @@ export async function generateAiSupportReply(
       citedChapterIndices?: number[];
     }>({
       systemInstruction:
-        "You are an empathetic, retrieval-augmented AI Video Chat & Voice Support assistant for an autism therapy platform. Ground every answer in the retrieved RAG knowledge chunks, timed video captions, admin-curated FAQs, therapy goal, and video chapters/timestamps. Reference exact step numbers and timestamps when relevant, and cite 1-3 chapter indices from the active video in citedChapterIndices.",
+        "You are an AI Support assistant STRICTLY grounded ONLY in the active therapy video (its overview, chapters, breakpoints, timed captions, and RAG chunks) and the user's webcam practiceSession (if present). NEVER give general answers, general autism advice, outside facts, or information not directly evidenced in this video or practiceSession. If a question asks about anything outside this specific therapy video or webcam practice session, briefly decline and tell the user you only answer questions grounded in this video and their webcam practice session. Cite exact step indices in citedChapterIndices when referencing the video, and return 2-3 followUps about this video's steps/breakpoints or webcam practice.",
       input: geminiInput,
-      temperature: 0.3,
+      temperature: 0.15,
       schema: {
         type: "object",
         properties: {
@@ -461,26 +584,26 @@ export async function generateAiSupportReply(
       ? [
           {
             type: "text",
-            text: `Video Context:\n${JSON.stringify(contextPayload)}\n\nUser Question: ${input.message || "Please review the attached image(s) in the context of this therapy step."}`,
+            text: `Video & Practice Context:\n${JSON.stringify(contextPayload)}\n\nUser Question: ${input.message || "Please review the attached image(s) strictly in the context of this therapy step."}`,
           },
           ...input.images.map((url) => ({
             type: "image_url" as const,
             image_url: { url },
           })),
         ]
-      : `Video Context:\n${JSON.stringify(contextPayload)}\n\nUser Question: ${input.message}`;
+      : `Video & Practice Context:\n${JSON.stringify(contextPayload)}\n\nUser Question: ${input.message}`;
 
   const parsed = await requestOpenAiJson<{
     reply?: string;
     voiceSummary?: string;
     followUps?: string[];
   }>({
-    temperature: 0.35,
+    temperature: 0.15,
     messages: [
       {
         role: "system",
         content:
-          "You are a helpful AI Video Chat & Voice Support assistant for an autism therapy platform. Prioritize the retrieved RAG context, admin-curated FAQs, therapy goal, description, and video chapters/timestamps to give precise, caregiver-friendly answers. Respond in JSON: { reply: string, voiceSummary: string, followUps: string[] }.",
+          "You are strictly limited to answering ONLY from the provided therapy video data (chapters, breakpoints, captions, RAG chunks) and webcam practiceSession. NEVER give general answers or outside knowledge. If asked anything unrelated to this video or webcam practice session, briefly refuse and ask the user to inquire about this lesson or their practice results. Respond in JSON: { reply: string, voiceSummary: string, followUps: string[] }.",
       },
       ...input.history.slice(-6).map((h) => ({
         role: h.role,

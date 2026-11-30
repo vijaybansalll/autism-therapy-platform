@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supportRequestSchema } from "@/shared/validation/schemas";
 import { generateAiSupportReply } from "@/server/ai/support-engine";
 import { apiError, readJsonBody } from "@/server/http/api-response";
-import { getVideoById, listVideosForUI } from "@/server/storage/videos.store";
+import { getVideoById } from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
 
@@ -20,19 +20,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const [video, allVideos] = await Promise.all([
-      getVideoById(parsed.data.videoId),
-      listVideosForUI({ publishedOnly: true }),
-    ]);
+    const video = await getVideoById(parsed.data.videoId);
     if (!video) return apiError("Video not found", 404);
 
     const result = await generateAiSupportReply({
       video,
-      allVideos,
       message: parsed.data.message,
       images: parsed.data.images,
       currentTime: parsed.data.currentTime,
       history: parsed.data.history,
+      practiceSession: parsed.data.practiceSession,
     });
 
     return NextResponse.json(result);

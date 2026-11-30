@@ -79,4 +79,44 @@ describe("buildDeterministicSupportReply", () => {
     expect(res.reply).toContain("Received 1 image");
     expect(res.citations.length).toBe(1);
   });
+
+  test("refuses general off-topic questions instead of giving general answers", () => {
+    const res = buildDeterministicSupportReply({
+      video,
+      message: "What is the weather forecast in Tokyo tomorrow?",
+      currentTime: 0,
+      history: [],
+    });
+
+    expect(res.reply).toContain("can only answer questions strictly grounded");
+    expect(res.citations.length).toBe(0);
+  });
+
+  test("answers strictly from the active webcam practice session when asked", () => {
+    const res = buildDeterministicSupportReply({
+      video,
+      message: "How was my webcam practice session?",
+      currentTime: 0,
+      history: [],
+      practiceSession: {
+        overallScore: 84,
+        overallRating: "good",
+        summary: "Matched colored blocks setup well.",
+        improvementPoints: ["Hold prompt 3 seconds longer."],
+        checkpoints: [
+          {
+            timestamp: 6,
+            chapterIndex: 1,
+            chapterTitle: "Visual Setup",
+            breakpointLabel: "Block Cue",
+            alignmentScore: 84,
+            issue: "Good setup alignment.",
+          },
+        ],
+      },
+    });
+
+    expect(res.reply).toContain("84%");
+    expect(res.reply).toContain("Matched colored blocks setup well.");
+  });
 });
