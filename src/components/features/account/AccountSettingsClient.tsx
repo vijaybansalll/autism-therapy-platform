@@ -64,15 +64,15 @@ export function AccountSettingsClient() {
     <div className="mx-auto max-w-3xl space-y-8 pb-12">
       <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
             Account Settings
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Manage your profile photo, personal details, and learner preferences.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 self-start rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 sm:self-auto">
+        <div className="inline-flex items-center gap-2 self-start rounded-full border border-slate-200/90 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-2xs sm:self-auto">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />
           {activePlanMeta ? `${activePlanMeta.title} Plan` : "Free Preview"}
         </div>
@@ -108,7 +108,7 @@ export function AccountSettingsClient() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8"
+        className="surface-card space-y-6 rounded-2xl p-6 sm:p-8"
       >
         <div className="flex flex-col gap-5 border-b border-slate-100 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">

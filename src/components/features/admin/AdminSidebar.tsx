@@ -15,6 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { SPRING_SNAPPY, TRANSITION_FAST } from "@/shared/constants/motion";
 import { cn } from "@/shared/utils/cn";
 import { getInitials } from "@/shared/utils/format";
 import { useUserStore } from "@/client/store/user-store";
@@ -95,18 +96,26 @@ export function AdminSidebar({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => handleSelect(item.id)}
                   className={cn(
-                    "relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors sm:text-sm",
+                    "relative z-10 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 sm:text-sm",
                     active
-                      ? "bg-indigo-100 text-indigo-500"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950",
+                      ? "text-indigo-700"
+                      : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-950",
                   )}>
+                  {active && (
+                    <motion.span
+                      layoutId="admin-sidebar-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 -z-10 rounded-xl bg-indigo-50 ring-1 ring-indigo-200/90"
+                    />
+                  )}
                   <span className="flex items-center gap-2.5">
                     <Icon
                       className={cn(
                         "h-4 w-4 shrink-0",
-                        active ? "text-indigo-500" : "text-slate-400",
+                        active ? "text-indigo-600" : "text-slate-400",
                       )}
                     />
                     <span>{item.label}</span>
@@ -114,9 +123,9 @@ export function AdminSidebar({
                   {item.badge !== undefined && (
                     <span
                       className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums",
+                        "rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums",
                         active
-                          ? "bg-indigo-200 text-indigo-500"
+                          ? "bg-indigo-100 text-indigo-700"
                           : "bg-slate-100 text-slate-600",
                       )}>
                       {item.badge}
@@ -247,7 +256,8 @@ export function AdminSidebar({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5">
+              transition={TRANSITION_FAST}
+              className="mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
               {navContent}
             </motion.aside>
           )}

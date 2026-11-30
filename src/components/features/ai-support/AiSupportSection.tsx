@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowUp,
@@ -17,8 +18,23 @@ import { AiSupportMessageItem } from "@/components/features/ai-support/AiSupport
 import { useVoiceCapture } from "@/components/features/ai-support/useVoiceCapture";
 import { Card } from "@/components/ui/card";
 import type { FrogMascotState } from "@/components/ui/frog-mascot";
-import { FrogMascotStage } from "@/components/ui/frog-mascot-stage";
 import { Textarea } from "@/components/ui/textarea";
+
+const FrogMascotStage = dynamic(
+  () =>
+    import("@/components/ui/frog-mascot-stage").then(
+      (mod) => mod.FrogMascotStage
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden
+        className="h-11 w-11 animate-pulse rounded-full bg-slate-100"
+      />
+    ),
+  }
+);
 import { MAX_CHAT_IMAGES } from "@/shared/constants/therapy";
 import type {
   ChatMessage,
@@ -370,13 +386,16 @@ export function AiSupportSection({
   return (
     <section aria-labelledby="ai-support-heading" className="h-full min-h-0">
       <Card className="relative flex h-full min-h-0 flex-col overflow-hidden border-slate-200/90 bg-white">
-        <header className="flex min-h-[46px] shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-2">
-          <h2
-            id="ai-support-heading"
-            className="text-sm font-semibold tracking-tight text-slate-950"
-          >
-            AI Support
-          </h2>
+        <header className="flex min-h-[48px] shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-2">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+            <h2
+              id="ai-support-heading"
+              className="font-display text-sm font-semibold tracking-tight text-slate-950"
+            >
+              AI Support
+            </h2>
+          </div>
 
           <AnimatePresence>
             {!isInitialView && (
@@ -487,7 +506,11 @@ export function AiSupportSection({
 
         <footer className="shrink-0 border-t border-slate-200/80 bg-white p-3">
           {notice && (
-            <p className="mb-2 px-1 text-[11px] font-medium text-amber-700">
+            <p
+              role="status"
+              aria-live="polite"
+              className="mb-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-medium text-amber-800"
+            >
               {notice}
             </p>
           )}

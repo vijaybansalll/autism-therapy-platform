@@ -33,6 +33,7 @@ interface AdminUsersTabProps {
   users: PlatformUser[];
   onUsersChange: React.Dispatch<React.SetStateAction<PlatformUser[]>>;
   onNotice?: (message: string) => void;
+  onError?: (message: string) => void;
   openAddFormSignal?: number;
 }
 
@@ -40,6 +41,7 @@ export function AdminUsersTab({
   users,
   onUsersChange,
   onNotice,
+  onError,
   openAddFormSignal = 0,
 }: AdminUsersTabProps) {
   const { profile: activeClientProfile } = useUserStore();
@@ -96,7 +98,7 @@ export function AdminUsersTab({
           subscriptionPlan: newPlan,
         }),
       });
-      const data = (await res.json()) as { user?: PlatformUser };
+      const data = (await res.json()) as { user?: PlatformUser; error?: string };
       if (res.ok && data.user) {
         onUsersChange((prev) => [data.user!, ...prev]);
         setNewName("");
@@ -105,7 +107,11 @@ export function AdminUsersTab({
         setNewChildName("");
         setShowAddForm(false);
         onNotice?.(`Added user ${data.user.name}`);
+      } else {
+        onError?.(data.error || "Unable to create user.");
       }
+    } catch {
+      onError?.("Network error while creating user.");
     } finally {
       setCreating(false);
     }
@@ -122,13 +128,17 @@ export function AdminUsersTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
       });
-      const data = (await res.json()) as { user?: PlatformUser };
+      const data = (await res.json()) as { user?: PlatformUser; error?: string };
       if (res.ok && data.user) {
         onUsersChange((prev) =>
           prev.map((u) => (u.id === userId ? data.user! : u))
         );
         onNotice?.(`Updated ${data.user.name}`);
+      } else {
+        onError?.(data.error || "Unable to update user.");
       }
+    } catch {
+      onError?.("Network error while updating user.");
     } finally {
       setSavingId(null);
     }
@@ -144,7 +154,12 @@ export function AdminUsersTab({
         setConfirmDeleteId(null);
         onUsersChange((prev) => prev.filter((u) => u.id !== user.id));
         onNotice?.(`Removed ${user.name}`);
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        onError?.(data.error || "Unable to remove user.");
       }
+    } catch {
+      onError?.("Network error while removing user.");
     } finally {
       setSavingId(null);
     }

@@ -1,23 +1,77 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ShieldCheck, UploadCloud } from "lucide-react";
-import { AiSupportSection } from "@/components/features/ai-support/AiSupportSection";
-import { ChaptersAccordionPanel } from "@/components/features/therapy/ChaptersAccordionPanel";
-import { StepRatingsBar } from "@/components/features/therapy/StepRatingsBar";
 import { TherapyCatalog } from "@/components/features/therapy/TherapyCatalog";
-import { VideoPlayerPanel } from "@/components/features/therapy/VideoPlayerPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import type {
   LivePracticeAnalysis,
   PracticeSubmission,
   VideoRecord,
 } from "@/shared/types/domain";
+
+const loadVideoPlayerPanel = () =>
+  import("@/components/features/therapy/VideoPlayerPanel").then(
+    (mod) => mod.VideoPlayerPanel
+  );
+const loadChaptersAccordionPanel = () =>
+  import("@/components/features/therapy/ChaptersAccordionPanel").then(
+    (mod) => mod.ChaptersAccordionPanel
+  );
+const loadStepRatingsBar = () =>
+  import("@/components/features/therapy/StepRatingsBar").then(
+    (mod) => mod.StepRatingsBar
+  );
+const loadAiSupportSection = () =>
+  import("@/components/features/ai-support/AiSupportSection").then(
+    (mod) => mod.AiSupportSection
+  );
+
+const VideoPlayerPanel = dynamic(loadVideoPlayerPanel, {
+  loading: () => (
+    <div className="surface-card overflow-hidden rounded-2xl">
+      <Skeleton className="aspect-video w-full rounded-none" />
+      <div className="space-y-3 p-4">
+        <Skeleton className="h-2 w-full rounded-full" />
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-8 w-44 rounded-lg" />
+          <Skeleton className="h-8 w-20 rounded-lg" />
+        </div>
+      </div>
+    </div>
+  ),
+});
+
+const ChaptersAccordionPanel = dynamic(loadChaptersAccordionPanel, {
+  loading: () => (
+    <div className="surface-card space-y-2 rounded-2xl p-4">
+      <Skeleton className="h-5 w-28 rounded-md" />
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-14 w-full rounded-xl" />
+    </div>
+  ),
+});
+
+const StepRatingsBar = dynamic(loadStepRatingsBar);
+
+const AiSupportSection = dynamic(loadAiSupportSection, {
+  loading: () => (
+    <div className="surface-card flex h-full flex-col justify-between rounded-2xl p-4">
+      <Skeleton className="h-6 w-28 rounded-md" />
+      <div className="flex flex-col items-center gap-3 py-10">
+        <Skeleton className="h-28 w-28 rounded-full" />
+        <Skeleton className="h-4 w-48 rounded-md" />
+      </div>
+      <Skeleton className="h-20 w-full rounded-2xl" />
+    </div>
+  ),
+});
 
 interface UserPortalClientProps {
   initialVideos: VideoRecord[];
@@ -30,7 +84,6 @@ export function UserPortalClient({
   initialVideoId,
   initialSubmissions = [],
 }: UserPortalClientProps) {
-  const router = useRouter();
   const [videos] = React.useState<VideoRecord[]>(initialVideos);
   const [submissions] = React.useState<PracticeSubmission[]>(initialSubmissions);
   const [selectedId, setSelectedId] = React.useState<string | null>(() =>
@@ -38,20 +91,6 @@ export function UserPortalClient({
       ? initialVideoId
       : null
   );
-
-  React.useEffect(() => {
-    if (initialVideoId && videos.some((v) => v.id === initialVideoId)) {
-      setSelectedId(initialVideoId);
-      setCurrentTime(0);
-      setSeekRequest(null);
-      setLivePracticeAnalysis(null);
-    } else if (!initialVideoId) {
-      setSelectedId(null);
-      setCurrentTime(0);
-      setSeekRequest(null);
-      setLivePracticeAnalysis(null);
-    }
-  }, [initialVideoId, videos]);
 
   const [currentTime, setCurrentTime] = React.useState(0);
   const [seekRequest, setSeekRequest] = React.useState<{
@@ -62,6 +101,47 @@ export function UserPortalClient({
     React.useState<LivePracticeAnalysis | null>(null);
   const [isAnalyzingPractice, setIsAnalyzingPractice] = React.useState(false);
 
+  const applyVideoSelection = React.useCallback(
+    (nextId: string | null) => {
+      const validId =
+        nextId && videos.some((v) => v.id === nextId) ? nextId : null;
+      setSelectedId(validId);
+      setCurrentTime(0);
+      setSeekRequest(null);
+      setLivePracticeAnalysis(null);
+    },
+    [videos]
+  );
+
+  React.useEffect(() => {
+    applyVideoSelection(initialVideoId ?? null);
+  }, [initialVideoId, applyVideoSelection]);
+
+  React.useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      applyVideoSelection(params.get("video"));
+    };
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, [applyVideoSelection]);
+
+  // Preload watch-view chunks during browser idle time so opening a therapy is instant
+  React.useEffect(() => {
+    if (selectedId) return;
+    const preload = () => {
+      void loadVideoPlayerPanel();
+      void loadChaptersAccordionPanel();
+      void loadAiSupportSection();
+    };
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(preload, { timeout: 1500 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timer = globalThis.setTimeout(preload, 800);
+    return () => globalThis.clearTimeout(timer);
+  }, [selectedId]);
+
   const selectedVideo = selectedId
     ? videos.find((v) => v.id === selectedId) ?? null
     : null;
@@ -71,19 +151,16 @@ export function UserPortalClient({
     : undefined;
 
   const handleOpenTherapy = (id: string) => {
-    setSelectedId(id);
-    setCurrentTime(0);
-    setSeekRequest(null);
-    setLivePracticeAnalysis(null);
-    router.push(`/?video=${encodeURIComponent(id)}`, { scroll: true });
+    applyVideoSelection(id);
+    const targetUrl = `/?video=${encodeURIComponent(id)}`;
+    window.history.pushState(null, "", targetUrl);
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const handleBackToTherapies = () => {
-    setSelectedId(null);
-    setCurrentTime(0);
-    setSeekRequest(null);
-    setLivePracticeAnalysis(null);
-    router.push("/", { scroll: true });
+    applyVideoSelection(null);
+    window.history.pushState(null, "", "/");
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const handleSeek = React.useCallback((timestamp: number) => {
@@ -107,7 +184,7 @@ export function UserPortalClient({
               title="No data found"
               description="No therapy videos have been published yet. Upload and publish a lesson in Admin Studio."
               action={
-                <Link href="/admin">
+                <Link href="/admin" prefetch>
                   <Button size="lg">
                     <ShieldCheck className="h-4 w-4" />
                     Admin Studio
@@ -139,7 +216,7 @@ export function UserPortalClient({
         <button
           type="button"
           onClick={handleBackToTherapies}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           All Therapies

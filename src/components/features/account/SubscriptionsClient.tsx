@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Award,
@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FADE_UP_VARIANTS, SPRING_SNAPPY, TRANSITION_FAST } from "@/shared/constants/motion";
 import {
   SUBSCRIPTION_PLANS,
   type BillingCycle,
@@ -62,10 +63,10 @@ export function SubscriptionsClient({
   return (
     <section className="mx-auto max-w-7xl px-2 py-8 sm:px-4 sm:py-12">
       <div className="mx-auto max-w-2xl text-center">
-        <h1 className="text-balance text-3xl font-medium tracking-tight text-slate-950 sm:text-4xl">
+        <h1 className="font-display text-balance text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
           Pick your plan
         </h1>
-        <p className="mt-2 text-balance text-base tracking-[-0.01em] text-slate-500 sm:mt-3 sm:text-xl">
+        <p className="mt-2 text-balance text-base tracking-[-0.01em] text-slate-600 sm:mt-3 sm:text-lg">
           Structured autism therapy and AI support built for your family&apos;s
           pace
         </p>
@@ -74,7 +75,7 @@ export function SubscriptionsClient({
           <div
             role="group"
             aria-label="Billing cycle"
-            className="relative inline-flex rounded-full border border-slate-200 bg-slate-100 p-1">
+            className="relative inline-flex rounded-full border border-slate-200/90 bg-slate-100/90 p-1 shadow-2xs">
             {(
               [
                 { id: "monthly", label: "Monthly" },
@@ -88,20 +89,16 @@ export function SubscriptionsClient({
                   type="button"
                   onClick={() => setBilling(option.id)}
                   className={cn(
-                    "relative z-10 cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors",
+                    "relative z-10 cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40",
                     active
                       ? "text-slate-950"
-                      : "text-slate-500 hover:text-slate-800",
+                      : "text-slate-600 hover:text-slate-900",
                   )}>
                   {active && (
                     <motion.span
                       layoutId="subscription-billing-pill"
-                      transition={{
-                        type: "spring",
-                        stiffness: 480,
-                        damping: 36,
-                      }}
-                      className="absolute inset-0 -z-10 rounded-full bg-white ring-1 ring-slate-200/80"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/90"
                     />
                   )}
                   {option.label}
@@ -112,20 +109,30 @@ export function SubscriptionsClient({
         </div>
       </div>
 
-      {justEnrolledId && (
-        <div className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-900 sm:text-sm">
-          <span>
-            Enrollment confirmed ({justEnrolledId}). Your subscription is now
-            active.
-          </span>
-          <Link
-            href="/purchase-history"
-            className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950">
-            View Purchase History
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      )}
+      <AnimatePresence>
+        {justEnrolledId && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={TRANSITION_FAST}
+            role="status"
+            aria-live="polite"
+            className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs font-medium text-emerald-900 shadow-2xs sm:text-sm"
+          >
+            <span>
+              Enrollment confirmed (<span className="font-mono font-semibold">{justEnrolledId}</span>). Your subscription is now
+              active.
+            </span>
+            <Link
+              href="/purchase-history"
+              className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950">
+              View Purchase History
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="mt-10 grid grid-cols-1 gap-x-5 gap-y-7 overflow-clip sm:mt-12 sm:grid-cols-2 xl:grid-cols-4">
         {initialPlans.map((plan, idx) => {
@@ -138,12 +145,13 @@ export function SubscriptionsClient({
           return (
             <motion.article
               key={plan.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, delay: idx * 0.04 }}
+              custom={idx}
+              variants={FADE_UP_VARIANTS}
+              initial="hidden"
+              animate="visible"
               className={cn(
-                "relative flex flex-col rounded-xl border border-slate-200/90 bg-slate-100/70 p-1",
-                isEnrolled && "ring-2 ring-slate-950/20",
+                "relative flex flex-col rounded-2xl border border-slate-200/90 bg-slate-100/80 p-1.5 shadow-[var(--shadow-card)] transition-shadow duration-200 hover:shadow-[var(--shadow-card-hover)]",
+                isEnrolled && "ring-2 ring-indigo-500/35",
               )}>
               {isRecommended && (
                 <BorderBeam

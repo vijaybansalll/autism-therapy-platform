@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Check, Copy, ExternalLink, Mail, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SPRING_SNAPPY, TRANSITION_FAST } from "@/shared/constants/motion";
+import { cn } from "@/shared/utils/cn";
 import { useUserStore } from "@/client/store/user-store";
 
 const SUPPORT_EMAIL = "support@autism.app";
@@ -58,10 +60,10 @@ export function HelpSupportClient() {
   return (
     <div className="mx-auto max-w-5xl space-y-8 pb-12">
       <div className="space-y-1 border-b border-slate-200/80 pb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
           Help &amp; Support
         </h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Reach our care and technical team directly by email whenever you need
           assistance.
         </p>
@@ -72,30 +74,40 @@ export function HelpSupportClient() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-7 lg:col-span-7"
+          className="surface-card rounded-2xl p-6 sm:p-7 lg:col-span-7"
         >
           <div className="mb-5 space-y-1">
-            <h2 className="text-base font-semibold text-slate-950">
+            <h2 className="font-display text-base font-semibold text-slate-950">
               Send us an Email
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Fill out the form below or open directly in your default email app.
             </p>
           </div>
 
-          {sentTicketId && (
-            <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
-              <div className="space-y-0.5">
-                <p className="font-semibold">
-                  Email queued to {SUPPORT_EMAIL} ({sentTicketId})
-                </p>
-                <p className="text-emerald-800">
-                  Our support team typically replies within 24 hours.
-                </p>
-              </div>
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            </div>
-          )}
+          <AnimatePresence>
+            {sentTicketId && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={TRANSITION_FAST}
+                role="status"
+                aria-live="polite"
+                className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    Email queued to {SUPPORT_EMAIL} (<span className="font-mono">{sentTicketId}</span>)
+                  </p>
+                  <p className="text-emerald-800">
+                    Our support team typically replies within 24 hours.
+                  </p>
+                </div>
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -145,13 +157,21 @@ export function HelpSupportClient() {
                       key={t}
                       type="button"
                       onClick={() => setTopic(t)}
-                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      className={cn(
+                        "relative cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40",
                         active
-                          ? "border-slate-950 bg-slate-950 text-white"
+                          ? "border-transparent text-white"
                           : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-950"
-                      }`}
+                      )}
                     >
-                      {t}
+                      {active && (
+                        <motion.span
+                          layoutId="support-topic-pill"
+                          transition={SPRING_SNAPPY}
+                          className="absolute inset-0 -z-10 rounded-full bg-slate-950"
+                        />
+                      )}
+                      <span className="relative z-10">{t}</span>
                     </button>
                   );
                 })}

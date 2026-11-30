@@ -9,7 +9,7 @@ export default function NotFoundPage() {
         <Film className="h-5 w-5" />
       </div>
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight text-slate-950">
+        <h1 className="font-display text-xl font-semibold tracking-tight text-slate-950">
           Page not found
         </h1>
         <p className="text-sm text-slate-500">

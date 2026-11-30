@@ -3,29 +3,28 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
-  ChevronDown,
   CreditCard,
   Film,
   HelpCircle,
-  LogIn,
-  LogOut,
   Menu,
   PlayCircle,
   ReceiptText,
   Search,
-  Settings,
   ShieldCheck,
   UserCheck,
   X,
 } from "lucide-react";
+import { NavProgressBar } from "@/components/layout/NavProgressBar";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchResultSkeletons } from "@/components/ui/loaders";
+import { POP_VARIANTS, SPRING_SNAPPY, TRANSITION_FAST } from "@/shared/constants/motion";
 import { canPlanAccessTier, getPlanById } from "@/shared/constants/plans";
 import type { VideoRecord } from "@/shared/types/domain";
 import { cn } from "@/shared/utils/cn";
-import { formatTimestamp, getInitials } from "@/shared/utils/format";
+import { formatTimestamp } from "@/shared/utils/format";
 import { setUserLoggedIn, useUserStore } from "@/client/store/user-store";
 
 const USER_NAV_LINKS = [
@@ -39,6 +38,28 @@ const ADMIN_NAV_ITEMS = [
   { href: "/", label: "User", icon: UserCheck },
   { href: "/admin", label: "Admin", icon: ShieldCheck },
 ] as const;
+
+function BrandMark({
+  onClick,
+}: {
+  onClick: () => void;
+}) {
+  return (
+    <Link
+      href="/"
+      prefetch
+      onClick={onClick}
+      className="group flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+    >
+      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-700 text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
+        <Film className="h-4 w-4" />
+      </div>
+      <span className="font-display text-base font-bold tracking-tight text-slate-950">
+        Autism
+      </span>
+    </Link>
+  );
+}
 
 export function TopNav() {
   const pathname = usePathname();
@@ -67,23 +88,73 @@ export function TopNav() {
     setSearchFocused(false);
   }, [pathname]);
 
+  // Eagerly prefetch primary routes during browser idle time for instant navigation
+  React.useEffect(() => {
+    const routesToWarm = isAdminRoute
+      ? ["/", "/admin"]
+      : [
+          "/",
+          "/subscriptions",
+          "/purchase-history",
+          "/help-support",
+          "/account-settings",
+          "/admin",
+        ];
+
+    const warmRoutes = () => {
+      for (const route of routesToWarm) {
+        if (route !== pathname) {
+          router.prefetch(route);
+        }
+      }
+    };
+
+    if ("requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(warmRoutes, { timeout: 1200 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timer = globalThis.setTimeout(warmRoutes, 400);
+    return () => globalThis.clearTimeout(timer);
+  }, [isAdminRoute, pathname, router]);
+
   React.useEffect(() => {
     if (isAdminRoute || videosLoaded) return;
     let active = true;
-    fetch("/api/videos?published=true")
-      .then((res) => (res.ok ? res.json() : { videos: [] }))
-      .then((data: { videos?: VideoRecord[] }) => {
-        if (!active) return;
-        setVideos(Array.isArray(data.videos) ? data.videos : []);
-        setVideosLoaded(true);
-      })
-      .catch(() => {
-        if (active) setVideosLoaded(true);
-      });
+
+    const loadVideos = () => {
+      fetch("/api/videos?published=true")
+        .then((res) => (res.ok ? res.json() : { videos: [] }))
+        .then((data: { videos?: VideoRecord[] }) => {
+          if (!active) return;
+          setVideos(Array.isArray(data.videos) ? data.videos : []);
+          setVideosLoaded(true);
+        })
+        .catch(() => {
+          if (active) setVideosLoaded(true);
+        });
+    };
+
+    if (searchFocused || searchQuery.trim().length > 0) {
+      loadVideos();
+      return () => {
+        active = false;
+      };
+    }
+
+    if ("requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(loadVideos, { timeout: 1800 });
+      return () => {
+        active = false;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+
+    const timer = globalThis.setTimeout(loadVideos, 700);
     return () => {
       active = false;
+      globalThis.clearTimeout(timer);
     };
-  }, [isAdminRoute, videosLoaded]);
+  }, [isAdminRoute, videosLoaded, searchFocused, searchQuery]);
 
   React.useEffect(() => {
     const handlePointerDown = (e: MouseEvent) => {
@@ -143,7 +214,13 @@ export function TopNav() {
     setSearchFocused(false);
     setMobileOpen(false);
     setSearchQuery("");
-    router.push(`/?video=${encodeURIComponent(videoId)}`);
+    const targetUrl = `/?video=${encodeURIComponent(videoId)}`;
+    if (pathname === "/") {
+      window.history.pushState(null, "", targetUrl);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      return;
+    }
+    router.push(targetUrl);
   };
 
   const currentTarget = pendingHref ?? pathname;
@@ -151,38 +228,15 @@ export function TopNav() {
 
   if (isAdminRoute) {
     return (
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <AnimatePresence>
-          {isNavigating && (
-            <motion.div
-              initial={{ scaleX: 0, opacity: 1 }}
-              animate={{ scaleX: 0.85, opacity: 1 }}
-              exit={{ scaleX: 1, opacity: 0 }}
-              transition={{ duration: 0.35, ease: "easeOut" }}
-              style={{ transformOrigin: "left" }}
-              className="absolute left-0 right-0 top-0 h-[2px] bg-indigo-600"
-            />
-          )}
-        </AnimatePresence>
+      <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+        <NavProgressBar active={isNavigating} />
 
         <div className="flex h-14 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link
-            href="/"
-            prefetch
-            onClick={() => setPendingHref("/")}
-            className="group flex items-center gap-2"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-white">
-              <Film className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
-            </div>
-            <span className="text-base font-semibold tracking-tight text-slate-950">
-              Autism
-            </span>
-          </Link>
+          <BrandMark onClick={() => setPendingHref("/")} />
 
           <nav
             aria-label="Workspace mode"
-            className="relative flex items-center rounded-full border border-slate-200 bg-slate-100 p-1"
+            className="relative flex items-center rounded-full border border-slate-200/90 bg-slate-100/90 p-1"
           >
             {ADMIN_NAV_ITEMS.map((item) => {
               const active =
@@ -195,23 +249,21 @@ export function TopNav() {
                   key={item.href}
                   href={item.href}
                   prefetch
+                  aria-current={active ? "page" : undefined}
+                  onMouseEnter={() => router.prefetch(item.href)}
                   onClick={() => setPendingHref(item.href)}
                   className={cn(
-                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:text-sm",
+                    "relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 sm:text-sm",
                     active
                       ? "text-slate-950"
-                      : "text-slate-500 hover:text-slate-800"
+                      : "text-slate-500 hover:text-slate-900"
                   )}
                 >
                   {active && (
                     <motion.span
                       layoutId="top-nav-pill"
-                      transition={{
-                        type: "spring",
-                        stiffness: 520,
-                        damping: 36,
-                      }}
-                      className="absolute inset-0 -z-10 rounded-full bg-white ring-1 ring-slate-200"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/90"
                     />
                   )}
                   <Icon className="h-3.5 w-3.5" />
@@ -226,34 +278,11 @@ export function TopNav() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-      <AnimatePresence>
-        {isNavigating && (
-          <motion.div
-            initial={{ scaleX: 0, opacity: 1 }}
-            animate={{ scaleX: 0.85, opacity: 1 }}
-            exit={{ scaleX: 1, opacity: 0 }}
-            transition={{ duration: 0.35, ease: "easeOut" }}
-            style={{ transformOrigin: "left" }}
-            className="absolute left-0 right-0 top-0 h-[2px] bg-indigo-600"
-          />
-        )}
-      </AnimatePresence>
+    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+      <NavProgressBar active={isNavigating} />
 
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/"
-          prefetch
-          onClick={() => setPendingHref("/")}
-          className="group flex shrink-0 items-center gap-2"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-white">
-            <Film className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
-          </div>
-          <span className="text-base font-semibold tracking-tight text-slate-950">
-            Autism
-          </span>
-        </Link>
+        <BrandMark onClick={() => setPendingHref("/")} />
 
         <div className="hidden min-w-0 flex-1 items-center justify-center gap-4 lg:flex">
           <nav aria-label="User navigation" className="flex items-center gap-1">
@@ -267,23 +296,21 @@ export function TopNav() {
                   key={item.href}
                   href={item.href}
                   prefetch
+                  aria-current={active ? "page" : undefined}
+                  onMouseEnter={() => router.prefetch(item.href)}
                   onClick={() => setPendingHref(item.href)}
                   className={cn(
-                    "relative whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                    "relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40",
                     active
                       ? "text-slate-950"
-                      : "text-slate-500 hover:bg-slate-100/80 hover:text-slate-950"
+                      : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-950"
                   )}
                 >
                   {active && (
                     <motion.span
                       layoutId="user-top-nav-pill"
-                      transition={{
-                        type: "spring",
-                        stiffness: 520,
-                        damping: 36,
-                      }}
-                      className="absolute inset-0 -z-10 rounded-full bg-slate-100 ring-1 ring-slate-200/80"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 -z-10 rounded-full bg-slate-100 ring-1 ring-slate-200/90"
                     />
                   )}
                   {item.label}
@@ -305,14 +332,14 @@ export function TopNav() {
                 }}
                 placeholder={`Search ${currentPlanMeta.title} therapies…`}
                 aria-label="Search available therapies on your current plan"
-                className="h-8 w-full rounded-full border border-slate-200 bg-slate-50/80 pl-8 pr-7 text-xs font-medium text-slate-900 placeholder:text-slate-400 transition focus:border-slate-400 focus:bg-white focus:outline-none"
+                className="h-8 w-full rounded-full border border-slate-200/90 bg-slate-50/90 pl-8 pr-7 text-xs font-medium text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2.5 cursor-pointer text-slate-400 transition-colors hover:text-slate-700"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -322,19 +349,19 @@ export function TopNav() {
             <AnimatePresence>
               {searchFocused && (
                 <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                  transition={{ duration: 0.14 }}
-                  className="absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white"
+                  variants={POP_VARIANTS}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                  className="surface-popover absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl"
                 >
-                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-3 py-2 text-[11px] font-semibold text-slate-500">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-3 py-2 text-[11px] font-semibold text-slate-500">
                     <span>Available on {currentPlanMeta.title} Plan</span>
                     {currentPlanMeta.maxTherapies !== null && (
                       <Link
                         href="/subscriptions"
                         onClick={() => setSearchFocused(false)}
-                        className="text-indigo-600 hover:underline"
+                        className="text-indigo-600 hover:text-indigo-700 hover:underline"
                       >
                         Upgrade
                       </Link>
@@ -361,7 +388,7 @@ export function TopNav() {
                           <button
                             type="button"
                             onClick={() => handleSelectTherapy(vid.id)}
-                            className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-slate-50 cursor-pointer"
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-indigo-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                           >
                             <div className="min-w-0">
                               <p className="truncate text-xs font-semibold text-slate-900">
@@ -371,7 +398,7 @@ export function TopNav() {
                                 {vid.category} · {vid.chapters.length} steps
                               </p>
                             </div>
-                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
+                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600 tabular-nums">
                               {formatTimestamp(vid.duration)}
                             </span>
                           </button>
@@ -386,142 +413,28 @@ export function TopNav() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {!loggedIn ? (
-            <button
-              type="button"
-              onClick={() => setUserLoggedIn(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-950 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 cursor-pointer"
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              <span>Sign In</span>
-            </button>
-          ) : (
-            <div ref={profileMenuRef} className="relative">
-              <button
-                type="button"
-                aria-label="Open profile menu"
-                aria-expanded={profileOpen}
-                onClick={() => setProfileOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2.5 transition hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900 text-[11px] font-semibold text-white">
-                  {profile.avatarDataUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={profile.avatarDataUrl}
-                      alt={profile.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    getInitials(profile.name)
-                  )}
-                </span>
-                <span className="hidden max-w-[110px] truncate text-xs font-medium text-slate-800 sm:inline">
-                  {profile.name}
-                </span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 text-slate-400 transition-transform duration-150",
-                    profileOpen && "rotate-180"
-                  )}
-                />
-              </button>
-
-              <AnimatePresence>
-                {profileOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                    transition={{ duration: 0.14 }}
-                    role="menu"
-                    className="absolute right-0 top-11 z-50 w-60 rounded-2xl border border-slate-200 bg-white p-1.5"
-                  >
-                    <div className="border-b border-slate-100 px-3 py-2.5">
-                      <p className="truncate text-xs font-semibold text-slate-950">
-                        {profile.name}
-                      </p>
-                      <p className="truncate text-[11px] text-slate-500">
-                        {profile.email}
-                      </p>
-                      <span className="mt-1.5 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                        {currentPlanMeta.title} Plan
-                      </span>
-                    </div>
-
-                    <div className="space-y-0.5 py-1">
-                      <Link
-                        href="/account-settings"
-                        role="menuitem"
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
-                      >
-                        <Settings className="h-3.5 w-3.5 text-slate-500" />
-                        <span>Account Settings</span>
-                      </Link>
-                      <Link
-                        href="/purchase-history"
-                        role="menuitem"
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
-                      >
-                        <ReceiptText className="h-3.5 w-3.5 text-slate-500" />
-                        <span>Purchase History</span>
-                      </Link>
-                      <Link
-                        href="/subscriptions"
-                        role="menuitem"
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
-                      >
-                        <CreditCard className="h-3.5 w-3.5 text-slate-500" />
-                        <span>Subscriptions</span>
-                      </Link>
-                      <Link
-                        href="/help-support"
-                        role="menuitem"
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
-                      >
-                        <HelpCircle className="h-3.5 w-3.5 text-slate-500" />
-                        <span>Help & Support</span>
-                      </Link>
-                      <Link
-                        href="/admin"
-                        role="menuitem"
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
-                        <span>Admin Studio</span>
-                      </Link>
-                    </div>
-
-                    <div className="border-t border-slate-100 pt-1">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setProfileOpen(false);
-                          setUserLoggedIn(false);
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-600 transition hover:bg-rose-50 cursor-pointer"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        <span>Logout</span>
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
+          <ProfileMenu
+            ref={profileMenuRef}
+            profile={profile}
+            planTitle={currentPlanMeta.title}
+            loggedIn={loggedIn}
+            open={profileOpen}
+            onToggle={() => setProfileOpen((v) => !v)}
+            onClose={() => setProfileOpen(false)}
+            onPrefetch={(href) => router.prefetch(href)}
+            onLogin={() => setUserLoggedIn(true)}
+            onLogout={() => {
+              setProfileOpen(false);
+              setUserLoggedIn(false);
+            }}
+          />
 
           <button
             type="button"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 lg:hidden cursor-pointer"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 lg:hidden"
           >
             {mobileOpen ? (
               <X className="h-4 w-4" />
@@ -538,6 +451,7 @@ export function TopNav() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
+            transition={TRANSITION_FAST}
             className="overflow-hidden border-t border-slate-200/80 bg-white px-4 py-3 lg:hidden"
           >
             <div className="space-y-3">
@@ -548,7 +462,8 @@ export function TopNav() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={`Search ${currentPlanMeta.title} therapies…`}
-                  className="h-9 w-full rounded-full border border-slate-200 bg-slate-50 pl-8 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+                  aria-label="Search therapies"
+                  className="h-9 w-full rounded-full border border-slate-200 bg-slate-50 pl-8 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -566,10 +481,10 @@ export function TopNav() {
                         key={vid.id}
                         type="button"
                         onClick={() => handleSelectTherapy(vid.id)}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-800 hover:bg-white cursor-pointer"
+                        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-800 hover:bg-white"
                       >
                         <span className="truncate">{vid.title}</span>
-                        <span className="text-[11px] text-slate-500 tabular-nums">
+                        <span className="font-mono text-[11px] text-slate-500 tabular-nums">
                           {formatTimestamp(vid.duration)}
                         </span>
                       </button>
@@ -578,7 +493,7 @@ export function TopNav() {
                 </div>
               )}
 
-              <nav className="grid grid-cols-2 gap-1.5">
+              <nav aria-label="Mobile navigation" className="grid grid-cols-2 gap-1.5">
                 {USER_NAV_LINKS.map((item) => {
                   const Icon = item.icon;
                   const active =
@@ -589,15 +504,17 @@ export function TopNav() {
                     <Link
                       key={item.href}
                       href={item.href}
+                      prefetch
+                      aria-current={active ? "page" : undefined}
                       onClick={() => {
                         setPendingHref(item.href);
                         setMobileOpen(false);
                       }}
                       className={cn(
-                        "flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium",
+                        "flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition",
                         active
-                          ? "border-slate-950 bg-slate-950 text-white"
-                          : "border-slate-200 bg-white text-slate-700"
+                          ? "border-indigo-600 bg-indigo-600 text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       )}
                     >
                       <Icon className="h-3.5 w-3.5" />

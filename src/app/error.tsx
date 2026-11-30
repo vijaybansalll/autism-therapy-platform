@@ -17,7 +17,7 @@ export default function AppErrorBoundary({
         <AlertTriangle className="h-6 w-6" />
       </div>
       <div className="space-y-1">
-        <h1 className="text-lg font-semibold text-slate-950">
+        <h1 className="font-display text-lg font-semibold text-slate-950">
           Something went wrong
         </h1>
         <p className="text-xs leading-relaxed text-slate-500">

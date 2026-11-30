@@ -1,23 +1,80 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { Check, ExternalLink, UploadCloud } from "lucide-react";
+import { AlertCircle, Check, ExternalLink, UploadCloud, X } from "lucide-react";
 import { AdminDashboardView } from "@/components/features/admin/AdminDashboardView";
 import {
   AdminSidebar,
   type AdminSectionId,
 } from "@/components/features/admin/AdminSidebar";
-import { AdminSubscriptionsTab } from "@/components/features/admin/AdminSubscriptionsTab";
-import { AdminTherapyWorkspace } from "@/components/features/admin/AdminTherapyWorkspace";
-import { AdminUploadPanel } from "@/components/features/admin/AdminUploadPanel";
-import { AdminUsersTab } from "@/components/features/admin/AdminUsersTab";
-import { AdminVideosHistoryTable } from "@/components/features/admin/AdminVideosHistoryTable";
-import { PublishScheduleCalendarModal } from "@/components/features/admin/PublishScheduleCalendarModal";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ActionTooltip } from "@/components/ui/tooltip";
+
+const AdminSubscriptionsTab = dynamic(
+  () =>
+    import("@/components/features/admin/AdminSubscriptionsTab").then(
+      (mod) => mod.AdminSubscriptionsTab
+    ),
+  {
+    loading: () => (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-64 rounded-xl" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
+      </div>
+    ),
+  }
+);
+
+const AdminTherapyWorkspace = dynamic(
+  () =>
+    import("@/components/features/admin/AdminTherapyWorkspace").then(
+      (mod) => mod.AdminTherapyWorkspace
+    ),
+  {
+    loading: () => <Skeleton className="h-96 w-full rounded-2xl" />,
+  }
+);
+
+const AdminUploadPanel = dynamic(
+  () =>
+    import("@/components/features/admin/AdminUploadPanel").then(
+      (mod) => mod.AdminUploadPanel
+    ),
+  {
+    loading: () => <Skeleton className="h-80 w-full rounded-2xl" />,
+  }
+);
+
+const AdminUsersTab = dynamic(
+  () =>
+    import("@/components/features/admin/AdminUsersTab").then(
+      (mod) => mod.AdminUsersTab
+    ),
+  {
+    loading: () => <Skeleton className="h-80 w-full rounded-2xl" />,
+  }
+);
+
+const AdminVideosHistoryTable = dynamic(
+  () =>
+    import("@/components/features/admin/AdminVideosHistoryTable").then(
+      (mod) => mod.AdminVideosHistoryTable
+    ),
+  {
+    loading: () => <Skeleton className="h-64 w-full rounded-2xl" />,
+  }
+);
+
+const PublishScheduleCalendarModal = dynamic(() =>
+  import("@/components/features/admin/PublishScheduleCalendarModal").then(
+    (mod) => mod.PublishScheduleCalendarModal
+  )
+);
 import {
   SUBSCRIPTION_PLANS,
   type PlanId,
@@ -88,6 +145,7 @@ export function AdminStudioClient({
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [reanalyzingId, setReanalyzingId] = React.useState<string | null>(null);
   const [savedNotice, setSavedNotice] = React.useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = React.useState<string | null>(null);
 
   const selectedVideo = videos.find((v) => v.id === selectedId) ?? videos[0];
 
@@ -108,19 +166,24 @@ export function AdminStudioClient({
     payload: Record<string, unknown>
   ): Promise<VideoRecord | null> => {
     setSavingId(videoId);
+    setErrorNotice(null);
     try {
       const res = await fetch(`/api/videos/${videoId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as { video?: VideoRecord };
+      const data = (await res.json()) as { video?: VideoRecord; error?: string };
       if (res.ok && data.video) {
         setVideos((prev) =>
           prev.map((v) => (v.id === videoId ? data.video! : v))
         );
         return data.video;
       }
+      setErrorNotice(data.error || "Unable to save changes. Please try again.");
+      return null;
+    } catch {
+      setErrorNotice("Network error while saving changes.");
       return null;
     } finally {
       setSavingId(null);
@@ -188,6 +251,7 @@ export function AdminStudioClient({
     planId: PlanId,
     pricing: { monthlyPrice: number; annualPrice: number }
   ): Promise<boolean> => {
+    setErrorNotice(null);
     try {
       const res = await fetch("/api/admin/plans", {
         method: "PATCH",
@@ -201,6 +265,7 @@ export function AdminStudioClient({
       const data = (await res.json()) as {
         plan?: SubscriptionPlanMeta;
         plans?: SubscriptionPlanMeta[];
+        error?: string;
       };
       if (res.ok && data.plans) {
         setPlans(data.plans);
@@ -209,8 +274,10 @@ export function AdminStudioClient({
         );
         return true;
       }
+      setErrorNotice(data.error || "Unable to update subscription pricing.");
       return false;
     } catch {
+      setErrorNotice("Network error while updating subscription pricing.");
       return false;
     }
   };
@@ -218,13 +285,14 @@ export function AdminStudioClient({
   const handleReanalyze = async (video: VideoRecord) => {
     setReanalyzingId(video.id);
     setSavedNotice(null);
+    setErrorNotice(null);
     try {
       const res = await fetch(`/api/videos/${video.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reanalyze" }),
       });
-      const data = (await res.json()) as { video?: VideoRecord };
+      const data = (await res.json()) as { video?: VideoRecord; error?: string };
       if (res.ok && data.video) {
         setVideos((prev) =>
           prev.map((v) => (v.id === video.id ? data.video! : v))
@@ -232,26 +300,39 @@ export function AdminStudioClient({
         if (selectedId === video.id) {
           setDraftChapters(data.video.chapters);
         }
-        setSavedNotice(video.title);
+        setSavedNotice(`Re-analyzed ${video.title}`);
+      } else {
+        setErrorNotice(data.error || "Failed to re-analyze video.");
       }
+    } catch {
+      setErrorNotice("Network error while re-analyzing video.");
     } finally {
       setReanalyzingId(null);
     }
   };
 
   const handleDelete = async (video: VideoRecord) => {
-    const res = await fetch(`/api/videos/${video.id}`, { method: "DELETE" });
-    if (res.ok) {
-      setVideos((prev) => {
-        const next = prev.filter((v) => v.id !== video.id);
-        if (selectedId === video.id) {
-          setSelectedId(next[0]?.id || "");
-        }
-        if (next.length === 0) {
-          setShowBreakpointsWorkspace(false);
-        }
-        return next;
-      });
+    setErrorNotice(null);
+    try {
+      const res = await fetch(`/api/videos/${video.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setVideos((prev) => {
+          const next = prev.filter((v) => v.id !== video.id);
+          if (selectedId === video.id) {
+            setSelectedId(next[0]?.id || "");
+          }
+          if (next.length === 0) {
+            setShowBreakpointsWorkspace(false);
+          }
+          return next;
+        });
+        setSavedNotice(`Deleted ${video.title}`);
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setErrorNotice(data.error || "Failed to delete therapy video.");
+      }
+    } catch {
+      setErrorNotice("Network error while deleting therapy video.");
     }
   };
 
@@ -419,7 +500,7 @@ export function AdminStudioClient({
         {(activeSection === "therapies" || activeSection === "users") && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
-              <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+              <h1 className="font-display text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
                 {SECTION_TITLES[activeSection]}
               </h1>
               <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
@@ -442,6 +523,31 @@ export function AdminStudioClient({
             )}
           </div>
         )}
+
+        <AnimatePresence>
+          {errorNotice && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
+            >
+              <span className="flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                {errorNotice}
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss error"
+                onClick={() => setErrorNotice(null)}
+                className="cursor-pointer rounded-full p-1 text-rose-500 transition hover:bg-rose-100 hover:text-rose-800"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {savedNotice && (
@@ -599,7 +705,11 @@ export function AdminStudioClient({
               <AdminUsersTab
                 users={users}
                 onUsersChange={setUsers}
-                onNotice={(msg) => setSavedNotice(msg)}
+                onNotice={(msg) => {
+                  setErrorNotice(null);
+                  setSavedNotice(msg);
+                }}
+                onError={(msg) => setErrorNotice(msg)}
                 openAddFormSignal={openAddUserSignal}
               />
             </motion.div>

@@ -371,6 +371,44 @@ export function VideoPlayerPanel({
     onSeek(ratio * duration);
   };
 
+  const handleSliderKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      handleSkip(-5);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      handleSkip(5);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      onSeek(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      onSeek(duration);
+    }
+  };
+
+  const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.getAttribute("role") === "slider")
+    ) {
+      return;
+    }
+    if (e.key === " " || e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key.toLowerCase() === "m") {
+      e.preventDefault();
+      toggleMute();
+    } else if (e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      handleFullscreen();
+    }
+  };
+
   const activeIndex = video.chapters.findIndex((c) => c.id === activeChapter?.id);
   const prevChapter = activeIndex > 0 ? video.chapters[activeIndex - 1] : null;
   const nextChapter =
@@ -386,7 +424,8 @@ export function VideoPlayerPanel({
   return (
     <div
       ref={containerRef}
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+      onKeyDown={handleContainerKeyDown}
+      className="surface-card overflow-hidden rounded-2xl"
     >
       <div className="relative aspect-video w-full bg-slate-950">
         <video
@@ -536,32 +575,39 @@ export function VideoPlayerPanel({
         />
       </div>
 
-      <div className="border-t border-slate-200 bg-white px-4 py-3">
+      <div className="border-t border-slate-200/90 bg-white px-4 py-3">
         <div className="relative mb-2.5 pt-1.5">
-          {hoveredPin && (
-            <div
-              style={{
-                left: `${Math.min(92, Math.max(8, hoveredPin.percent))}%`,
-              }}
-              className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-0.5 text-[11px] font-semibold text-white"
-            >
-              <span className="text-indigo-300 tabular-nums">
-                {formatTimestamp(hoveredPin.time)}
-              </span>{" "}
-              · {hoveredPin.label}
-            </div>
-          )}
+          <AnimatePresence>
+            {hoveredPin && (
+              <motion.div
+                initial={{ opacity: 0, y: 3, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 2, scale: 0.96 }}
+                transition={{ duration: 0.12 }}
+                style={{
+                  left: `${Math.min(92, Math.max(8, hoveredPin.percent))}%`,
+                }}
+                className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-md"
+              >
+                <span className="font-mono text-indigo-300 tabular-nums">
+                  {formatTimestamp(hoveredPin.time)}
+                </span>{" "}
+                · {hoveredPin.label}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div
             ref={progressBarRef}
             onClick={handleBarClick}
+            onKeyDown={handleSliderKeyDown}
             role="slider"
             aria-label="Video timeline"
             aria-valuemin={0}
             aria-valuemax={Math.round(duration)}
             aria-valuenow={Math.round(currentTime)}
             tabIndex={0}
-            className="relative h-2 w-full cursor-pointer rounded-full bg-slate-200 transition-all hover:h-2.5"
+            className="relative h-2 w-full cursor-pointer rounded-full bg-slate-200 transition-all hover:h-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:ring-offset-2"
           >
             {video.chapters.slice(1).map((ch) => {
               const pct = Math.min(
@@ -711,9 +757,9 @@ export function VideoPlayerPanel({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-2">
+      <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-sm font-semibold tracking-tight text-slate-950 sm:text-base">
+          <h1 className="font-display truncate text-sm font-semibold tracking-tight text-slate-950 sm:text-base">
             {video.title}
           </h1>
           <ActionTooltip label={`${video.chapters.length} chapters`}>

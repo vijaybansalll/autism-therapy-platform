@@ -3,12 +3,47 @@
 /.pnp
 .pnp.*
 
-# next.js
+# next.js & build artifacts
 /.next/
+/.next-dev/
+/.next-*/
 /out/
+/build/
+/dist/
+*.tsbuildinfo
 
-# production
-/build
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+/logs/
+
+# testing & coverage
+/coverage/
+/.nyc_output/
+/test-results/
+/playwright-report/
+
+# craft-anything logs, checks & captures
+craft.json
+feed.json
+questions.json
+usage.json
+assets.json
+transcript.json
+extract-transcript.json
+agent-session.jsonl
+build-activity.log
+build-activity.old.log
+/inbox/
+/checks/
+/capture/
+/reference/
+/attachments/
+/investigation.cany/
+/pinned/
 
 # misc
 .DS_Store

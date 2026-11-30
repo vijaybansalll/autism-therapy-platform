@@ -33,16 +33,16 @@ export function PurchaseHistoryClient() {
     <div className="mx-auto max-w-4xl space-y-8 pb-12">
       <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
             Purchase History
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Review every subscription enrollment and billing record on your
             account.
           </p>
         </div>
 
-        <Link href="/subscriptions">
+        <Link href="/subscriptions" prefetch>
           <Button variant="outline" className="rounded-full px-5 text-xs sm:text-sm">
             {enrolledPlan ? "Change Plan" : "Browse Plans"}
             <ArrowRight className="h-3.5 w-3.5" />
@@ -79,7 +79,7 @@ export function PurchaseHistoryClient() {
             title="No data found"
             description="Once you enroll in Basic, Intermediate, Advance, or Ultra, your subscription receipts will appear here."
             action={
-              <Link href="/subscriptions">
+              <Link href="/subscriptions" prefetch>
                 <Button className="rounded-full px-6 text-xs sm:text-sm">
                   <CreditCard className="h-4 w-4" />
                   Explore Subscriptions
@@ -100,9 +100,9 @@ export function PurchaseHistoryClient() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18, delay: idx * 0.04 }}
                 className={cn(
-                  "flex flex-col justify-between gap-4 rounded-2xl border bg-white p-5 transition-colors sm:flex-row sm:items-center",
+                  "surface-card flex flex-col justify-between gap-4 rounded-2xl p-5 transition-all hover:border-slate-300 sm:flex-row sm:items-center",
                   isActive
-                    ? "border-slate-950/20"
+                    ? "border-indigo-200/90 ring-1 ring-indigo-500/15"
                     : "border-slate-200/90"
                 )}
               >
@@ -150,7 +150,7 @@ export function PurchaseHistoryClient() {
                     </div>
                   </div>
 
-                  <Link href="/subscriptions">
+                  <Link href="/subscriptions" prefetch>
                     <Button
                       variant="outline"
                       size="sm"

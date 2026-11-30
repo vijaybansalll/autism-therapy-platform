@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FADE_UP_VARIANTS } from "@/shared/constants/motion";
 import {
   SUBSCRIPTION_PLANS,
   type SubscriptionPlanMeta,
@@ -112,20 +113,20 @@ export function AdminDashboardView({
     >
       <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
+          <h1 className="font-display text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
             Overview
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             Platform metrics, recent therapies, and quick access to admin pages.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" onClick={onOpenUpload}>
+          <Button type="button" variant="primary" size="sm" onClick={onOpenUpload}>
             <UploadCloud className="h-4 w-4" />
             Upload Therapy
           </Button>
-          <Link href="/">
+          <Link href="/" prefetch>
             <Button type="button" variant="outline" size="sm">
               <ExternalLink className="h-3.5 w-3.5" />
               View Website
@@ -135,67 +136,83 @@ export function AdminDashboardView({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="border-slate-200 bg-white">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-medium">Therapies</span>
-              <Film className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
-              {videos.length}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 tabular-nums">
-              {stats.publishedCount} live · {stats.draftCount} draft
-              {stats.scheduledCount > 0 ? ` · ${stats.scheduledCount} scheduled` : ""}
-            </p>
-          </CardContent>
-        </Card>
+        <motion.div custom={0} variants={FADE_UP_VARIANTS} initial="hidden" animate="visible">
+          <Card className="h-full transition-shadow hover:shadow-[var(--shadow-card-hover)]">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between text-slate-600">
+                <span className="text-xs font-semibold">Therapies</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <Film className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="font-display mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                {videos.length}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                {stats.publishedCount} live · {stats.draftCount} draft
+                {stats.scheduledCount > 0 ? ` · ${stats.scheduledCount} scheduled` : ""}
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card className="border-slate-200 bg-white">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-medium">Users</span>
-              <Users className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
-              {users.length}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 tabular-nums">
-              {stats.activeUsersCount} active · {stats.totalSessions} sessions
-            </p>
-          </CardContent>
-        </Card>
+        <motion.div custom={1} variants={FADE_UP_VARIANTS} initial="hidden" animate="visible">
+          <Card className="h-full transition-shadow hover:shadow-[var(--shadow-card-hover)]">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between text-slate-600">
+                <span className="text-xs font-semibold">Users</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <Users className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="font-display mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                {users.length}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                {stats.activeUsersCount} active · {stats.totalSessions} sessions
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card className="border-slate-200 bg-white">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-medium">Monthly Revenue</span>
-              <DollarSign className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
-              ${stats.monthlyRecurring}
-              <span className="text-xs font-normal text-slate-400">/mo</span>
-            </p>
-            <p className="mt-1 text-xs text-slate-500 tabular-nums">
-              {stats.activeUsersCount} active subscriptions
-            </p>
-          </CardContent>
-        </Card>
+        <motion.div custom={2} variants={FADE_UP_VARIANTS} initial="hidden" animate="visible">
+          <Card className="h-full transition-shadow hover:shadow-[var(--shadow-card-hover)]">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between text-slate-600">
+                <span className="text-xs font-semibold">Monthly Revenue</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                  <DollarSign className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="font-display mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                ${stats.monthlyRecurring}
+                <span className="text-xs font-normal text-slate-400">/mo</span>
+              </p>
+              <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                {stats.activeUsersCount} active subscriptions
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card className="border-slate-200 bg-white">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-medium">Chapters &amp; Practice</span>
-              <Sparkles className="h-4 w-4 text-slate-400" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
-              {stats.totalChapters}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 tabular-nums">
-              {stats.totalBreakpoints} cues · {submissions.length} practice runs
-            </p>
-          </CardContent>
-        </Card>
+        <motion.div custom={3} variants={FADE_UP_VARIANTS} initial="hidden" animate="visible">
+          <Card className="h-full transition-shadow hover:shadow-[var(--shadow-card-hover)]">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between text-slate-600">
+                <span className="text-xs font-semibold">Chapters &amp; Practice</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="font-display mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                {stats.totalChapters}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                {stats.totalBreakpoints} cues · {submissions.length} practice runs
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -421,7 +438,7 @@ export function AdminDashboardView({
               Preview live lessons, practice lab, and public pricing.
             </p>
           </div>
-          <Link href="/" className="mt-4 block">
+          <Link href="/" prefetch className="mt-4 block">
             <Button
               type="button"
               variant="outline"
