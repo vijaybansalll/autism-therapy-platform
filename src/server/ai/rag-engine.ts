@@ -360,6 +360,73 @@ export async function retrieveRelevantKnowledge(options: {
   return scored.slice(0, topK);
 }
 
+/**
+ * Computes RAG semantic similarity (0..100) between the learner's webcam
+ * visual/element summary and both the therapy video visual summary and its
+ * indexed RAG chunks (chapters, captions, overview).
+ */
+export async function scoreRagVisualSimilarity(options: {
+  video: VideoRecord;
+  webcamSummary: string;
+  videoSummary: string;
+  chapterIndex?: number;
+}): Promise<number> {
+  const camText = options.webcamSummary.trim();
+  const vidText = options.videoSummary.trim();
+  if (!camText) return 50;
+
+  let { chunks } = await ragStore.read();
+  if (!chunks.some((c) => c.videoId === options.video.id)) {
+    await indexVideoForRag(options.video);
+    chunks = (await ragStore.read()).chunks;
+  }
+
+  const videoChunks = chunks.filter((c) => c.videoId === options.video.id);
+  const relevantChunks = videoChunks.filter(
+    (c) =>
+      c.sourceType === "overview" ||
+      c.sourceType === "caption" ||
+      (options.chapterIndex !== undefined && c.chapterIndex === options.chapterIndex)
+  );
+  const targetChunks = relevantChunks.length > 0 ? relevantChunks : videoChunks;
+  const combinedRagText = `${vidText} ${targetChunks.map((c) => c.content).join(" ")}`;
+  const lex = lexicalScore(tokenize(camText), combinedRagText);
+
+  if (isGeminiConfigured()) {
+    const [camEmb, vidEmb] = await Promise.all([
+      embedTextWithGemini(camText, { mode: "query" }),
+      vidText ? embedTextWithGemini(vidText, { mode: "document" }) : Promise.resolve(null),
+    ]);
+
+    if (camEmb && camEmb.length > 0) {
+      const directCos =
+        vidEmb && vidEmb.length === camEmb.length
+          ? Math.max(0, cosineSimilarity(camEmb, vidEmb))
+          : 0;
+
+      let bestChunkCos = 0;
+      for (const chunk of targetChunks) {
+        if (chunk.embedding.length === camEmb.length) {
+          const sim = Math.max(0, cosineSimilarity(camEmb, chunk.embedding));
+          if (sim > bestChunkCos) bestChunkCos = sim;
+        }
+      }
+
+      const rawVec =
+        directCos > 0 && bestChunkCos > 0
+          ? directCos * 0.65 + bestChunkCos * 0.35
+          : Math.max(directCos, bestChunkCos);
+
+      // Calibrate normalized Gemini embedding cosine (~0.38 unrelated .. ~0.88 identical) to 0..100
+      const calibratedVec = Math.max(0, Math.min(1, (rawVec - 0.38) / 0.5));
+      const score = (calibratedVec * 0.82 + lex * 0.18) * 100;
+      return Math.round(Math.max(0, Math.min(100, score)));
+    }
+  }
+
+  return Math.round(Math.max(0, Math.min(100, lex * 100)));
+}
+
 export async function getRagStats(): Promise<{
   indexedChunks: number;
   indexedVideos: number;

@@ -260,12 +260,12 @@ export function captureLivePracticeSample(params: {
         videoGrid = vidStats.grid;
 
         const thumbVidCanvas = document.createElement("canvas");
-        thumbVidCanvas.width = 240;
-        thumbVidCanvas.height = 135;
+        thumbVidCanvas.width = 320;
+        thumbVidCanvas.height = 180;
         const thumbVidCtx = thumbVidCanvas.getContext("2d");
         if (thumbVidCtx) {
-          thumbVidCtx.drawImage(lessonVideo, 0, 0, 240, 135);
-          videoSnapshot = thumbVidCanvas.toDataURL("image/jpeg", 0.72);
+          thumbVidCtx.drawImage(lessonVideo, 0, 0, 320, 180);
+          videoSnapshot = thumbVidCanvas.toDataURL("image/jpeg", 0.8);
         }
       } catch {
         // Keep fallback thumbnail if frame extraction is temporarily blocked
@@ -292,17 +292,17 @@ export function captureLivePracticeSample(params: {
   );
 
   const thumbCamCanvas = document.createElement("canvas");
-  thumbCamCanvas.width = 240;
-  thumbCamCanvas.height = 135;
+  thumbCamCanvas.width = 320;
+  thumbCamCanvas.height = 180;
   const thumbCamCtx = thumbCamCanvas.getContext("2d");
   let webcamSnapshot = "";
   if (thumbCamCtx) {
     thumbCamCtx.save();
-    thumbCamCtx.translate(240, 0);
+    thumbCamCtx.translate(320, 0);
     thumbCamCtx.scale(-1, 1);
-    thumbCamCtx.drawImage(webcamVideo, 0, 0, 240, 135);
+    thumbCamCtx.drawImage(webcamVideo, 0, 0, 320, 180);
     thumbCamCtx.restore();
-    webcamSnapshot = thumbCamCanvas.toDataURL("image/jpeg", 0.76);
+    webcamSnapshot = thumbCamCanvas.toDataURL("image/jpeg", 0.8);
   }
 
   const chapterTitle = breakpoint?.chapterTitle ?? chapter?.title ?? "Guided Step";

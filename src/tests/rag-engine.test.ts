@@ -10,6 +10,7 @@ import {
   removeVideoFromRag,
   resetRagStoreCache,
   retrieveRelevantKnowledge,
+  scoreRagVisualSimilarity,
 } from "@/server/ai/rag-engine";
 import { buildDeterministicVideoAnalysis } from "@/server/ai/video-analyzer";
 import type { VideoRecord } from "@/shared/types/domain";
@@ -135,6 +136,20 @@ describe("RAG engine", () => {
       expect(afterDelete.some((m) => m.chunk.videoId === "vid-speech")).toBe(
         false
       );
+
+      const alignedVisualScore = await scoreRagVisualSimilarity({
+        video: sensoryVideo,
+        webcamSummary: "Child practicing deep breathing and calm visual schedule",
+        videoSummary: "Calm breathing visual schedule cues",
+        chapterIndex: 1,
+      });
+      const unrelatedVisualScore = await scoreRagVisualSimilarity({
+        video: sensoryVideo,
+        webcamSummary: "Empty desk without learner",
+        videoSummary: "Calm breathing visual schedule cues",
+        chapterIndex: 1,
+      });
+      expect(alignedVisualScore).toBeGreaterThan(unrelatedVisualScore);
     });
   });
 });

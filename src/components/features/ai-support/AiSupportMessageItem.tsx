@@ -144,13 +144,67 @@ export function AiSupportMessageItem({
                           {m.issue}
                         </p>
 
-                        {m.videoMovement !== undefined &&
-                          m.webcamMovement !== undefined && (
-                            <p className="text-[11px] font-medium text-slate-500 tabular-nums">
-                              Video movement: {m.videoMovement}% · Webcam movement:{" "}
-                              {m.webcamMovement}%
-                            </p>
-                          )}
+                        {(m.visualMatchScore !== undefined ||
+                          m.ragSimilarityScore !== undefined ||
+                          (m.videoMovement !== undefined &&
+                            m.webcamMovement !== undefined)) && (
+                          <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold text-slate-600 tabular-nums">
+                            {m.visualMatchScore !== undefined && (
+                              <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5">
+                                Visuals: {m.visualMatchScore}%
+                              </span>
+                            )}
+                            {m.ragSimilarityScore !== undefined && (
+                              <span className="rounded-md border border-indigo-200 bg-indigo-50/70 px-1.5 py-0.5 text-indigo-700">
+                                RAG match: {m.ragSimilarityScore}%
+                              </span>
+                            )}
+                            {m.videoMovement !== undefined &&
+                              m.webcamMovement !== undefined && (
+                                <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5">
+                                  Motion: {m.webcamMovement}% vs{" "}
+                                  {m.videoMovement}%
+                                </span>
+                              )}
+                          </div>
+                        )}
+
+                        {((m.matchedElements && m.matchedElements.length > 0) ||
+                          (m.missingElements &&
+                            m.missingElements.length > 0)) && (
+                          <div className="space-y-1 text-[10px]">
+                            {m.matchedElements && m.matchedElements.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="font-semibold text-emerald-700">
+                                  Matched:
+                                </span>
+                                {m.matchedElements.map((el, idx) => (
+                                  <span
+                                    key={`${m.id}-hit-${idx}`}
+                                    className="rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700"
+                                  >
+                                    {el}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {m.missingElements && m.missingElements.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="font-semibold text-amber-700">
+                                  Needs alignment:
+                                </span>
+                                {m.missingElements.map((el, idx) => (
+                                  <span
+                                    key={`${m.id}-miss-${idx}`}
+                                    className="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-700"
+                                  >
+                                    {el}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
 
                         <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                           <button

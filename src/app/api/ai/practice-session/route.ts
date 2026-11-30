@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { scoreToRatingTier } from "@/shared/constants/ratings";
 import type { LivePracticeAnalysis } from "@/shared/types/domain";
 import { formatTimestamp } from "@/shared/utils/format";
 import { practiceSessionSchema } from "@/shared/validation/schemas";
@@ -12,11 +13,19 @@ import {
   requestOpenAiJson,
   type OpenAiContentPart,
 } from "@/server/ai/openai-client";
-import { retrieveRelevantKnowledge } from "@/server/ai/rag-engine";
+import {
+  retrieveRelevantKnowledge,
+  scoreRagVisualSimilarity,
+} from "@/server/ai/rag-engine";
 import { apiError, readJsonBody } from "@/server/http/api-response";
 import { getVideoById } from "@/server/storage/videos.store";
 
 export const runtime = "nodejs";
+
+function clampPercent(value: number | undefined, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.round(Math.max(0, Math.min(100, value)));
+}
 
 export async function POST(request: Request) {
   try {
@@ -70,22 +79,31 @@ ${video.chapters
   )
   .join("\n")}
 
-Captured Breakpoint Pairs (${baseAnalysis.mismatches.slice(0, 6).length} checkpoints, overall movement match: ${baseAnalysis.overallScore}%):
+Captured Breakpoint Pairs (${baseAnalysis.mismatches.slice(0, 6).length} checkpoints, movement baseline match: ${baseAnalysis.overallScore}%):
 ${baseAnalysis.mismatches
   .slice(0, 6)
   .map(
     (m, i) =>
-      `#${i + 1} at ${formatTimestamp(m.timestamp)} (Step ${m.chapterIndex}: ${m.chapterTitle}, Breakpoint: "${m.breakpointLabel ?? "Checkpoint"}", measured video movement=${m.videoMovement ?? "n/a"}%, webcam movement=${m.webcamMovement ?? "n/a"}%, measured movement match=${m.alignmentScore}%)`
+      `#${i + 1} at ${formatTimestamp(m.timestamp)} (Step ${m.chapterIndex}: ${m.chapterTitle}, Breakpoint: "${m.breakpointLabel ?? "Checkpoint"}", video movement=${m.videoMovement ?? "n/a"}%, webcam movement=${m.webcamMovement ?? "n/a"}%, movement match=${m.alignmentScore}%)`
   )
   .join("\n")}
 
-NOTE: Match percentages are ALREADY measured from frame-to-frame movement differences between the therapy video and webcam. Use those movement metrics together with the snapshots to explain posture/gaze/movement differences concisely and provide 2-3 supportive Improvement Points per checkpoint.`;
+For each numbered checkpoint, inspect BOTH the WEBCAM snapshot and ACTUAL THERAPY VIDEO snapshot closely:
+1) Identify the visible therapy objects/elements, posture, gaze, and hand/body activity in each image (webcamVisualSummary & videoVisualSummary).
+2) List matchedElements (shared objects/actions visible in both) and missingElements (therapy objects/cues missing or different in the webcam).
+3) Score visualMatchPercentage (0-100) honestly based on shared visuals, objects/elements, posture, and action (score low 0-30 if key therapy objects/actions are absent in webcam; 40-70 if partially aligned; 75-100 if visuals and elements strongly match).
+4) Provide a concise visual comparison (issue) and 2-3 supportive Improvement Points.`;
 
     type PracticeReviewResponse = {
       summary?: string;
       overallImprovementPoints?: string[];
       items?: Array<{
         index?: number;
+        visualMatchPercentage?: number;
+        webcamVisualSummary?: string;
+        videoVisualSummary?: string;
+        matchedElements?: string[];
+        missingElements?: string[];
         issue?: string;
         suggestion?: string;
         improvementPoints?: string[];
@@ -125,7 +143,7 @@ NOTE: Match percentages are ALREADY measured from frame-to-frame movement differ
 
       aiData = await requestGeminiJson<PracticeReviewResponse>({
         systemInstruction:
-          "You are an encouraging autism therapy coach performing multimodal RAG comparison between live webcam practice snapshots and actual therapy video breakpoint frames. Ground your explanation in the measured video vs. webcam movement percentages, captions, and RAG cues, returning clear visual observations and 2-3 concrete, parent-friendly Improvement Points.",
+          "You are an encouraging autism therapy coach performing Multimodal Vision + RAG comparison between a live webcam practice video and an actual therapy video. Compare real visible objects, elements, workspace setup, posture, gaze, and hand gestures honestly to produce visualMatchPercentage (0-100), objective webcamVisualSummary/videoVisualSummary descriptions, matchedElements, missingElements, and 2-3 actionable Improvement Points.",
         input: geminiParts,
         temperature: 0.25,
         schema: {
@@ -142,6 +160,17 @@ NOTE: Match percentages are ALREADY measured from frame-to-frame movement differ
                 type: "object",
                 properties: {
                   index: { type: "integer" },
+                  visualMatchPercentage: { type: "integer" },
+                  webcamVisualSummary: { type: "string" },
+                  videoVisualSummary: { type: "string" },
+                  matchedElements: {
+                    type: "array",
+                    items: { type: "string" },
+                  },
+                  missingElements: {
+                    type: "array",
+                    items: { type: "string" },
+                  },
                   issue: { type: "string" },
                   suggestion: { type: "string" },
                   improvementPoints: {
@@ -149,7 +178,16 @@ NOTE: Match percentages are ALREADY measured from frame-to-frame movement differ
                     items: { type: "string" },
                   },
                 },
-                required: ["index", "issue", "improvementPoints"],
+                required: [
+                  "index",
+                  "visualMatchPercentage",
+                  "webcamVisualSummary",
+                  "videoVisualSummary",
+                  "matchedElements",
+                  "missingElements",
+                  "issue",
+                  "improvementPoints",
+                ],
               },
             },
           },
@@ -194,7 +232,7 @@ NOTE: Match percentages are ALREADY measured from frame-to-frame movement differ
           {
             role: "system",
             content:
-              "You are an encouraging autism therapy coach reviewing webcam practice snapshots vs. actual therapy video breakpoint frames. Return JSON: { summary: string, overallImprovementPoints: string[], items: [{ index: number, issue: string, suggestion: string, improvementPoints: string[] }] }.",
+              "You are an encouraging autism therapy coach comparing webcam snapshots vs. therapy video frames. Return JSON: { summary, overallImprovementPoints: string[], items: [{ index, visualMatchPercentage, webcamVisualSummary, videoVisualSummary, matchedElements: string[], missingElements: string[], issue, suggestion, improvementPoints: string[] }] }.",
           },
           { role: "user", content: contentParts },
         ],
@@ -205,29 +243,91 @@ NOTE: Match percentages are ALREADY measured from frame-to-frame movement differ
       return NextResponse.json({ analysis: baseAnalysis });
     }
 
-    const enrichedMismatches = baseAnalysis.mismatches.map((m, idx) => {
-      const match = aiData.items?.find((it) => it.index === idx + 1);
-      const cleanPoints = Array.isArray(match?.improvementPoints)
-        ? match.improvementPoints
-            .map((p) => p.trim())
-            .filter(Boolean)
-            .slice(0, 4)
-        : [];
-      const fallbackPoints =
-        m.improvementPoints && m.improvementPoints.length > 0
-          ? m.improvementPoints
-          : [m.suggestion];
-      const finalPoints =
-        cleanPoints.length > 0 ? cleanPoints : fallbackPoints;
+    const enrichedMismatches = await Promise.all(
+      baseAnalysis.mismatches.map(async (m, idx) => {
+        const match = aiData.items?.find((it) => it.index === idx + 1);
+        const cleanPoints = Array.isArray(match?.improvementPoints)
+          ? match.improvementPoints
+              .map((p) => p.trim())
+              .filter(Boolean)
+              .slice(0, 4)
+          : [];
+        const fallbackPoints =
+          m.improvementPoints && m.improvementPoints.length > 0
+            ? m.improvementPoints
+            : [m.suggestion];
+        const finalPoints =
+          cleanPoints.length > 0 ? cleanPoints : fallbackPoints;
 
-      return {
-        ...m,
-        issue: match?.issue?.trim() || m.issue,
-        suggestion:
-          match?.suggestion?.trim() || finalPoints[0] || m.suggestion,
-        improvementPoints: finalPoints,
-      };
-    });
+        const visualMatchScore = clampPercent(
+          match?.visualMatchPercentage,
+          m.alignmentScore
+        );
+        const matchedElements = Array.isArray(match?.matchedElements)
+          ? match.matchedElements.map((e) => e.trim()).filter(Boolean).slice(0, 6)
+          : [];
+        const missingElements = Array.isArray(match?.missingElements)
+          ? match.missingElements.map((e) => e.trim()).filter(Boolean).slice(0, 6)
+          : [];
+
+        const webcamSummary = [
+          match?.webcamVisualSummary?.trim() ?? "",
+          matchedElements.length > 0
+            ? `Shared elements: ${matchedElements.join(", ")}.`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const videoSummary =
+          match?.videoVisualSummary?.trim() ||
+          `${m.chapterTitle} ${m.breakpointLabel ?? ""}`.trim();
+
+        const ragSimilarityScore = webcamSummary
+          ? await scoreRagVisualSimilarity({
+              video,
+              webcamSummary,
+              videoSummary,
+              chapterIndex: m.chapterIndex,
+            }).catch(() => visualMatchScore)
+          : visualMatchScore;
+
+        const movementScore = m.alignmentScore;
+        const combinedScore = Math.round(
+          Math.max(
+            0,
+            Math.min(
+              100,
+              visualMatchScore * 0.5 +
+                ragSimilarityScore * 0.3 +
+                movementScore * 0.2
+            )
+          )
+        );
+
+        return {
+          ...m,
+          alignmentScore: combinedScore,
+          visualMatchScore,
+          ragSimilarityScore,
+          matchedElements:
+            matchedElements.length > 0 ? matchedElements : undefined,
+          missingElements:
+            missingElements.length > 0 ? missingElements : undefined,
+          issue: match?.issue?.trim() || m.issue,
+          suggestion:
+            match?.suggestion?.trim() || finalPoints[0] || m.suggestion,
+          improvementPoints: finalPoints,
+        };
+      })
+    );
+
+    const overallScore =
+      enrichedMismatches.length > 0
+        ? Math.round(
+            enrichedMismatches.reduce((acc, m) => acc + m.alignmentScore, 0) /
+              enrichedMismatches.length
+          )
+        : baseAnalysis.overallScore;
 
     const overallImprovementPoints =
       Array.isArray(aiData.overallImprovementPoints) &&
@@ -241,6 +341,8 @@ NOTE: Match percentages are ALREADY measured from frame-to-frame movement differ
     return NextResponse.json({
       analysis: {
         ...baseAnalysis,
+        overallScore,
+        overallRating: scoreToRatingTier(overallScore),
         summary: aiData.summary?.trim() || baseAnalysis.summary,
         improvementPoints: overallImprovementPoints,
         mismatches: enrichedMismatches,

@@ -155,8 +155,12 @@ export interface PracticeMismatchItem {
   chapterIndex: number;
   chapterTitle: string;
   alignmentScore: number;
+  visualMatchScore?: number;
+  ragSimilarityScore?: number;
   videoMovement?: number;
   webcamMovement?: number;
+  matchedElements?: string[];
+  missingElements?: string[];
   issue: string;
   suggestion: string;
   improvementPoints?: string[];
