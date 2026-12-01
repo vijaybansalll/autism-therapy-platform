@@ -6,8 +6,12 @@ A full-stack **Next.js 15 + React 19** frontend paired with a **Python Starlette
 
 ```text
 ├── backend/                  # Python ASGI backend service (Starlette + Uvicorn + HTTPX)
-│   ├── pyproject.toml        # Python package metadata, Ruff & Pytest config
-│   ├── requirements.txt      # Pip dependency manifest
+│   ├── pytest.ini            # Pytest configuration
+│   ├── ruff.toml             # Ruff linter configuration
+│   ├── requirements.txt      # Pip runtime dependency manifest
+│   ├── vercel.json           # Vercel Python serverless routing config
+│   ├── api/
+│   │   └── index.py          # Vercel ASGI entrypoint
 │   ├── app/
 │   │   ├── main.py           # Starlette entry point, CORS & error handlers
 │   │   ├── config.py         # Dynamic env settings (.env / .env.local)
@@ -34,21 +38,20 @@ Look at [`docs/API_COMPATIBILITY_MAP.md`](docs/API_COMPATIBILITY_MAP.md) for the
 
 1. **Install frontend dependencies & copy environment template**:
    ```bash
-   pnpm install
+   bun install
    ```
    Copy `.env.example` to `.env.local` and set any optional API keys (`GOOGLE_API_KEY`, `OPENAI_API_KEY`, Supabase credentials, `PYTHON_BACKEND_URL=http://127.0.0.1:8000`).
 
 2. **Start the Python backend (`port 8000`) in Terminal 1**:
    ```bash
-   pnpm dev:backend
+   bun run dev:backend
    ```
    *(Or manually on Windows: `cd backend && .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`; on macOS/Linux: `cd backend && .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`. First-time setup: `python -m venv backend/.venv` then `pip install -r backend/requirements.txt`.)*
 
 3. **Start the Next.js frontend (`port 3000`) in Terminal 2**:
    ```bash
-   pnpm dev
+   bun run dev
    ```
-   *(In Windows PowerShell if `pnpm.ps1` script execution is restricted, run `pnpm.cmd dev:backend` and `pnpm.cmd dev`.)*
 
 Next.js `rewrites()` in `next.config.ts` forwards `/api/*` directly to `PYTHON_BACKEND_URL` (default `http://127.0.0.1:8000`), and Server Components read SSR data from the Python backend via `src/server/backend-client.ts`.
 
@@ -56,13 +59,13 @@ Next.js `rewrites()` in `next.config.ts` forwards `/api/*` directly to `PYTHON_B
 
 ```bash
 # Frontend (TypeScript, Node tests, Next.js build)
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm check
+bun run typecheck
+bun run test
+bun run build
+bun run check
 
 # Python backend (Ruff lint & Pytest unit/endpoint suite)
-pnpm check:backend
+bun run check:backend
 ```
 
 ## Environment Variables
