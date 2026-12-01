@@ -13,6 +13,7 @@ import {
   Sprout,
   type LucideIcon,
 } from "lucide-react";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { Button } from "@/components/ui/button";
@@ -109,30 +110,30 @@ export function SubscriptionsClient({
         </div>
       </div>
 
-      <AnimatePresence>
-        {justEnrolledId && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={TRANSITION_FAST}
-            role="status"
-            aria-live="polite"
-            className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs font-medium text-emerald-900 shadow-2xs sm:text-sm"
-          >
-            <span>
-              Enrollment confirmed (<span className="font-mono font-semibold">{justEnrolledId}</span>). Your subscription is now
-              active.
+      <AlertBanner
+        variant="success"
+        className="mx-auto mt-8 max-w-3xl"
+        message={
+          justEnrolledId ? (
+            <span className="font-medium">
+              Enrollment confirmed (
+              <span className="font-mono font-semibold">{justEnrolledId}</span>
+              ). Your subscription is now active.
             </span>
+          ) : null
+        }
+        action={
+          justEnrolledId ? (
             <Link
               href="/purchase-history"
-              className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950">
+              className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950"
+            >
               View Purchase History
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ) : undefined
+        }
+      />
 
       <div className="mt-10 grid grid-cols-1 gap-x-5 gap-y-7 overflow-clip sm:mt-12 sm:grid-cols-2 xl:grid-cols-4">
         {initialPlans.map((plan, idx) => {
@@ -201,9 +202,18 @@ export function SubscriptionsClient({
               {/* Bottom Pricing & Features Inner Card */}
               <div className="mt-1 flex grow flex-col rounded-lg border border-slate-200/80 bg-white px-6 pb-8 pt-5">
                 <div>
-                  <p className="mt-2 text-4xl font-semibold tracking-tight text-slate-950 tabular-nums">
-                    ${price}
-                  </p>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.p
+                      key={`${plan.id}-${billing}-${price}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={TRANSITION_FAST}
+                      className="mt-2 text-4xl font-semibold tracking-tight text-slate-950 tabular-nums"
+                    >
+                      ${price}
+                    </motion.p>
+                  </AnimatePresence>
                   <p className="mt-1 text-sm tracking-normal text-slate-500 tabular-nums">
                     {billing === "annual"
                       ? `per month · $${price * 12} billed yearly`

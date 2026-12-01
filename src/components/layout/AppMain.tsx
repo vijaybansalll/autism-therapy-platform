@@ -9,7 +9,11 @@ export function AppMain({ children }: { children: React.ReactNode }) {
 
   if (isAdminRoute) {
     return (
-      <main className="pt-6 pb-0 lg:pl-64">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pt-6 pb-10 outline-none lg:pl-64"
+      >
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
           {children}
         </div>
@@ -18,7 +22,11 @@ export function AppMain({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <main className="mx-auto max-w-[1440px] px-4 pt-6 pb-0 sm:px-6 lg:px-8">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="mx-auto max-w-[1440px] px-4 pt-6 pb-8 outline-none sm:px-6 lg:px-8"
+    >
       {children}
     </main>
   );

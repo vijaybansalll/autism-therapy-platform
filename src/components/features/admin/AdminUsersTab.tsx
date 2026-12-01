@@ -3,7 +3,6 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  AlertCircle,
   Camera,
   Check,
   Loader2,
@@ -17,12 +16,14 @@ import {
   X,
 } from "lucide-react";
 import { AdminBreadcrumbs } from "@/components/features/admin/AdminBreadcrumbs";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableEmptyRow } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { TableSkeletonRows } from "@/components/ui/loaders";
+import { Select } from "@/components/ui/select";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { SUBSCRIPTION_TIER_OPTIONS } from "@/shared/constants/plans";
 import type { PlatformUser, SubscriptionTier } from "@/shared/types/domain";
@@ -299,53 +300,16 @@ export function AdminUsersTab({ initialUsers }: AdminUsersTabProps) {
         </Button>
       </div>
 
-      <AnimatePresence>
-        {errorNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
-          >
-            <span className="flex items-center gap-1.5">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-              {errorNotice}
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss error"
-              onClick={() => setErrorNotice(null)}
-              className="cursor-pointer rounded-full p-1 text-rose-500 transition hover:bg-rose-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </motion.div>
-        )}
-
-        {savedNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
-          >
-            <span className="flex items-center gap-1.5">
-              <Check className="h-4 w-4 text-emerald-600" />
-              {savedNotice}
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss notice"
-              onClick={() => setSavedNotice(null)}
-              className="cursor-pointer rounded-full p-1 text-emerald-600 transition hover:bg-emerald-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <AlertBanner
+        variant="error"
+        message={errorNotice}
+        onDismiss={() => setErrorNotice(null)}
+      />
+      <AlertBanner
+        variant="success"
+        message={savedNotice}
+        onDismiss={() => setSavedNotice(null)}
+      />
 
       {/* Comprehensive User Filters Bar */}
       <Card className="p-4">
@@ -362,24 +326,24 @@ export function AdminUsersTab({ initialUsers }: AdminUsersTabProps) {
           </div>
 
           <div className="lg:col-span-2">
-            <select
+            <Select
+              uiSize="sm"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
               aria-label="Filter users by status"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active ({activeCount})</option>
               <option value="suspended">Suspended ({suspendedCount})</option>
-            </select>
+            </Select>
           </div>
 
           <div className="lg:col-span-2">
-            <select
+            <Select
+              uiSize="sm"
               value={planFilter}
               onChange={(e) => setPlanFilter(e.target.value as PlanFilter)}
               aria-label="Filter users by subscription plan"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
               <option value="all">All Plans</option>
               {SUBSCRIPTION_TIER_OPTIONS.map((p) => (
@@ -387,15 +351,15 @@ export function AdminUsersTab({ initialUsers }: AdminUsersTabProps) {
                   {p.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="lg:col-span-2">
-            <select
+            <Select
+              uiSize="sm"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               aria-label="Filter users by role"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
               <option value="all">All Roles</option>
               {roles.map((r) => (
@@ -403,23 +367,23 @@ export function AdminUsersTab({ initialUsers }: AdminUsersTabProps) {
                   {r}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="lg:col-span-2">
-            <select
+            <Select
+              uiSize="sm"
               value={activityFilter}
               onChange={(e) =>
                 setActivityFilter(e.target.value as ActivityFilter)
               }
               aria-label="Filter users by session activity"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
               <option value="all">All Activity</option>
               <option value="active_learners">1+ Sessions</option>
               <option value="high_engagement">10+ Sessions</option>
               <option value="zero_sessions">0 Sessions</option>
-            </select>
+            </Select>
           </div>
 
           <div className="lg:col-span-1">

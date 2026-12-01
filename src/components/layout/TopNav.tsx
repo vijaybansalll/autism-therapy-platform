@@ -51,7 +51,7 @@ function BrandMark({
       onClick={onClick}
       className="group flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
     >
-      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-700 text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
+      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 via-indigo-900 to-indigo-600 text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
         <Film className="h-4 w-4" />
       </div>
       <span className="font-display text-base font-bold tracking-tight text-slate-950">
@@ -228,7 +228,7 @@ export function TopNav() {
 
   if (isAdminRoute) {
     return (
-      <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+      <header className="surface-glass sticky top-0 z-40 border-b border-slate-200/80">
         <NavProgressBar active={isNavigating} />
 
         <div className="flex h-14 w-full items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -278,7 +278,7 @@ export function TopNav() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+    <header className="surface-glass sticky top-0 z-40 border-b border-slate-200/80">
       <NavProgressBar active={isNavigating} />
 
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">

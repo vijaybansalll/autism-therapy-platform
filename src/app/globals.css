@@ -31,13 +31,14 @@
 }
 
 :root {
-  --background: #f8fafc;
+  /* Calm, high-clarity therapeutic palette */
+  --background: #f7f9fc;
   --foreground: #0f172a;
   --card: #ffffff;
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #4f46e5;
+  --primary: #4338ca;
   --primary-foreground: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
@@ -52,9 +53,9 @@
   --ring: #4f46e5;
   --radius: 0.75rem;
 
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.02);
-  --shadow-card-hover: 0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(79, 70, 229, 0.06);
-  --shadow-popover: 0 12px 32px -8px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px -2px rgba(15, 23, 42, 0.03);
+  --shadow-card-hover: 0 12px 28px -8px rgba(15, 23, 42, 0.09), 0 2px 8px rgba(67, 56, 202, 0.07);
+  --shadow-popover: 0 16px 36px -10px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 
 * {
@@ -69,11 +70,13 @@ html {
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(79, 70, 229, 0.055), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 90% 0%, rgba(16, 185, 129, 0.035), transparent 65%);
+    radial-gradient(ellipse 75% 42% at 50% -12%, rgba(79, 70, 229, 0.06), transparent 72%),
+    radial-gradient(ellipse 55% 38% at 92% 2%, rgba(13, 148, 136, 0.045), transparent 68%);
   background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
+  line-height: 1.55;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -85,6 +88,7 @@ h3,
 h4,
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.02em;
 }
 
 .tabular-nums {
@@ -93,8 +97,14 @@ h4,
 
 .surface-card {
   background-color: var(--card);
-  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 92%, transparent);
   box-shadow: var(--shadow-card);
+}
+
+.surface-glass {
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .surface-popover {

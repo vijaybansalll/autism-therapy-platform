@@ -5,9 +5,14 @@ import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowUp,
+  AudioLines,
   Camera,
+  Check,
+  Copy,
+  FileText,
   ImagePlus,
   Loader2,
+  MessageSquare,
   Mic,
   Plus,
   Square,
@@ -16,10 +21,13 @@ import {
 } from "lucide-react";
 import { AiSupportMessageItem } from "@/components/features/ai-support/AiSupportMessageItem";
 import { useVoiceCapture } from "@/components/features/ai-support/useVoiceCapture";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Card } from "@/components/ui/card";
 import type { FrogMascotState } from "@/components/ui/frog-mascot";
 import { LiquidFlipText } from "@/components/ui/liquid-text";
+import { SiriWave } from "@/components/ui/siri-wave";
 import { Textarea } from "@/components/ui/textarea";
+import { PANEL_SWITCH_VARIANTS } from "@/shared/constants/motion";
 
 const FrogMascotStage = dynamic(
   () =>
@@ -45,7 +53,7 @@ import type {
   VideoRecord,
 } from "@/shared/types/domain";
 import { cn } from "@/shared/utils/cn";
-import { formatTimestamp } from "@/shared/utils/format";
+import { formatTimestamp, stripMarkdownBold } from "@/shared/utils/format";
 import { compressImageFile } from "@/client/media/image-compress";
 
 interface AiSupportSectionProps {
@@ -55,6 +63,7 @@ interface AiSupportSectionProps {
   practiceAnalysis?: LivePracticeAnalysis | null;
   isAnalyzingPractice?: boolean;
   practiceCheckAlert?: PracticeCheckAlert | null;
+  videoCompletedNonce?: number;
 }
 
 interface AttachedImage {
@@ -85,6 +94,7 @@ export function AiSupportSection({
   practiceAnalysis,
   isAnalyzingPractice = false,
   practiceCheckAlert = null,
+  videoCompletedNonce = 0,
 }: AiSupportSectionProps) {
   const [input, setInput] = React.useState("");
   const [attachedImages, setAttachedImages] = React.useState<AttachedImage[]>(
@@ -95,6 +105,9 @@ export function AiSupportSection({
   const [isLoading, setIsLoading] = React.useState(false);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = React.useState(false);
+  const [liveVoiceOpen, setLiveVoiceOpen] = React.useState(false);
+  const [transcriptOpen, setTranscriptOpen] = React.useState(false);
+  const [copiedTranscript, setCopiedTranscript] = React.useState(false);
 
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
 
@@ -105,6 +118,9 @@ export function AiSupportSection({
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const lastSessionIdRef = React.useRef<string | null>(null);
   const lastAlertIdRef = React.useRef<string | null>(null);
+  const lastCompletedNonceRef = React.useRef(0);
+  const liveVoiceOpenRef = React.useRef(false);
+  liveVoiceOpenRef.current = liveVoiceOpen;
 
   const speakRef = React.useRef<(text: string) => void>(() => undefined);
   const setVoiceStatusRef = React.useRef<
@@ -203,7 +219,7 @@ export function AiSupportSection({
           },
         ]);
 
-        if (inputMode === "voice") {
+        if (inputMode === "voice" || liveVoiceOpenRef.current) {
           speakRef.current(data.voiceSummary || replyText);
         }
       } catch {
@@ -229,7 +245,7 @@ export function AiSupportSection({
     async (transcript: string) => {
       const clean = transcript.trim();
       if (!clean) return;
-      if (input.trim()) {
+      if (input.trim() && !liveVoiceOpenRef.current) {
         setInput((prev) => `${prev.trim()} ${clean}`);
         setVoiceStatusRef.current("idle");
       } else {
@@ -244,7 +260,9 @@ export function AiSupportSection({
     setVoiceStatus,
     interimTranscript,
     recordingSeconds,
+    activeStream,
     speakText,
+    stopVoiceSession,
     toggleSpeak,
   } = useVoiceCapture({
     onTranscriptReady: handleVoiceTranscript,
@@ -257,9 +275,13 @@ export function AiSupportSection({
   React.useEffect(() => {
     setMessages([]);
     setHasInteracted(false);
+    setLiveVoiceOpen(false);
+    setTranscriptOpen(false);
     lastSessionIdRef.current = null;
     lastAlertIdRef.current = null;
-  }, [video.id]);
+    lastCompletedNonceRef.current = 0;
+    stopVoiceSession();
+  }, [video.id, stopVoiceSession]);
 
   React.useEffect(() => {
     if (!practiceCheckAlert) return;
@@ -278,6 +300,10 @@ export function AiSupportSection({
         followUps: practiceCheckAlert.followUps,
       },
     ]);
+
+    if (liveVoiceOpenRef.current) {
+      speakRef.current(practiceCheckAlert.message);
+    }
   }, [practiceCheckAlert]);
 
   React.useEffect(() => {
@@ -285,6 +311,8 @@ export function AiSupportSection({
     if (lastSessionIdRef.current === practiceAnalysis.sessionId) return;
     lastSessionIdRef.current = practiceAnalysis.sessionId;
     setHasInteracted(true);
+    setLiveVoiceOpen(true);
+    setTranscriptOpen(false);
 
     setMessages((prev) => [
       ...prev,
@@ -308,7 +336,39 @@ export function AiSupportSection({
               ],
       },
     ]);
+
+    const tip = practiceAnalysis.improvementPoints?.[0] ?? "";
+    speakRef.current(`${practiceAnalysis.summary} ${tip}`.trim());
   }, [practiceAnalysis]);
+
+  // Open Live Voice automatically when the therapy video ends; speaks completion if watch-only
+  React.useEffect(() => {
+    if (videoCompletedNonce === 0) return;
+    if (lastCompletedNonceRef.current === videoCompletedNonce) return;
+    lastCompletedNonceRef.current = videoCompletedNonce;
+    setLiveVoiceOpen(true);
+    setTranscriptOpen(false);
+
+    const timer = window.setTimeout(() => {
+      if (isAnalyzingPractice || lastSessionIdRef.current) return;
+      const completionMsg = `You finished watching "${video.title}". Ask me anything about its steps.`;
+      setHasInteracted(true);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `done-${video.id}-${videoCompletedNonce}`,
+          role: "assistant",
+          inputMode: "text",
+          createdAt: new Date().toISOString(),
+          content: completionMsg,
+          followUps: [`Summarize "${video.title}" steps`, "Show all breakpoints"],
+        },
+      ]);
+      speakRef.current(completionMsg);
+    }, 360);
+
+    return () => window.clearTimeout(timer);
+  }, [videoCompletedNonce, isAnalyzingPractice, video.id, video.title]);
 
   React.useEffect(() => {
     const el = scrollContainerRef.current;
@@ -392,9 +452,10 @@ export function AiSupportSection({
     }
   };
 
-  const lastAssistantId = [...messages]
+  const lastAssistantMsg = [...messages]
     .reverse()
-    .find((m) => m.role === "assistant")?.id;
+    .find((m) => m.role === "assistant");
+  const lastAssistantId = lastAssistantMsg?.id;
 
   const canSend =
     (input.trim().length > 0 || attachedImages.length > 0) && !isLoading;
@@ -410,63 +471,244 @@ export function AiSupportSection({
             ? "limit"
             : "idle";
 
+  const liveWaveStatus =
+    isAnalyzingPractice || isLoading ? "thinking" : voiceStatus;
+
   const isInitialView =
     !hasInteracted &&
     messages.length === 0 &&
     !isLoading &&
-    !isAnalyzingPractice &&
-    voiceStatus === "idle";
+    !isAnalyzingPractice;
 
-  const mascotStatusLabel = MASCOT_STATUS_LABELS[mascotState] ?? null;
+  const handleToggleLiveVoice = () => {
+    if (liveVoiceOpen) {
+      stopVoiceSession();
+      setLiveVoiceOpen(false);
+    } else {
+      setTranscriptOpen(false);
+      setLiveVoiceOpen(true);
+    }
+  };
+
+  const handleCopyTranscript = async () => {
+    const lines = messages
+      .filter((m) => m.content.trim())
+      .map((m) => {
+        const who =
+          m.role === "user"
+            ? m.inputMode === "voice"
+              ? "You (Voice)"
+              : "You"
+            : "AI Support";
+        return `${who}: ${stripMarkdownBold(m.content)}`;
+      })
+      .join("\n\n");
+    if (!lines) return;
+    try {
+      await navigator.clipboard.writeText(lines);
+      setCopiedTranscript(true);
+      window.setTimeout(() => setCopiedTranscript(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   return (
     <section aria-labelledby="ai-support-heading" className="h-full min-h-0">
       <Card className="relative flex h-full min-h-0 flex-col overflow-hidden border-slate-200/90 bg-white">
-        <header className="flex min-h-[48px] shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-2">
+        <header className="flex min-h-[48px] shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-3.5 py-2">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                liveVoiceOpen ? "animate-pulse bg-indigo-600" : "bg-emerald-500"
+              )}
+              aria-hidden
+            />
             <h2
               id="ai-support-heading"
               className="font-display text-sm font-semibold tracking-tight text-slate-950"
             >
-              AI Support
+              {liveVoiceOpen ? "Live Voice" : "AI Support"}
             </h2>
           </div>
 
-          <AnimatePresence>
-            {!isInitialView && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.75, y: 6 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.75 }}
-                transition={{ duration: 0.2 }}
-                className="flex items-center gap-1.5"
-              >
-                {mascotStatusLabel && (
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                    {mascotStatusLabel}
-                  </span>
+          <div className="flex items-center gap-1.5">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTranscriptOpen((v) => !v)}
+                aria-pressed={transcriptOpen}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold transition",
+                  transcriptOpen
+                    ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
                 )}
-                <FrogMascotStage
-                  embedded
-                  name="Voice AI"
-                  size={44}
-                  showTag={false}
-                  statusLabels={MASCOT_STATUS_LABELS}
-                  state={mascotState}
-                  showFocusButton={false}
-                  className="w-auto"
-                />
-              </motion.div>
+              >
+                <FileText className="h-3 w-3" />
+                <span>Transcript</span>
+              </button>
             )}
-          </AnimatePresence>
+
+            {!liveVoiceOpen && !isInitialView && (
+              <FrogMascotStage
+                embedded
+                name="Voice AI"
+                size={38}
+                showTag={false}
+                statusLabels={MASCOT_STATUS_LABELS}
+                state={mascotState}
+                showFocusButton={false}
+                className="w-auto"
+              />
+            )}
+          </div>
         </header>
 
         <div
           ref={scrollContainerRef}
           className="min-h-0 flex-1 overflow-y-auto bg-white px-3.5 py-4"
         >
-          {isInitialView ? (
+          {transcriptOpen ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                <span className="text-xs font-semibold text-slate-800">
+                  Voice &amp; Chat Transcript ({messages.length})
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyTranscript()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"
+                  >
+                    {copiedTranscript ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTranscriptOpen(false)}
+                    className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"
+                  >
+                    Back
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {messages.map((m) => (
+                  <div
+                    key={`tr-${m.id}`}
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-xs"
+                  >
+                    <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <span>
+                        {m.role === "user"
+                          ? m.inputMode === "voice"
+                            ? "You (Voice)"
+                            : "You"
+                          : "AI Support"}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {m.role === "assistant" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speakText(stripMarkdownBold(m.content))
+                            }
+                            className="inline-flex cursor-pointer items-center gap-0.5 text-indigo-600 hover:text-indigo-800"
+                          >
+                            <Volume2 className="h-3 w-3" />
+                            <span>Listen</span>
+                          </button>
+                        )}
+                        <span className="font-normal tabular-nums text-slate-400">
+                          {new Date(m.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="whitespace-pre-line leading-relaxed text-slate-800">
+                      {stripMarkdownBold(m.content)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : liveVoiceOpen ? (
+            <motion.div
+              key="live-voice-stage"
+              variants={PANEL_SWITCH_VARIANTS}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              className="flex min-h-full w-full flex-col items-center justify-center gap-4 py-4 text-center"
+            >
+              <SiriWave
+                status={liveWaveStatus}
+                mediaStream={activeStream}
+                className="h-44 sm:h-48"
+              />
+
+              <div className="w-full space-y-2.5 px-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 tabular-nums">
+                  {isAnalyzingPractice
+                    ? "Reviewing your practice…"
+                    : voiceStatus === "listening"
+                      ? `Listening… ${formatTimestamp(recordingSeconds)}`
+                      : voiceStatus === "thinking" || isLoading
+                        ? "Thinking…"
+                        : voiceStatus === "speaking"
+                          ? "AI Speaking…"
+                          : "Live Voice Active"}
+                </span>
+
+                {voiceStatus === "listening" && interimTranscript.trim() ? (
+                  <p className="rounded-xl border border-rose-200/80 bg-rose-50/60 px-3 py-2 text-xs leading-relaxed text-slate-800">
+                    {interimTranscript}
+                  </p>
+                ) : (
+                  lastAssistantMsg && (
+                    <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 text-left">
+                      {lastAssistantMsg.practiceAnalysis && (
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-700">
+                          <span>Overall Practice Match</span>
+                          <span className="tabular-nums">
+                            {lastAssistantMsg.practiceAnalysis.overallScore}%
+                          </span>
+                        </div>
+                      )}
+                      <p className="text-xs leading-relaxed text-slate-800">
+                        {stripMarkdownBold(lastAssistantMsg.content)}
+                      </p>
+                      {lastAssistantMsg.practiceAnalysis?.improvementPoints &&
+                        lastAssistantMsg.practiceAnalysis.improvementPoints
+                          .length > 0 && (
+                          <p className="text-[11px] text-slate-600">
+                            Tip:{" "}
+                            {
+                              lastAssistantMsg.practiceAnalysis
+                                .improvementPoints[0]
+                            }
+                          </p>
+                        )}
+                    </div>
+                  )
+                )}
+              </div>
+            </motion.div>
+          ) : isInitialView ? (
             <motion.div
               key="initial-bot-center"
               initial={{ opacity: 0, scale: 0.96 }}
@@ -499,6 +741,7 @@ export function AiSupportSection({
                   }
                   onSeek={onSeek}
                   onSelectFollowUp={(q) => void sendMessage(q, "text", [])}
+                  onSpeak={(text) => speakText(text)}
                 />
               ))}
 
@@ -520,28 +763,75 @@ export function AiSupportSection({
           )}
         </div>
 
-        <footer className="shrink-0 border-t border-slate-200/80 bg-white p-3">
-          {notice && (
-            <p
-              role="status"
-              aria-live="polite"
-              className="mb-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-medium text-amber-800"
-            >
-              {notice}
-            </p>
-          )}
+        {liveVoiceOpen && !transcriptOpen ? (
+          <footer className="shrink-0 border-t border-slate-200/80 bg-white px-3.5 py-3">
+            <AlertBanner
+              variant="warning"
+              message={notice}
+              onDismiss={() => setNotice(null)}
+              className="mb-2.5 px-3 py-1.5 text-[11px]"
+            />
+            <div className="flex items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => void toggleSpeak()}
+                disabled={
+                  voiceStatus === "thinking" ||
+                  isLoading ||
+                  isAnalyzingPractice
+                }
+                className={cn(
+                  "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-xs font-semibold transition disabled:pointer-events-none disabled:opacity-50",
+                  voiceStatus === "listening"
+                    ? "bg-rose-600 text-white hover:bg-rose-700"
+                    : voiceStatus === "speaking"
+                      ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                      : "bg-slate-950 text-white hover:bg-indigo-600"
+                )}
+              >
+                {voiceStatus === "listening" ? (
+                  <>
+                    <Square className="h-3.5 w-3.5 fill-white" />
+                    <span>Stop &amp; Send</span>
+                  </>
+                ) : voiceStatus === "speaking" ? (
+                  <>
+                    <Volume2 className="h-4 w-4" />
+                    <span>Stop Speaking</span>
+                  </>
+                ) : voiceStatus === "thinking" ||
+                  isLoading ||
+                  isAnalyzingPractice ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Please Wait</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" />
+                    <span>Tap to Speak</span>
+                  </>
+                )}
+              </button>
 
-          {voiceStatus === "listening" && (
-            <div className="mb-2 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-[11px] font-medium text-rose-700">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
-                Listening…
-              </span>
-              <span className="tabular-nums">
-                {formatTimestamp(recordingSeconds)}
-              </span>
+              <button
+                type="button"
+                onClick={handleToggleLiveVoice}
+                className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>Normal Chat</span>
+              </button>
             </div>
-          )}
+          </footer>
+        ) : !liveVoiceOpen && (
+        <footer className="shrink-0 border-t border-slate-200/80 bg-white p-3">
+          <AlertBanner
+            variant="warning"
+            message={notice}
+            onDismiss={() => setNotice(null)}
+            className="mb-2 px-3 py-1.5 text-[11px]"
+          />
 
           <input
             ref={uploadInputRef}
@@ -699,38 +989,18 @@ export function AiSupportSection({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => void toggleSpeak()}
-                  disabled={voiceStatus === "thinking"}
+                  onClick={handleToggleLiveVoice}
+                  aria-pressed={liveVoiceOpen}
+                  aria-label="Toggle live voice chat"
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition disabled:pointer-events-none disabled:opacity-50",
-                    voiceStatus === "listening"
-                      ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                      : voiceStatus === "speaking"
-                        ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition",
+                    liveVoiceOpen
+                      ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-700"
                   )}
                 >
-                  {voiceStatus === "listening" ? (
-                    <>
-                      <Square className="h-3 w-3 fill-rose-600" />
-                      <span>Stop</span>
-                    </>
-                  ) : voiceStatus === "speaking" ? (
-                    <>
-                      <Volume2 className="h-3.5 w-3.5" />
-                      <span>Stop</span>
-                    </>
-                  ) : voiceStatus === "thinking" ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Wait</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-3.5 w-3.5" />
-                      <span>Speak</span>
-                    </>
-                  )}
+                  <AudioLines className="h-3.5 w-3.5" />
+                  <span>Live</span>
                 </button>
 
                 <button
@@ -746,6 +1016,7 @@ export function AiSupportSection({
             </div>
           </form>
         </footer>
+        )}
       </Card>
     </section>
   );

@@ -5,16 +5,15 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import {
   Activity,
-  AlertCircle,
   ArrowRight,
   CreditCard,
   ExternalLink,
   Film,
   UploadCloud,
   Users,
-  X,
 } from "lucide-react";
 import { AdminBreadcrumbs } from "@/components/features/admin/AdminBreadcrumbs";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -153,25 +152,11 @@ export function AdminDashboardView({
         </div>
       </div>
 
-      {errorNotice && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
-        >
-          <span className="flex items-center gap-1.5">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-            {errorNotice}
-          </span>
-          <button
-            type="button"
-            aria-label="Dismiss error"
-            onClick={() => setErrorNotice(null)}
-            className="cursor-pointer rounded-full p-1 text-rose-500 transition hover:bg-rose-100 hover:text-rose-800"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      <AlertBanner
+        variant="error"
+        message={errorNotice}
+        onDismiss={() => setErrorNotice(null)}
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <motion.div

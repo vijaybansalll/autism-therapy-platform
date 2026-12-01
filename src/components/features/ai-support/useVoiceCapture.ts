@@ -31,6 +31,7 @@ export function useVoiceCapture(options: {
   const [voiceStatus, setVoiceStatus] = React.useState<VoiceStatus>("idle");
   const [interimTranscript, setInterimTranscript] = React.useState("");
   const [recordingSeconds, setRecordingSeconds] = React.useState(0);
+  const [activeStream, setActiveStream] = React.useState<MediaStream | null>(null);
 
   const recognitionRef = React.useRef<BrowserSpeechRecognition | null>(null);
   const mediaStreamRef = React.useRef<MediaStream | null>(null);
@@ -71,6 +72,7 @@ export function useVoiceCapture(options: {
 
     mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
     mediaStreamRef.current = null;
+    setActiveStream(null);
   }, []);
 
   React.useEffect(() => {
@@ -147,6 +149,7 @@ export function useVoiceCapture(options: {
 
     mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
     mediaStreamRef.current = null;
+    setActiveStream(null);
     mediaRecorderRef.current = null;
     setInterimTranscript("");
 
@@ -225,6 +228,7 @@ export function useVoiceCapture(options: {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
+      setActiveStream(stream);
 
       if (typeof MediaRecorder !== "undefined") {
         const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
@@ -308,12 +312,23 @@ export function useVoiceCapture(options: {
     voiceStatus,
   ]);
 
+  const stopVoiceSession = React.useCallback(() => {
+    isStoppingRef.current = false;
+    cleanupAudioHardware();
+    stopSpeaking();
+    setInterimTranscript("");
+    setVoiceStatus("idle");
+  }, [cleanupAudioHardware, stopSpeaking]);
+
   return {
     voiceStatus,
     setVoiceStatus,
     interimTranscript,
     recordingSeconds,
+    activeStream,
     speakText,
+    stopSpeaking,
+    stopVoiceSession,
     toggleSpeak,
   };
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Check, Send } from "lucide-react";
+import { motion } from "motion/react";
+import { Send } from "lucide-react";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
-import { TRANSITION_FAST } from "@/shared/constants/motion";
 import { useUserStore } from "@/client/store/user-store";
 
 export function HelpSupportClient() {
@@ -31,14 +32,11 @@ export function HelpSupportClient() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8 pb-12">
-      <div className="space-y-1 border-b border-slate-200/80 pb-6 text-center">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
-          Help &amp; Support
-        </h1>
-        <p className="text-sm text-slate-600">
-          Have a question about your lessons or account? Send us a message below.
-        </p>
-      </div>
+      <PageHeader
+        centered
+        title="Help & Support"
+        description="Have a question about your lessons or account? Send us a message below."
+      />
 
       <motion.div
         initial={{ opacity: 0, y: 8 }}
@@ -46,18 +44,13 @@ export function HelpSupportClient() {
         transition={{ duration: 0.2 }}
         className="surface-card rounded-2xl p-6 sm:p-8"
       >
-        <AnimatePresence>
-          {sentTicketId && (
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={TRANSITION_FAST}
-              role="status"
-              aria-live="polite"
-              className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900"
-            >
-              <div className="space-y-0.5">
+        <AlertBanner
+          variant="success"
+          className="mb-5"
+          onDismiss={() => setSentTicketId(null)}
+          message={
+            sentTicketId ? (
+              <div className="space-y-0.5 font-normal">
                 <p className="font-semibold">
                   Message sent (<span className="font-mono">{sentTicketId}</span>)
                 </p>
@@ -65,10 +58,9 @@ export function HelpSupportClient() {
                   Our support team typically replies within 24 hours.
                 </p>
               </div>
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            </motion.div>
-          )}
-        </AnimatePresence>
+            ) : null
+          }
+        />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">

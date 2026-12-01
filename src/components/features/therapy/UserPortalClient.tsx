@@ -103,6 +103,7 @@ export function UserPortalClient({
   const [practiceCheckAlert, setPracticeCheckAlert] =
     React.useState<PracticeCheckAlert | null>(null);
   const [isAnalyzingPractice, setIsAnalyzingPractice] = React.useState(false);
+  const [videoCompletedNonce, setVideoCompletedNonce] = React.useState(0);
 
   const applyVideoSelection = React.useCallback(
     (nextId: string | null) => {
@@ -113,6 +114,7 @@ export function UserPortalClient({
       setSeekRequest(null);
       setLivePracticeAnalysis(null);
       setPracticeCheckAlert(null);
+      setVideoCompletedNonce(0);
     },
     [videos]
   );
@@ -215,16 +217,27 @@ export function UserPortalClient({
     ) ?? selectedVideo.chapters[0];
 
   return (
-    <div className="space-y-4 pb-8">
-      <div>
+    <motion.div
+      key={`portal-${selectedVideo.id}`}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="space-y-4 pb-8"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={handleBackToTherapies}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/95 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           All Therapies
         </button>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600">
+          <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
+          {selectedVideo.category}
+        </span>
       </div>
 
       <section aria-label="Therapy lesson and AI support">
@@ -246,6 +259,7 @@ export function UserPortalClient({
                 onPracticeSessionComplete={setLivePracticeAnalysis}
                 onPracticeAnalyzingChange={setIsAnalyzingPractice}
                 onPracticeCheckAlert={setPracticeCheckAlert}
+                onVideoCompleted={() => setVideoCompletedNonce((n) => n + 1)}
               />
             </motion.div>
 
@@ -273,11 +287,12 @@ export function UserPortalClient({
                 practiceAnalysis={livePracticeAnalysis}
                 isAnalyzingPractice={isAnalyzingPractice}
                 practiceCheckAlert={practiceCheckAlert}
+                videoCompletedNonce={videoCompletedNonce}
               />
             </div>
           </div>
         </div>
       </section>
-    </div>
+    </motion.div>
   );
 }

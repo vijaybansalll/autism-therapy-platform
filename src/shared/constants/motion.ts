@@ -14,6 +14,13 @@ export const SPRING_GENTLE: Transition = {
   mass: 0.9,
 };
 
+export const SPRING_SOFT: Transition = {
+  type: "spring",
+  stiffness: 240,
+  damping: 26,
+  mass: 1,
+};
+
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 export const TRANSITION_FAST: Transition = {
@@ -52,5 +59,21 @@ export const POP_VARIANTS: Variants = {
     scale: 0.96,
     y: 4,
     transition: { duration: 0.12, ease: "easeIn" },
+  },
+};
+
+export const PANEL_SWITCH_VARIANTS: Variants = {
+  hidden: { opacity: 0, y: 8, scale: 0.985 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: TRANSITION_BASE,
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    scale: 0.985,
+    transition: { duration: 0.14, ease: "easeIn" },
   },
 };

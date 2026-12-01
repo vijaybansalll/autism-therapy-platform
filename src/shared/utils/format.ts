@@ -80,3 +80,7 @@ export function titleFromFileName(fileName: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+export function stripMarkdownBold(text: string): string {
+  return text.replace(/\*\*/g, "");
+}

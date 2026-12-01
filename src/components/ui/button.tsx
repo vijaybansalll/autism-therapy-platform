@@ -14,7 +14,7 @@ const buttonVariants = cva(
         secondary:
           "bg-slate-100 text-slate-900 border border-slate-200/90 hover:bg-slate-200/80",
         outline:
-          "border border-slate-200/90 bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950",
+          "border border-slate-200/95 bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950",
         ghost: "text-slate-600 hover:bg-slate-100/90 hover:text-slate-950",
         destructive:
           "bg-rose-600 text-white shadow-xs hover:bg-rose-700",

@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  AlertCircle,
   ArrowDown,
   ArrowUp,
   Check,
@@ -18,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { AdminBreadcrumbs } from "@/components/features/admin/AdminBreadcrumbs";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -241,53 +241,16 @@ export function AdminSubscriptionsTab({
         </Link>
       </div>
 
-      <AnimatePresence>
-        {errorNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
-          >
-            <span className="flex items-center gap-1.5">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-              {errorNotice}
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss error"
-              onClick={() => setErrorNotice(null)}
-              className="cursor-pointer rounded-full p-1 text-rose-500 transition hover:bg-rose-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </motion.div>
-        )}
-
-        {savedNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
-          >
-            <span className="flex items-center gap-1.5">
-              <Check className="h-4 w-4 text-emerald-600" />
-              {savedNotice}
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss notice"
-              onClick={() => setSavedNotice(null)}
-              className="cursor-pointer rounded-full p-1 text-emerald-600 transition hover:bg-emerald-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <AlertBanner
+        variant="error"
+        message={errorNotice}
+        onDismiss={() => setErrorNotice(null)}
+      />
+      <AlertBanner
+        variant="success"
+        message={savedNotice}
+        onDismiss={() => setSavedNotice(null)}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <button

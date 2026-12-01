@@ -3,24 +3,23 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
-  AlertCircle,
   CalendarClock,
-  Check,
   Eye,
   Film,
   Layers,
   Plus,
   RotateCcw,
   Search,
-  X,
 } from "lucide-react";
 import { AdminBreadcrumbs } from "@/components/features/admin/AdminBreadcrumbs";
 import { AdminVideosHistoryTable } from "@/components/features/admin/AdminVideosHistoryTable";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { SUBSCRIPTION_TIER_OPTIONS } from "@/shared/constants/plans";
 import { THERAPY_CATEGORIES } from "@/shared/constants/therapy";
 import type { VideoRecord } from "@/shared/types/domain";
@@ -254,53 +253,16 @@ export function AdminTherapiesClient({
         </Link>
       </div>
 
-      <AnimatePresence>
-        {errorNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
-          >
-            <span className="flex items-center gap-1.5">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-              {errorNotice}
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss error"
-              onClick={() => setErrorNotice(null)}
-              className="cursor-pointer rounded-full p-1 text-rose-500 transition hover:bg-rose-100 hover:text-rose-800"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </motion.div>
-        )}
-
-        {savedNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800"
-          >
-            <span className="flex items-center gap-1.5">
-              <Check className="h-4 w-4 text-emerald-600" />
-              {savedNotice}
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss notice"
-              onClick={() => setSavedNotice(null)}
-              className="cursor-pointer rounded-full p-1 text-emerald-600 transition hover:bg-emerald-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <AlertBanner
+        variant="error"
+        message={errorNotice}
+        onDismiss={() => setErrorNotice(null)}
+      />
+      <AlertBanner
+        variant="success"
+        message={savedNotice}
+        onDismiss={() => setSavedNotice(null)}
+      />
 
       {/* Stats Summary */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
@@ -380,7 +342,8 @@ export function AdminTherapiesClient({
           </div>
 
           <div className="lg:col-span-2">
-            <select
+            <Select
+              uiSize="sm"
               value={statusFilter}
               onChange={(e) =>
                 setStatusFilter(
@@ -388,21 +351,20 @@ export function AdminTherapiesClient({
                 )
               }
               aria-label="Filter by publish status"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="live">Live</option>
               <option value="scheduled">Scheduled</option>
               <option value="draft">Draft</option>
-            </select>
+            </Select>
           </div>
 
           <div className="lg:col-span-3">
-            <select
+            <Select
+              uiSize="sm"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               aria-label="Filter by category"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
               <option value="all">All Categories</option>
               {categories.map((cat) => (
@@ -410,15 +372,15 @@ export function AdminTherapiesClient({
                   {cat}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="lg:col-span-2">
-            <select
+            <Select
+              uiSize="sm"
               value={tierFilter}
               onChange={(e) => setTierFilter(e.target.value)}
               aria-label="Filter by subscription tier"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
               <option value="all">All Tiers</option>
               {SUBSCRIPTION_TIER_OPTIONS.map((t) => (
@@ -426,7 +388,7 @@ export function AdminTherapiesClient({
                   {t.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="flex justify-end lg:col-span-1">

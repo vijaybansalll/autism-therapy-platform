@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { Mic, Volume2 } from "lucide-react";
 import {
   formatRatingLabel,
   getRatingBadgeClasses,
@@ -8,13 +9,14 @@ import {
 } from "@/shared/constants/ratings";
 import type { ChatMessage } from "@/shared/types/domain";
 import { cn } from "@/shared/utils/cn";
-import { formatTimestamp } from "@/shared/utils/format";
+import { formatTimestamp, stripMarkdownBold } from "@/shared/utils/format";
 
 interface AiSupportMessageItemProps {
   message: ChatMessage;
   showFollowUps: boolean;
   onSeek: (timestamp: number) => void;
   onSelectFollowUp: (prompt: string) => void;
+  onSpeak?: (text: string) => void;
 }
 
 export function AiSupportMessageItem({
@@ -22,6 +24,7 @@ export function AiSupportMessageItem({
   showFollowUps,
   onSeek,
   onSelectFollowUp,
+  onSpeak,
 }: AiSupportMessageItemProps) {
   const isUser = msg.role === "user";
 
@@ -55,8 +58,14 @@ export function AiSupportMessageItem({
               : "rounded-bl-sm border border-slate-200/80 bg-slate-50/80 text-slate-800"
           )}
         >
+          {isUser && msg.inputMode === "voice" && (
+            <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] font-medium text-white/90">
+              <Mic className="h-2.5 w-2.5" />
+              Voice
+            </span>
+          )}
           <div className="whitespace-pre-line">
-            {msg.content.replace(/\*\*/g, "")}
+            {stripMarkdownBold(msg.content)}
           </div>
 
           {!isUser && msg.practiceAnalysis && (
@@ -157,9 +166,19 @@ export function AiSupportMessageItem({
             </div>
           )}
 
-          {!isUser && msg.citations && msg.citations.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200/70 pt-2">
-              {msg.citations.map((c, idx) => (
+          {!isUser && (onSpeak || (msg.citations && msg.citations.length > 0)) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2">
+              {onSpeak && (
+                <button
+                  type="button"
+                  onClick={() => onSpeak(stripMarkdownBold(msg.content))}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700"
+                >
+                  <Volume2 className="h-3 w-3" />
+                  <span>Listen</span>
+                </button>
+              )}
+              {msg.citations?.map((c, idx) => (
                 <button
                   key={`${msg.id}-cite-${idx}`}
                   type="button"

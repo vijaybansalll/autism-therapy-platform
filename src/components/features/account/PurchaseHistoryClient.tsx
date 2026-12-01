@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SPRING_SNAPPY } from "@/shared/constants/motion";
 import type { PlanId } from "@/shared/constants/plans";
@@ -38,68 +39,62 @@ export function PurchaseHistoryClient() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 pb-12">
-      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
-            Purchase History
-          </h1>
-          <p className="text-sm text-slate-600">
-            Review every subscription enrollment and billing record on your
-            account.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="group"
-            aria-label="Purchase history view format"
-            className="relative inline-flex rounded-full border border-slate-200/90 bg-slate-100/90 p-1"
-          >
-            {(
-              [
-                { id: "list", label: "List", icon: LayoutList },
-                { id: "table", label: "Table", icon: Table2 },
-              ] as const
-            ).map((opt) => {
-              const Icon = opt.icon;
-              const active = viewMode === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setViewMode(opt.id)}
-                  className={cn(
-                    "relative z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors",
-                    active
-                      ? "text-slate-950"
-                      : "text-slate-600 hover:text-slate-900"
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="purchase-view-pill"
-                      transition={SPRING_SNAPPY}
-                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/90"
-                    />
-                  )}
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <Link href="/subscriptions" prefetch>
-            <Button
-              variant="outline"
-              className="rounded-full px-5 text-xs sm:text-sm"
+      <PageHeader
+        title="Purchase History"
+        description="Review every subscription enrollment and billing record on your account."
+        actions={
+          <>
+            <div
+              role="group"
+              aria-label="Purchase history view format"
+              className="relative inline-flex rounded-full border border-slate-200/90 bg-slate-100/90 p-1"
             >
-              {enrolledPlan ? "Change Plan" : "Browse Plans"}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </Link>
-        </div>
-      </div>
+              {(
+                [
+                  { id: "list", label: "List", icon: LayoutList },
+                  { id: "table", label: "Table", icon: Table2 },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = viewMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setViewMode(opt.id)}
+                    className={cn(
+                      "relative z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+                      active
+                        ? "text-slate-950"
+                        : "text-slate-600 hover:text-slate-900"
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="purchase-view-pill"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 -z-10 rounded-full bg-white shadow-xs ring-1 ring-slate-200/90"
+                      />
+                    )}
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <Link href="/subscriptions" prefetch>
+              <Button
+                variant="outline"
+                className="rounded-full px-5 text-xs sm:text-sm"
+              >
+                {enrolledPlan ? "Change Plan" : "Browse Plans"}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       {!hydrated ? (
         <div className="space-y-3" aria-label="Loading purchase history">

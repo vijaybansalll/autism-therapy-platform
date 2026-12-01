@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
-  AlertCircle,
   Camera,
   Check,
   Download,
@@ -12,12 +11,14 @@ import {
   Trash2,
   UploadCloud,
   User,
-  X,
 } from "lucide-react";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { SPRING_SNAPPY, TRANSITION_FAST } from "@/shared/constants/motion";
@@ -184,21 +185,16 @@ export function AccountSettingsClient() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 pb-12">
-      <div className="flex flex-col gap-2 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
-            Account Settings
-          </h1>
-          <p className="text-sm text-slate-600">
-            Manage your basic profile details and caregiver medical documents.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-2 self-start rounded-full border border-slate-200/90 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-2xs sm:self-auto">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          {activePlanMeta ? `${activePlanMeta.title} Plan` : "Free Preview"}
-        </div>
-      </div>
+      <PageHeader
+        title="Account Settings"
+        description="Manage your basic profile details and caregiver medical documents."
+        actions={
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-2xs">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {activePlanMeta ? `${activePlanMeta.title} Plan` : "Free Preview"}
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left-Side Vertical Tab Navigation */}
@@ -524,53 +520,16 @@ export function AccountSettingsClient() {
                   </p>
                 </div>
 
-                <AnimatePresence>
-                  {docError && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      role="alert"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-                        {docError}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Dismiss error"
-                        onClick={() => setDocError(null)}
-                        className="cursor-pointer rounded-full p-1 text-rose-500 hover:bg-rose-100"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </motion.div>
-                  )}
-
-                  {docNotice && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      role="status"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Check className="h-4 w-4 text-emerald-600" />
-                        {docNotice}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Dismiss notice"
-                        onClick={() => setDocNotice(null)}
-                        className="cursor-pointer rounded-full p-1 text-emerald-600 hover:bg-emerald-100"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                <AlertBanner
+                  variant="error"
+                  message={docError}
+                  onDismiss={() => setDocError(null)}
+                />
+                <AlertBanner
+                  variant="success"
+                  message={docNotice}
+                  onDismiss={() => setDocNotice(null)}
+                />
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -580,20 +539,19 @@ export function AccountSettingsClient() {
                     >
                       Document Type
                     </label>
-                    <select
+                    <Select
                       id="doc-category"
                       value={docCategory}
                       onChange={(e) =>
                         setDocCategory(e.target.value as DocumentCategory)
                       }
-                      className="h-10 w-full rounded-xl border border-slate-200/95 bg-white px-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     >
                       {DOCUMENT_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
                           {cat}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="space-y-1.5">

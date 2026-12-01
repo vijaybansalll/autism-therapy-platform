@@ -49,6 +49,7 @@ interface VideoPlayerPanelProps {
   onPracticeSessionComplete?: (analysis: LivePracticeAnalysis) => void;
   onPracticeAnalyzingChange?: (analyzing: boolean) => void;
   onPracticeCheckAlert?: (alert: PracticeCheckAlert) => void;
+  onVideoCompleted?: () => void;
 }
 
 export function VideoPlayerPanel({
@@ -61,6 +62,7 @@ export function VideoPlayerPanel({
   onPracticeSessionComplete,
   onPracticeAnalyzingChange,
   onPracticeCheckAlert,
+  onVideoCompleted,
 }: VideoPlayerPanelProps) {
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const webcamVideoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -598,6 +600,7 @@ export function VideoPlayerPanel({
           onPause={() => setIsPlaying(false)}
           onEnded={() => {
             setIsPlaying(false);
+            onVideoCompleted?.();
             void finalizePracticeSession();
           }}
           onError={() => {
@@ -698,13 +701,20 @@ export function VideoPlayerPanel({
                   className="h-full w-full scale-x-[-1] object-cover"
                 />
 
-                <div className="pointer-events-none absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-slate-950/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />
-                  <span>
+                <div className="pointer-events-none absolute left-1.5 top-1.5 flex items-center gap-1.5 rounded-full bg-slate-950/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 animate-pulse rounded-full",
+                      liveAlignment
+                        ? liveAlignment.aligned
+                          ? "bg-teal-400"
+                          : "bg-amber-400"
+                        : "bg-rose-500"
+                    )}
+                  />
+                  <span className="tabular-nums">
                     {liveAlignment
-                      ? liveAlignment.aligned
-                        ? "Aligned"
-                        : "Adjust"
+                      ? `${liveAlignment.aligned ? "Aligned" : "Adjust"} · ${liveAlignment.score}%`
                       : "Practice"}
                   </span>
                 </div>
@@ -787,7 +797,7 @@ export function VideoPlayerPanel({
 
             <div
               style={{ width: `${progressPct}%` }}
-              className="h-full rounded-full bg-indigo-600"
+              className="h-full rounded-full bg-indigo-600 transition-[width] duration-100 ease-linear"
             />
 
             {video.chapters.map((ch) => {
@@ -828,7 +838,7 @@ export function VideoPlayerPanel({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <ActionTooltip label={isPlaying ? "Pause" : "Play"}>
+            <ActionTooltip label={isPlaying ? "Pause (Space / K)" : "Play (Space / K)"}>
               <Button
                 type="button"
                 variant="ghost"
@@ -844,7 +854,7 @@ export function VideoPlayerPanel({
                 )}
               </Button>
             </ActionTooltip>
-            <ActionTooltip label="Rewind 10s">
+            <ActionTooltip label="Rewind 10s (←)">
               <Button
                 type="button"
                 variant="ghost"
@@ -856,7 +866,7 @@ export function VideoPlayerPanel({
                 <RotateCcw className="h-3.5 w-3.5" />
               </Button>
             </ActionTooltip>
-            <ActionTooltip label="Forward 10s">
+            <ActionTooltip label="Forward 10s (→)">
               <Button
                 type="button"
                 variant="ghost"
@@ -868,7 +878,7 @@ export function VideoPlayerPanel({
                 <RotateCw className="h-3.5 w-3.5" />
               </Button>
             </ActionTooltip>
-            <ActionTooltip label={isMuted ? "Unmute" : "Mute"}>
+            <ActionTooltip label={isMuted ? "Unmute (M)" : "Mute (M)"}>
               <Button
                 type="button"
                 variant="ghost"
@@ -922,7 +932,7 @@ export function VideoPlayerPanel({
                 {playbackRate}x
               </button>
             </ActionTooltip>
-            <ActionTooltip label="Fullscreen">
+            <ActionTooltip label="Fullscreen (F)">
               <Button
                 type="button"
                 variant="ghost"
