@@ -4,6 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  ArrowRight,
   ArrowUp,
   AudioLines,
   Camera,
@@ -362,7 +363,11 @@ export function AiSupportSection({
     ]);
 
     const tip = practiceAnalysis.improvementPoints?.[0] ?? "";
-    speakRef.current(`${practiceAnalysis.summary} ${tip}`.trim());
+    const firstMistake = practiceAnalysis.mismatches?.[0]?.issue ?? "";
+    const matchIntro = `${Math.round(practiceAnalysis.overallScore)}% match.`;
+    speakRef.current(
+      `${matchIntro} ${practiceAnalysis.summary} ${firstMistake && !practiceAnalysis.summary.includes(firstMistake) ? firstMistake : tip}`.trim()
+    );
   }, [practiceAnalysis]);
 
   // Open Live Voice automatically when the therapy video ends; speaks completion if watch-only
@@ -480,6 +485,19 @@ export function AiSupportSection({
     .reverse()
     .find((m) => m.role === "assistant");
   const lastAssistantId = lastAssistantMsg?.id;
+  const lastVoiceUserMsg = [...messages]
+    .reverse()
+    .find((m) => m.role === "user" && m.inputMode === "voice");
+  const snapshotMessage = [...messages]
+    .reverse()
+    .find(
+      (m) =>
+        m.role === "assistant" &&
+        m.practiceAnalysis &&
+        m.practiceAnalysis.mismatches.length > 0
+    );
+  const sharedSnapshotsCount =
+    snapshotMessage?.practiceAnalysis?.mismatches.length ?? 0;
 
   const canSend =
     (input.trim().length > 0 || attachedImages.length > 0) && !isLoading;
@@ -512,6 +530,25 @@ export function AiSupportSection({
       setTranscriptOpen(false);
       setLiveVoiceOpen(true);
     }
+  };
+
+  const handleViewSnapshots = () => {
+    stopVoiceSession();
+    setTranscriptOpen(false);
+    setLiveVoiceOpen(false);
+    setHasInteracted(true);
+    window.setTimeout(() => {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(
+        '[data-snapshot-proof="true"]'
+      );
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } else {
+        container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+      }
+    }, 80);
   };
 
   const handleCopyTranscript = async () => {
@@ -595,6 +632,29 @@ export function AiSupportSection({
             )}
           </div>
         </header>
+
+        {liveVoiceOpen && !transcriptOpen && sharedSnapshotsCount > 0 && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-200/90 bg-amber-50/90 px-3.5 py-2 text-xs text-amber-950"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Camera className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+              <span className="truncate font-medium">
+                AI shared {sharedSnapshotsCount} practice{" "}
+                {sharedSnapshotsCount === 1 ? "snapshot" : "snapshots"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleViewSnapshots}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-amber-900 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-950"
+            >
+              <span>View Snapshots</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+          </div>
+        )}
 
         <div
           ref={scrollContainerRef}
@@ -711,35 +771,30 @@ export function AiSupportSection({
 
                 {voiceStatus === "listening" && interimTranscript.trim() ? (
                   <p className="rounded-xl border border-rose-200/80 bg-rose-50/60 px-3 py-2 text-xs leading-relaxed text-slate-800">
+                    <span className="mr-1 font-semibold text-rose-700">
+                      You:
+                    </span>
                     {interimTranscript}
                   </p>
                 ) : (
-                  lastAssistantMsg && (
-                    <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 text-left">
-                      {lastAssistantMsg.practiceAnalysis && (
-                        <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-700">
-                          <span>Overall Practice Match</span>
-                          <span className="tabular-nums">
-                            {lastAssistantMsg.practiceAnalysis.overallScore}%
-                          </span>
-                        </div>
-                      )}
-                      <p className="text-xs leading-relaxed text-slate-800">
+                  <div className="space-y-1.5">
+                    {lastVoiceUserMsg && (
+                      <p className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-xs leading-relaxed text-slate-700">
+                        <span className="mr-1 font-semibold text-slate-900">
+                          You:
+                        </span>
+                        {stripMarkdownBold(lastVoiceUserMsg.content)}
+                      </p>
+                    )}
+                    {lastAssistantMsg && (
+                      <p className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-left text-xs leading-relaxed text-slate-800">
+                        <span className="mr-1 font-semibold text-indigo-700">
+                          AI:
+                        </span>
                         {stripMarkdownBold(lastAssistantMsg.content)}
                       </p>
-                      {lastAssistantMsg.practiceAnalysis?.improvementPoints &&
-                        lastAssistantMsg.practiceAnalysis.improvementPoints
-                          .length > 0 && (
-                          <p className="text-[11px] text-slate-600">
-                            Tip:{" "}
-                            {
-                              lastAssistantMsg.practiceAnalysis
-                                .improvementPoints[0]
-                            }
-                          </p>
-                        )}
-                    </div>
-                  )
+                    )}
+                  </div>
                 )}
               </div>
             </motion.div>

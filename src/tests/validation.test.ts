@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "./test-harness";
 import { canPlanAccessTier, getPlanById } from "@/shared/constants/plans";
 import {
   parseSceneSamplesJson,

@@ -18,6 +18,23 @@ export default function createNextConfig(phase: string): NextConfig {
         static: 180,
       },
     },
+    async rewrites() {
+      const backendUrl = (
+        process.env.PYTHON_BACKEND_URL?.trim() ||
+        process.env.BACKEND_URL?.trim() ||
+        "http://127.0.0.1:8000"
+      ).replace(/\/+$/, "");
+      return {
+        beforeFiles: [
+          {
+            source: "/api/:path*",
+            destination: `${backendUrl}/api/:path*`,
+          },
+        ],
+        afterFiles: [],
+        fallback: [],
+      };
+    },
     async headers() {
       return [
         {

@@ -108,39 +108,53 @@ export function AiSupportMessageItem({
                 )}
 
               {(() => {
-                const improperCheckpoints =
+                const filteredCheckpoints =
                   msg.practiceAnalysis.mismatches.filter(
                     isImproperPracticeCheckpoint
                   );
+                const improperCheckpoints =
+                  filteredCheckpoints.length > 0
+                    ? filteredCheckpoints
+                    : msg.practiceAnalysis.overallScore === 0
+                      ? msg.practiceAnalysis.mismatches
+                      : [];
                 if (improperCheckpoints.length === 0) return null;
                 return (
-                  <div className="space-y-1.5">
+                  <div data-snapshot-proof="true" className="space-y-2">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                      Moments to Check Again
+                      Mistakes &amp; Proof Snapshots
                     </p>
                     <div className="space-y-2">
-                      {improperCheckpoints.slice(0, 3).map((m) => (
+                      {improperCheckpoints.slice(0, 4).map((m) => (
                         <div
                           key={m.id}
-                          className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5"
+                          className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-2"
                         >
-                          <button
-                            type="button"
-                            onClick={() => onSeek(m.timestamp)}
-                            className="group cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left"
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="font-semibold text-indigo-700 tabular-nums">
+                              {formatTimestamp(m.timestamp)} ·{" "}
+                              {m.breakpointLabel ?? m.chapterTitle}
+                            </span>
+                            <span className="shrink-0 font-semibold text-rose-600 tabular-nums">
+                              {Math.round(m.alignmentScore)}% match
+                            </span>
+                          </div>
+                          {m.issue && (
+                            <p className="text-[11px] leading-snug text-slate-800">
+                              {m.issue}
+                            </p>
+                          )}
+                          {m.missingElements && m.missingElements.length > 0 && (
+                            <p className="text-[10px] text-rose-700">
+                              Missing: {m.missingElements.slice(0, 3).join(", ")}
+                            </p>
+                          )}
+                          <div
+                            className={cn(
+                              "grid gap-1.5",
+                              m.videoSnapshot ? "grid-cols-2" : "grid-cols-1"
+                            )}
                           >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={m.webcamSnapshot}
-                              alt={`Your camera at ${formatTimestamp(m.timestamp)}`}
-                              className="aspect-video w-full object-cover transition-transform group-hover:scale-105"
-                            />
-                            <div className="px-1.5 py-1 text-[10px] font-semibold text-slate-600">
-                              Your Camera ({formatTimestamp(m.timestamp)})
-                            </div>
-                          </button>
-
-                          {m.videoSnapshot && (
                             <button
                               type="button"
                               onClick={() => onSeek(m.timestamp)}
@@ -148,15 +162,33 @@ export function AiSupportMessageItem({
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src={m.videoSnapshot}
-                                alt={`Therapy video at ${formatTimestamp(m.timestamp)}`}
+                                src={m.webcamSnapshot}
+                                alt={`Your camera at ${formatTimestamp(m.timestamp)}`}
                                 className="aspect-video w-full object-cover transition-transform group-hover:scale-105"
                               />
                               <div className="px-1.5 py-1 text-[10px] font-semibold text-slate-600">
-                                Therapy Video ({formatTimestamp(m.timestamp)})
+                                Your Camera ({formatTimestamp(m.timestamp)})
                               </div>
                             </button>
-                          )}
+
+                            {m.videoSnapshot && (
+                              <button
+                                type="button"
+                                onClick={() => onSeek(m.timestamp)}
+                                className="group cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={m.videoSnapshot}
+                                  alt={`Therapy video at ${formatTimestamp(m.timestamp)}`}
+                                  className="aspect-video w-full object-cover transition-transform group-hover:scale-105"
+                                />
+                                <div className="px-1.5 py-1 text-[10px] font-semibold text-slate-600">
+                                  Therapy Video ({formatTimestamp(m.timestamp)})
+                                </div>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>

@@ -1,13 +1,15 @@
 import { AdminSubscriptionsTab } from "@/components/features/admin/AdminSubscriptionsTab";
-import { listSubscriptionPlans } from "@/server/storage/plans.store";
-import { listPlatformUsers } from "@/server/storage/users.store";
+import {
+  fetchPlatformUsersFromBackend,
+  fetchSubscriptionPlansFromBackend,
+} from "@/server/backend-client";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSubscriptionsPage() {
   const [plans, users] = await Promise.all([
-    listSubscriptionPlans(),
-    listPlatformUsers(),
+    fetchSubscriptionPlansFromBackend(),
+    fetchPlatformUsersFromBackend(),
   ]);
 
   return <AdminSubscriptionsTab initialPlans={plans} initialUsers={users} />;

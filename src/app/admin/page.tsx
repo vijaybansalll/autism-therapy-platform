@@ -1,17 +1,19 @@
 import { AdminDashboardView } from "@/components/features/admin/AdminDashboardView";
-import { listSubscriptionPlans } from "@/server/storage/plans.store";
-import { listPracticeSubmissions } from "@/server/storage/practice.store";
-import { listPlatformUsers } from "@/server/storage/users.store";
-import { listVideosForUI } from "@/server/storage/videos.store";
+import {
+  fetchPlatformUsersFromBackend,
+  fetchPracticeSubmissionsFromBackend,
+  fetchSubscriptionPlansFromBackend,
+  fetchVideosFromBackend,
+} from "@/server/backend-client";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
   const [videos, users, submissions, plans] = await Promise.all([
-    listVideosForUI(),
-    listPlatformUsers(),
-    listPracticeSubmissions(),
-    listSubscriptionPlans(),
+    fetchVideosFromBackend({ ui: true }),
+    fetchPlatformUsersFromBackend(),
+    fetchPracticeSubmissionsFromBackend(),
+    fetchSubscriptionPlansFromBackend(),
   ]);
 
   return (

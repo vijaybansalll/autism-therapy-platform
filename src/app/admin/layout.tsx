@@ -1,8 +1,10 @@
 import * as React from "react";
 import { AdminSidebar } from "@/components/features/admin/AdminSidebar";
-import { listSubscriptionPlans } from "@/server/storage/plans.store";
-import { listPlatformUsers } from "@/server/storage/users.store";
-import { listVideosForUI } from "@/server/storage/videos.store";
+import {
+  fetchPlatformUsersFromBackend,
+  fetchSubscriptionPlansFromBackend,
+  fetchVideosFromBackend,
+} from "@/server/backend-client";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +14,9 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const [videos, users, plans] = await Promise.all([
-    listVideosForUI(),
-    listPlatformUsers(),
-    listSubscriptionPlans(),
+    fetchVideosFromBackend({ ui: true }),
+    fetchPlatformUsersFromBackend(),
+    fetchSubscriptionPlansFromBackend(),
   ]);
 
   return (

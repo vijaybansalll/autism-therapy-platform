@@ -1,6 +1,8 @@
 import { UserPortalClient } from "@/components/features/therapy/UserPortalClient";
-import { listPracticeSubmissions } from "@/server/storage/practice.store";
-import { listVideosForUI } from "@/server/storage/videos.store";
+import {
+  fetchPracticeSubmissionsFromBackend,
+  fetchVideosFromBackend,
+} from "@/server/backend-client";
 
 export const dynamic = "force-dynamic";
 
@@ -9,8 +11,8 @@ export default async function UserHomePage(props: {
 }) {
   const searchParams = await props.searchParams;
   const [videos, submissions] = await Promise.all([
-    listVideosForUI({ publishedOnly: true }),
-    listPracticeSubmissions(),
+    fetchVideosFromBackend({ publishedOnly: true, ui: true }),
+    fetchPracticeSubmissionsFromBackend(),
   ]);
 
   return (
