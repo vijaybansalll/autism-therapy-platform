@@ -9,8 +9,13 @@ import {
 export const runtime = "nodejs";
 
 export async function GET() {
-  const plans = await listSubscriptionPlans();
-  return NextResponse.json({ plans });
+  try {
+    const plans = await listSubscriptionPlans();
+    return NextResponse.json({ plans });
+  } catch (error) {
+    console.error("Failed to list subscription plans:", error);
+    return apiError("Failed to load subscription plans.", 500);
+  }
 }
 
 export async function PATCH(request: Request) {

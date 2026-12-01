@@ -9,12 +9,18 @@ import type {
   VideoRecord,
 } from "@/shared/types/domain";
 import { titleFromFileName } from "@/shared/utils/format";
-import { parseSceneSamplesJson } from "@/shared/validation/schemas";
+import { parseSceneSamplesJson, subscriptionTierSchema } from "@/shared/validation/schemas";
 import { indexVideoForRag } from "@/server/ai/rag-engine";
 import { analyzeVideoContent } from "@/server/ai/video-analyzer";
 import { getServerEnv } from "@/server/config/env";
 import { isSupabaseConfigured } from "@/server/db/supabase";
-import { apiError, parseSafeId, readJsonBody } from "@/server/http/api-response";
+import {
+  apiError,
+  handleUploadError,
+  parseSafeId,
+  readFormData,
+  readJsonBody,
+} from "@/server/http/api-response";
 import {
   createVideoRecord,
   listVideos,
@@ -55,10 +61,8 @@ const cloudVideoMetadataSchema = z.object({
 });
 
 function normalizeSubscriptionTier(raw: string | undefined): SubscriptionTier {
-  if (raw === "intermediate" || raw === "advance" || raw === "ultra") {
-    return raw;
-  }
-  return "basic";
+  const parsed = subscriptionTierSchema.safeParse(raw);
+  return parsed.success ? parsed.data : "basic";
 }
 
 async function analyzeAndPersistVideo(input: {
@@ -221,7 +225,9 @@ export async function POST(request: Request) {
       }
     }
 
-    const formData = await request.formData();
+    const parsedForm = await readFormData(request);
+    if (!parsedForm.ok) return parsedForm.response;
+    const { formData } = parsedForm;
     const file = formData.get("file");
 
     if (!(file instanceof File)) {
@@ -280,11 +286,6 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     console.error("Video upload/analysis error:", error);
-    const message =
-      error instanceof Error && error.message.includes("file size limit")
-        ? error.message
-        : "Failed to upload and analyze video.";
-    const status = message.includes("file size limit") ? 413 : 500;
-    return apiError(message, status);
+    return handleUploadError(error, "Failed to upload and analyze video.");
   }
 }

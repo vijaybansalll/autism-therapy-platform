@@ -18,13 +18,18 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id: rawId } = await context.params;
-  const id = parseSafeId(rawId);
-  if (!id) return apiError("Invalid video ID", 400);
+  try {
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid video ID", 400);
 
-  const video = await getVideoById(id);
-  if (!video) return apiError("Video not found", 404);
-  return NextResponse.json({ video });
+    const video = await getVideoById(id);
+    if (!video) return apiError("Video not found", 404);
+    return NextResponse.json({ video });
+  } catch (error) {
+    console.error("Failed to fetch video:", error);
+    return apiError("Failed to load video.", 500);
+  }
 }
 
 export async function PATCH(
@@ -125,14 +130,19 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id: rawId } = await context.params;
-  const id = parseSafeId(rawId);
-  if (!id) return apiError("Invalid video ID", 400);
+  try {
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid video ID", 400);
 
-  const deleted = await deleteVideoRecord(id);
-  if (!deleted) return apiError("Video not found", 404);
-  await removeVideoFromRag(id).catch((err) => {
-    console.warn("RAG cleanup skipped on delete:", err);
-  });
-  return NextResponse.json({ ok: true });
+    const deleted = await deleteVideoRecord(id);
+    if (!deleted) return apiError("Video not found", 404);
+    await removeVideoFromRag(id).catch((err) => {
+      console.warn("RAG cleanup skipped on delete:", err);
+    });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Failed to delete video:", error);
+    return apiError("Failed to delete video.", 500);
+  }
 }

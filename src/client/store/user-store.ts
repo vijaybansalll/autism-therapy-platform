@@ -179,10 +179,20 @@ function emitStoreChange() {
   }
 }
 
+function safeSetLocalStorage(key: string, value: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function saveUserProfile(nextProfile: UserProfile): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
-  emitStoreChange();
+  if (safeSetLocalStorage(PROFILE_KEY, JSON.stringify(nextProfile))) {
+    emitStoreChange();
+  }
 }
 
 export function addUserDocument(
@@ -195,18 +205,16 @@ export function addUserDocument(
   };
 
   if (typeof window !== "undefined") {
-    try {
-      const current = readUserStore();
-      const next = [newDoc, ...current.documents];
-      window.localStorage.setItem(DOCUMENTS_KEY, JSON.stringify(next));
-      emitStoreChange();
-    } catch {
+    const current = readUserStore();
+    const next = [newDoc, ...current.documents];
+    if (!safeSetLocalStorage(DOCUMENTS_KEY, JSON.stringify(next))) {
       return {
         ok: false,
         error:
           "Browser storage limit reached. Try uploading a smaller document (under 2 MB) or removing older files.",
       };
     }
+    emitStoreChange();
   }
 
   return { ok: true, document: newDoc };
@@ -216,8 +224,9 @@ export function removeUserDocument(docId: string): void {
   if (typeof window === "undefined") return;
   const current = readUserStore();
   const next = current.documents.filter((d) => d.id !== docId);
-  window.localStorage.setItem(DOCUMENTS_KEY, JSON.stringify(next));
-  emitStoreChange();
+  if (safeSetLocalStorage(DOCUMENTS_KEY, JSON.stringify(next))) {
+    emitStoreChange();
+  }
 }
 
 export function enrollInSubscription(
@@ -246,8 +255,8 @@ export function enrollInSubscription(
         status: "previous" as const,
       })),
     ];
-    window.localStorage.setItem(PLAN_KEY, planId);
-    window.localStorage.setItem(PURCHASES_KEY, JSON.stringify(updatedPurchases));
+    safeSetLocalStorage(PLAN_KEY, planId);
+    safeSetLocalStorage(PURCHASES_KEY, JSON.stringify(updatedPurchases));
     emitStoreChange();
   }
 
@@ -255,9 +264,9 @@ export function enrollInSubscription(
 }
 
 export function setUserLoggedIn(loggedIn: boolean): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(AUTH_KEY, loggedIn ? "true" : "false");
-  emitStoreChange();
+  if (safeSetLocalStorage(AUTH_KEY, loggedIn ? "true" : "false")) {
+    emitStoreChange();
+  }
 }
 
 export function useUserStore(): UserStoreState {

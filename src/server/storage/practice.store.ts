@@ -1,5 +1,3 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import type { PracticeSubmission } from "@/shared/types/domain";
 import {
   fromPracticeRow,
@@ -10,18 +8,17 @@ import {
   getSupabaseServerClient,
   isSupabaseConfigured,
 } from "@/server/db/supabase";
-import {
-  deleteCloudObjects,
-  PRACTICE_BUCKET,
-  uploadBinaryToCloud,
-  uploadPosterDataUrlToCloud,
-} from "@/server/storage/cloud-storage";
+import { PRACTICE_BUCKET } from "@/server/storage/cloud-storage";
 import { JsonFileStore } from "@/server/storage/json-store";
+import {
+  removeMediaAsset,
+  saveMediaAsset,
+  savePosterAsset,
+} from "@/server/storage/media-storage";
 import {
   getIndexFilePath,
   getPracticeUploadsDir,
   resolveSafeMediaPath,
-  sanitizeUploadExtension,
 } from "@/server/storage/paths";
 
 interface PracticeIndex {
@@ -102,36 +99,25 @@ export async function savePracticeVideoFile(
   bytes: Uint8Array,
   contentType = "video/webm"
 ): Promise<string> {
-  const ext = sanitizeUploadExtension(originalName, ".webm");
-  const storedFileName = `${id}${ext}`;
-
-  if (isSupabaseConfigured()) {
-    return uploadBinaryToCloud({
-      bucket: PRACTICE_BUCKET,
-      objectPath: storedFileName,
-      bytes,
-      contentType,
-    });
-  }
-
-  const dir = getPracticeUploadsDir();
-  await fs.mkdir(dir, { recursive: true });
-  const fullPath = path.join(dir, storedFileName);
-  await fs.writeFile(fullPath, bytes);
-  return storedFileName;
+  return saveMediaAsset({
+    id,
+    originalName,
+    bytes,
+    contentType,
+    fallbackExt: ".webm",
+    bucket: PRACTICE_BUCKET,
+    localDir: getPracticeUploadsDir(),
+  });
 }
 
 export async function savePracticePosterImage(
   id: string,
   posterDataUrl: string | undefined
 ): Promise<string | undefined> {
-  if (!posterDataUrl || !isSupabaseConfigured()) {
-    return posterDataUrl;
-  }
-  return uploadPosterDataUrlToCloud({
-    bucket: PRACTICE_BUCKET,
+  return savePosterAsset({
     id,
-    dataUrl: posterDataUrl,
+    posterDataUrl,
+    bucket: PRACTICE_BUCKET,
   });
 }
 
@@ -139,20 +125,12 @@ export async function removePracticeVideoFile(
   storedFileName: string,
   id?: string
 ): Promise<void> {
-  if (isSupabaseConfigured()) {
-    const paths = [storedFileName];
-    if (id) {
-      paths.push(
-        `posters/${id}.jpg`,
-        `posters/${id}.png`,
-        `posters/${id}.webp`
-      );
-    }
-    await deleteCloudObjects({ bucket: PRACTICE_BUCKET, objectPaths: paths });
-  }
-
-  const filePath = resolvePracticeFilePath(storedFileName);
-  await fs.unlink(filePath).catch(() => undefined);
+  return removeMediaAsset({
+    storedFileName,
+    id,
+    bucket: PRACTICE_BUCKET,
+    localDir: getPracticeUploadsDir(),
+  });
 }
 
 export function resolvePracticeFilePath(storedFileName: string): string {

@@ -139,43 +139,53 @@ async function createSampleDemoVideoFile(): Promise<File> {
     { bg: "#172554", accent: "#38bdf8", label: "04 · REINFORCE" },
   ];
 
+  const stopPromise = new Promise<void>((resolve) => {
+    recorder.onstop = () => resolve();
+  });
+
   recorder.start(200);
   const totalMs = 8000;
   const startTime = performance.now();
 
-  await new Promise<void>((resolve) => {
-    const draw = () => {
-      const elapsed = performance.now() - startTime;
-      if (elapsed >= totalMs) {
-        recorder.stop();
-        resolve();
-        return;
-      }
+  try {
+    await new Promise<void>((resolve) => {
+      const draw = () => {
+        const elapsed = performance.now() - startTime;
+        if (elapsed >= totalMs) {
+          if (recorder.state !== "inactive") {
+            recorder.stop();
+          }
+          resolve();
+          return;
+        }
 
-      const sceneIdx = Math.min(3, Math.floor((elapsed / totalMs) * 4));
-      const scene = scenes[sceneIdx];
-      const progress = (elapsed % (totalMs / 4)) / (totalMs / 4);
+        const sceneIdx = Math.min(3, Math.floor((elapsed / totalMs) * 4));
+        const scene = scenes[sceneIdx];
+        const progress = (elapsed % (totalMs / 4)) / (totalMs / 4);
 
-      ctx.fillStyle = scene.bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = scene.bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      ctx.fillStyle = `${scene.accent}33`;
-      ctx.beginPath();
-      ctx.arc(120 + progress * 400, 180, 75, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = `${scene.accent}33`;
+        ctx.beginPath();
+        ctx.arc(120 + progress * 400, 180, 75, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "600 26px sans-serif";
-      ctx.fillText(scene.label, 48, 150);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "600 26px sans-serif";
+        ctx.fillText(scene.label, 48, 150);
 
-      requestAnimationFrame(draw);
-    };
-    draw();
-  });
+        requestAnimationFrame(draw);
+      };
+      draw();
+    });
 
-  await new Promise<void>((resolve) => {
-    recorder.onstop = () => resolve();
-  });
+    await stopPromise;
+  } finally {
+    for (const track of stream.getTracks()) {
+      track.stop();
+    }
+  }
 
   const blob = new Blob(chunks, { type: "video/webm" });
   return new File([blob], "therapy-lesson-demo.webm", { type: "video/webm" });

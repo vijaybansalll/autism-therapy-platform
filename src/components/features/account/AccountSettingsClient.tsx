@@ -78,10 +78,30 @@ export function AccountSettingsClient() {
   const [isDraggingDoc, setIsDraggingDoc] = React.useState(false);
   const [uploadingDoc, setUploadingDoc] = React.useState(false);
   const docInputRef = React.useRef<HTMLInputElement | null>(null);
+  const savedTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     setForm(profile);
   }, [profile]);
+
+  React.useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashSavedBadge = React.useCallback((durationMs: number) => {
+    setSaved(true);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = window.setTimeout(() => {
+      setSaved(false);
+      savedTimerRef.current = null;
+    }, durationMs);
+  }, []);
 
   const activePlanMeta = enrolledPlan ? getPlanById(enrolledPlan) : null;
 
@@ -96,8 +116,7 @@ export function AccountSettingsClient() {
     const updated = { ...form, avatarDataUrl: dataUrl };
     setForm(updated);
     saveUserProfile(updated);
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 2200);
+    flashSavedBadge(2200);
   };
 
   const handleRemoveAvatar = () => {
@@ -113,8 +132,7 @@ export function AccountSettingsClient() {
       name: form.name.trim() || "Caregiver",
       email: form.email.trim(),
     });
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 2400);
+    flashSavedBadge(2400);
   };
 
   const handleUploadDocuments = async (files: FileList | null) => {

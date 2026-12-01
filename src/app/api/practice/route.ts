@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import type { PracticeSubmission } from "@/shared/types/domain";
 import { parseSceneSamplesJson } from "@/shared/validation/schemas";
 import { getServerEnv } from "@/server/config/env";
-import { apiError, parseSafeId } from "@/server/http/api-response";
+import { apiError, handleUploadError, parseSafeId, readFormData } from "@/server/http/api-response";
 import { comparePracticeWithLesson } from "@/server/services/practice-comparator";
 import {
   createPracticeSubmission,
@@ -31,7 +31,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const formData = await request.formData();
+    const parsedForm = await readFormData(request);
+    if (!parsedForm.ok) return parsedForm.response;
+    const { formData } = parsedForm;
     const file = formData.get("file");
     const rawVideoId = String(formData.get("videoId") ?? "").trim();
     const videoId = parseSafeId(rawVideoId);
@@ -113,11 +115,9 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     console.error("Practice upload/comparison failed:", error);
-    const message =
-      error instanceof Error && error.message.includes("file size limit")
-        ? error.message
-        : "Failed to save and compare practice video.";
-    const status = message.includes("file size limit") ? 413 : 500;
-    return apiError(message, status);
+    return handleUploadError(
+      error,
+      "Failed to save and compare practice video."
+    );
   }
 }

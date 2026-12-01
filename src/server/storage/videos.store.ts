@@ -1,5 +1,3 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import type { VideoRecord } from "@/shared/types/domain";
 import {
   fromVideoRow,
@@ -10,18 +8,17 @@ import {
   getSupabaseServerClient,
   isSupabaseConfigured,
 } from "@/server/db/supabase";
-import {
-  deleteCloudObjects,
-  uploadBinaryToCloud,
-  uploadPosterDataUrlToCloud,
-  VIDEOS_BUCKET,
-} from "@/server/storage/cloud-storage";
+import { VIDEOS_BUCKET } from "@/server/storage/cloud-storage";
 import { JsonFileStore } from "@/server/storage/json-store";
+import {
+  removeMediaAsset,
+  saveMediaAsset,
+  savePosterAsset,
+} from "@/server/storage/media-storage";
 import {
   getIndexFilePath,
   getUploadsDir,
   resolveSafeMediaPath,
-  sanitizeUploadExtension,
 } from "@/server/storage/paths";
 
 interface VideosIndex {
@@ -188,36 +185,25 @@ export async function saveUploadedVideoFile(
   bytes: Uint8Array,
   contentType = "video/mp4"
 ): Promise<string> {
-  const ext = sanitizeUploadExtension(originalName, ".mp4");
-  const storedFileName = `${id}${ext}`;
-
-  if (isSupabaseConfigured()) {
-    return uploadBinaryToCloud({
-      bucket: VIDEOS_BUCKET,
-      objectPath: storedFileName,
-      bytes,
-      contentType,
-    });
-  }
-
-  const uploadsDir = getUploadsDir();
-  await fs.mkdir(uploadsDir, { recursive: true });
-  const fullPath = path.join(uploadsDir, storedFileName);
-  await fs.writeFile(fullPath, bytes);
-  return storedFileName;
+  return saveMediaAsset({
+    id,
+    originalName,
+    bytes,
+    contentType,
+    fallbackExt: ".mp4",
+    bucket: VIDEOS_BUCKET,
+    localDir: getUploadsDir(),
+  });
 }
 
 export async function saveVideoPosterImage(
   id: string,
   posterDataUrl: string | undefined
 ): Promise<string | undefined> {
-  if (!posterDataUrl || !isSupabaseConfigured()) {
-    return posterDataUrl;
-  }
-  return uploadPosterDataUrlToCloud({
-    bucket: VIDEOS_BUCKET,
+  return savePosterAsset({
     id,
-    dataUrl: posterDataUrl,
+    posterDataUrl,
+    bucket: VIDEOS_BUCKET,
   });
 }
 
@@ -225,20 +211,12 @@ export async function removeUploadedVideoFile(
   storedFileName: string,
   id?: string
 ): Promise<void> {
-  if (isSupabaseConfigured()) {
-    const paths = [storedFileName];
-    if (id) {
-      paths.push(
-        `posters/${id}.jpg`,
-        `posters/${id}.png`,
-        `posters/${id}.webp`
-      );
-    }
-    await deleteCloudObjects({ bucket: VIDEOS_BUCKET, objectPaths: paths });
-  }
-
-  const filePath = resolveVideoFilePath(storedFileName);
-  await fs.unlink(filePath).catch(() => undefined);
+  return removeMediaAsset({
+    storedFileName,
+    id,
+    bucket: VIDEOS_BUCKET,
+    localDir: getUploadsDir(),
+  });
 }
 
 export function resolveVideoFilePath(storedFileName: string): string {

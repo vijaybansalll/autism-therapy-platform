@@ -49,11 +49,16 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id: rawId } = await context.params;
-  const id = parseSafeId(rawId);
-  if (!id) return apiError("Invalid user ID", 400);
+  try {
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid user ID", 400);
 
-  const ok = await deletePlatformUser(id);
-  if (!ok) return apiError("User not found", 404);
-  return NextResponse.json({ ok: true });
+    const ok = await deletePlatformUser(id);
+    if (!ok) return apiError("User not found", 404);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Failed to delete user:", error);
+    return apiError("Failed to delete user.", 500);
+  }
 }

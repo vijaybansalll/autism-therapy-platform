@@ -21,10 +21,6 @@ const loadVideoPlayerPanel = () =>
   import("@/components/features/therapy/VideoPlayerPanel").then(
     (mod) => mod.VideoPlayerPanel,
   );
-const loadStepRatingsBar = () =>
-  import("@/components/features/therapy/StepRatingsBar").then(
-    (mod) => mod.StepRatingsBar,
-  );
 const loadAiSupportSection = () =>
   import("@/components/features/ai-support/AiSupportSection").then(
     (mod) => mod.AiSupportSection,
@@ -44,8 +40,6 @@ const VideoPlayerPanel = dynamic(loadVideoPlayerPanel, {
     </div>
   ),
 });
-
-const StepRatingsBar = dynamic(loadStepRatingsBar);
 
 const AiSupportSection = dynamic(loadAiSupportSection, {
   loading: () => (
@@ -69,11 +63,8 @@ interface UserPortalClientProps {
 export function UserPortalClient({
   initialVideos,
   initialVideoId,
-  initialSubmissions = [],
 }: UserPortalClientProps) {
   const [videos] = React.useState<VideoRecord[]>(initialVideos);
-  const [submissions] =
-    React.useState<PracticeSubmission[]>(initialSubmissions);
   const [selectedId, setSelectedId] = React.useState<string | null>(() =>
     initialVideoId && initialVideos.some((v) => v.id === initialVideoId)
       ? initialVideoId
@@ -137,10 +128,6 @@ export function UserPortalClient({
   const selectedVideo = selectedId
     ? (videos.find((v) => v.id === selectedId) ?? null)
     : null;
-
-  const latestPractice = selectedVideo
-    ? submissions.find((s) => s.videoId === selectedVideo.id)
-    : undefined;
 
   const handleOpenTherapy = (id: string) => {
     applyVideoSelection(id);

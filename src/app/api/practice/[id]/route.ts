@@ -21,13 +21,18 @@ export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id: rawId } = await context.params;
-  const id = parseSafeId(rawId);
-  if (!id) return apiError("Invalid submission ID", 400);
+  try {
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid submission ID", 400);
 
-  const submission = await getPracticeSubmissionById(id);
-  if (!submission) return apiError("Submission not found", 404);
-  return NextResponse.json({ submission });
+    const submission = await getPracticeSubmissionById(id);
+    if (!submission) return apiError("Submission not found", 404);
+    return NextResponse.json({ submission });
+  } catch (error) {
+    console.error("Failed to fetch practice submission:", error);
+    return apiError("Failed to load practice submission.", 500);
+  }
 }
 
 export async function PATCH(
@@ -95,11 +100,16 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { id: rawId } = await context.params;
-  const id = parseSafeId(rawId);
-  if (!id) return apiError("Invalid submission ID", 400);
+  try {
+    const { id: rawId } = await context.params;
+    const id = parseSafeId(rawId);
+    if (!id) return apiError("Invalid submission ID", 400);
 
-  const deleted = await deletePracticeSubmission(id);
-  if (!deleted) return apiError("Submission not found", 404);
-  return NextResponse.json({ ok: true });
+    const deleted = await deletePracticeSubmission(id);
+    if (!deleted) return apiError("Submission not found", 404);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Failed to delete practice submission:", error);
+    return apiError("Failed to delete practice submission.", 500);
+  }
 }

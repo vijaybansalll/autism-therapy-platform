@@ -63,23 +63,29 @@ export async function transcribeAudioWithOpenAi(
   upstreamForm.append("file", audio, audio.name || "voice-input.webm");
   upstreamForm.append("model", "whisper-1");
 
-  const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.openAiApiKey}`,
-    },
-    body: upstreamForm,
-    signal: AbortSignal.timeout(env.openAiTimeoutMs),
-  });
+  try {
+    const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.openAiApiKey}`,
+      },
+      body: upstreamForm,
+      signal: AbortSignal.timeout(env.openAiTimeoutMs),
+    });
 
-  if (!res.ok) {
+    if (!res.ok) {
+      return { transcript: "", transcribed: false, reason: "upstream-failed" };
+    }
+
+    const data = (await res.json()) as { text?: string };
+    const transcript = (data.text || "").trim();
+    return {
+      transcript,
+      transcribed: Boolean(transcript),
+      ...(transcript ? {} : { reason: "upstream-failed" as const }),
+    };
+  } catch (error) {
+    console.warn("OpenAI audio transcription failed:", error);
     return { transcript: "", transcribed: false, reason: "upstream-failed" };
   }
-
-  const data = (await res.json()) as { text?: string };
-  const transcript = (data.text || "").trim();
-  return {
-    transcript,
-    transcribed: Boolean(transcript),
-  };
 }

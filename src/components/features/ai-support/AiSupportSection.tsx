@@ -113,6 +113,15 @@ export function AiSupportSection({
 
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
   const plusMenuRef = React.useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
   const uploadInputRef = React.useRef<HTMLInputElement | null>(null);
   const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -522,7 +531,13 @@ export function AiSupportSection({
     try {
       await navigator.clipboard.writeText(lines);
       setCopiedTranscript(true);
-      window.setTimeout(() => setCopiedTranscript(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedTranscript(false);
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       // ignore clipboard errors
     }
