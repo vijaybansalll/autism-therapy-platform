@@ -6,9 +6,10 @@ Self-contained Python ASGI backend powered by **Starlette**, **Uvicorn**, **HTTP
 
 ```text
 backend/
-├── pyproject.toml           # Project dependencies, pytest & ruff configuration
+├── pytest.ini               # Pytest discovery & warning configuration
+├── ruff.toml                # Ruff linter configuration
 ├── requirements.txt         # Runtime pip dependencies for production & Vercel
-├── vercel.json              # Vercel rewrites routing all requests to /api/index.py
+├── vercel.json              # Vercel @vercel/python routing for api/index.py
 ├── api/
 │   └── index.py             # Vercel Python serverless ASGI entrypoint
 ├── app/

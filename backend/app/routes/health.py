@@ -49,5 +49,6 @@ async def get_health(_request: Request):
 
 
 routes = [
+    Route("/", get_health, methods=["GET"]),
     Route("/api/health", get_health, methods=["GET"]),
 ]
