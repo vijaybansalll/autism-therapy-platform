@@ -202,7 +202,6 @@ export function TopNav() {
         vid.title,
         vid.category,
         vid.description,
-        ...vid.chapters.map((c) => c.title),
       ]
         .join(" ")
         .toLowerCase();
@@ -395,7 +394,7 @@ export function TopNav() {
                                 {vid.title}
                               </p>
                               <p className="truncate text-[11px] text-slate-500">
-                                {vid.category} · {vid.chapters.length} steps
+                                {vid.category}
                               </p>
                             </div>
                             <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600 tabular-nums">

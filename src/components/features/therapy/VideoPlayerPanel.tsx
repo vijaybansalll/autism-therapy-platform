@@ -4,9 +4,6 @@ import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Captions,
-  ChevronLeft,
-  ChevronRight,
-  Layers,
   Loader2,
   Maximize2,
   Pause,
@@ -17,13 +14,11 @@ import {
   VolumeX,
 } from "lucide-react";
 import { PracticeConsentModal } from "@/components/features/therapy/PracticeConsentModal";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { isImproperPracticeCheckpoint } from "@/shared/constants/ratings";
 import { VIDEO_PLAYBACK_SPEEDS } from "@/shared/constants/therapy";
 import type {
-  Chapter,
   LivePracticeAnalysis,
   PracticeCheckAlert,
   VideoRecord,
@@ -42,7 +37,6 @@ import {
 interface VideoPlayerPanelProps {
   video: VideoRecord;
   currentTime: number;
-  activeChapter: Chapter | undefined;
   seekRequest: { time: number; nonce: number } | null;
   onTimeUpdate: (time: number) => void;
   onSeek: (time: number) => void;
@@ -55,7 +49,6 @@ interface VideoPlayerPanelProps {
 export function VideoPlayerPanel({
   video,
   currentTime,
-  activeChapter,
   seekRequest,
   onTimeUpdate,
   onSeek,
@@ -77,8 +70,6 @@ export function VideoPlayerPanel({
     prevWebcamPixels: null,
     prevVideoPixels: null,
   });
-  const activeChapterRef = React.useRef<Chapter | undefined>(activeChapter);
-  activeChapterRef.current = activeChapter;
 
   const targetBreakpoints = React.useMemo(
     () => extractVideoBreakpoints(video),
@@ -94,11 +85,6 @@ export function VideoPlayerPanel({
   const [showCaptions, setShowCaptions] = React.useState(true);
   const [playbackRate, setPlaybackRate] = React.useState<number>(1);
   const [duration, setDuration] = React.useState<number>(video.duration || 1);
-  const [hoveredPin, setHoveredPin] = React.useState<{
-    label: string;
-    time: number;
-    percent: number;
-  } | null>(null);
 
   const [consentState, setConsentState] = React.useState<
     "pending" | "accepted" | "rejected"
@@ -194,8 +180,10 @@ export function VideoPlayerPanel({
 
       const matchChapter = hit
         ? video.chapters.find((c) => c.index === hit.chapterIndex) ??
-          activeChapterRef.current
-        : activeChapterRef.current;
+          video.chapters.find((c) => t >= c.startTime && t < c.endTime) ??
+          video.chapters[0]
+        : video.chapters.find((c) => t >= c.startTime && t < c.endTime) ??
+          video.chapters[0];
 
       const sample = captureLivePracticeSample({
         lessonVideo: lessonEl,
@@ -241,7 +229,7 @@ export function VideoPlayerPanel({
           issueType: check.issueType,
           message: check.message,
           followUps: [
-            `Explain "${video.title}" Step 1`,
+            `Summarize "${video.title}"`,
             "How do I fix camera framing?",
           ],
         });
@@ -354,7 +342,7 @@ export function VideoPlayerPanel({
         id: `check-perm-${Date.now()}`,
         issueType: "permission",
         message,
-        followUps: [`Summarize "${video.title}" steps`, "Show all breakpoints"],
+        followUps: [`Summarize "${video.title}"`, "What should I focus on?"],
       });
       playVideoElement();
     },
@@ -552,25 +540,20 @@ export function VideoPlayerPanel({
     );
   }, [showCaptions, captionCues, currentTime]);
 
-  const activeIndex = video.chapters.findIndex((c) => c.id === activeChapter?.id);
-  const prevChapter = activeIndex > 0 ? video.chapters[activeIndex - 1] : null;
-  const nextChapter =
-    activeIndex >= 0 && activeIndex < video.chapters.length - 1
-      ? video.chapters[activeIndex + 1]
-      : null;
-
   const progressPct = Math.min(
     100,
     Math.max(0, (currentTime / Math.max(1, duration)) * 100)
   );
 
+  const summaryText = video.description || video.analysis?.overview || "";
+
   return (
     <div
       ref={containerRef}
       onKeyDown={handleContainerKeyDown}
-      className="surface-card overflow-hidden rounded-2xl"
+      className="surface-card overflow-hidden rounded-2xl bg-slate-950"
     >
-      <div className="relative aspect-video w-full bg-slate-950">
+      <div className="group relative aspect-video w-full overflow-hidden bg-slate-950">
         <video
           ref={videoRef}
           key={video.id}
@@ -610,36 +593,27 @@ export function VideoPlayerPanel({
           className="h-full w-full cursor-pointer object-contain"
         />
 
+        {/* Top dark gradient overlay with title & description */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-slate-950/90 via-slate-950/55 to-transparent px-4 pb-10 pt-3.5 sm:px-5 sm:pt-4">
+          <h1 className="font-display truncate text-sm font-semibold tracking-tight text-white drop-shadow-xs sm:text-base">
+            {video.title}
+          </h1>
+          {summaryText && (
+            <p className="mt-1 line-clamp-2 max-w-2xl text-[11px] leading-snug text-slate-200/90 sm:text-xs">
+              {summaryText}
+            </p>
+          )}
+        </div>
+
         <AnimatePresence initial={false}>
           {(isLoadingMedia || isBuffering) && (
             <motion.div
               initial={{ opacity: 1, scale: 1 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.92 }}
-              className="pointer-events-none absolute inset-0 z-20 m-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-indigo-600"
+              className="pointer-events-none absolute inset-0 z-20 m-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-indigo-600 shadow-lg"
             >
               <Loader2 className="h-6 w-6 animate-spin" />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence mode="wait" initial={false}>
-          {activeChapter && (
-            <motion.div
-              key={activeChapter.id}
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-950"
-            >
-              <span className="h-2 w-2 rounded-full bg-indigo-600" />
-              <span className="text-indigo-600 tabular-nums">
-                {String(activeChapter.index).padStart(2, "0")}
-              </span>
-              <span className="max-w-[200px] truncate sm:max-w-[300px]">
-                {activeChapter.title}
-              </span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -655,7 +629,7 @@ export function VideoPlayerPanel({
               exit={{ opacity: 0, scale: 0.9 }}
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.95 }}
-              className="absolute inset-0 m-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white text-slate-950"
+              className="absolute inset-0 z-10 m-auto flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white/95 text-slate-950 shadow-lg"
             >
               <Play className="ml-0.5 h-6 w-6 fill-slate-950" />
             </motion.button>
@@ -672,7 +646,7 @@ export function VideoPlayerPanel({
               transition={{ duration: 0.14 }}
               aria-live="polite"
               className={cn(
-                "pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center",
+                "pointer-events-none absolute inset-x-3 bottom-20 z-10 flex justify-center sm:bottom-[5.25rem]",
                 webcamStream && "pr-36 sm:pr-48"
               )}
             >
@@ -690,7 +664,7 @@ export function VideoPlayerPanel({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 8 }}
               transition={{ duration: 0.2 }}
-              className="absolute bottom-3 right-3 z-20 w-36 overflow-hidden rounded-xl border-2 border-white/90 bg-slate-900 sm:w-44"
+              className="absolute bottom-20 right-3 z-20 w-36 overflow-hidden rounded-xl border-2 border-white/90 bg-slate-900 shadow-lg sm:bottom-[5.25rem] sm:w-44"
             >
               <div className="relative aspect-video w-full">
                 <video
@@ -727,15 +701,154 @@ export function VideoPlayerPanel({
                     setIsPlaying(false);
                     void finalizePracticeSession();
                   }}
-                  title="Finish practice & compare breakpoints in AI Support"
+                  title="Finish practice & compare in AI Support"
                   className="absolute bottom-1.5 right-1.5 cursor-pointer rounded-full bg-slate-950/85 px-2.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-indigo-600"
                 >
-                  Finish & Compare
+                  Finish &amp; Compare
                 </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Bottom dark gradient overlay with video controls */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent px-3.5 pb-3 pt-10 sm:px-4"
+        >
+          <div className="mb-2 pt-1">
+            <div
+              ref={progressBarRef}
+              onClick={handleBarClick}
+              onKeyDown={handleSliderKeyDown}
+              role="slider"
+              aria-label="Video timeline"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(duration)}
+              aria-valuenow={Math.round(currentTime)}
+              tabIndex={0}
+              className="relative h-1.5 w-full cursor-pointer rounded-full bg-white/25 transition-all hover:h-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            >
+              <div
+                style={{ width: `${progressPct}%` }}
+                className="relative h-full rounded-full bg-indigo-400 transition-[width] duration-100 ease-linear"
+              >
+                <span className="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100" />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <ActionTooltip label={isPlaying ? "Pause (Space / K)" : "Play (Space / K)"}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={togglePlay}
+                  aria-label={isPlaying ? "Pause" : "Play"}
+                  className="h-8 w-8 text-white hover:bg-white/15 hover:text-white"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-4 w-4" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                </Button>
+              </ActionTooltip>
+              <ActionTooltip label="Rewind 10s (←)">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleSkip(-10)}
+                  aria-label="Rewind 10s"
+                  className="h-8 w-8 text-white/90 hover:bg-white/15 hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+              </ActionTooltip>
+              <ActionTooltip label="Forward 10s (→)">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleSkip(10)}
+                  aria-label="Forward 10s"
+                  className="h-8 w-8 text-white/90 hover:bg-white/15 hover:text-white"
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                </Button>
+              </ActionTooltip>
+              <ActionTooltip label={isMuted ? "Unmute (M)" : "Mute (M)"}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleMute}
+                  aria-label={isMuted ? "Unmute" : "Mute"}
+                  className="h-8 w-8 text-white/90 hover:bg-white/15 hover:text-white"
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-4 w-4 text-slate-300" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </ActionTooltip>
+              <span className="ml-1 text-xs font-semibold text-white tabular-nums">
+                {formatTimestamp(currentTime)}
+                <span className="font-medium text-slate-300">
+                  {" "}
+                  / {formatTimestamp(duration)}
+                </span>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <ActionTooltip
+                label={showCaptions ? "Hide captions (C)" : "Show captions (C)"}
+              >
+                <button
+                  type="button"
+                  aria-pressed={showCaptions}
+                  aria-label={showCaptions ? "Hide captions" : "Show captions"}
+                  onClick={() => setShowCaptions((v) => !v)}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition backdrop-blur-xs",
+                    showCaptions
+                      ? "border-indigo-400/60 bg-indigo-500/35 text-white hover:bg-indigo-500/50"
+                      : "border-white/20 bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white"
+                  )}
+                >
+                  <Captions className="h-3.5 w-3.5" />
+                  <span>CC</span>
+                </button>
+              </ActionTooltip>
+              <ActionTooltip label="Playback speed">
+                <button
+                  type="button"
+                  onClick={cycleSpeed}
+                  className="cursor-pointer rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/20 tabular-nums"
+                >
+                  {playbackRate}x
+                </button>
+              </ActionTooltip>
+              <ActionTooltip label="Fullscreen (F)">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleFullscreen}
+                  aria-label="Fullscreen"
+                  className="h-8 w-8 text-white/90 hover:bg-white/15 hover:text-white"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </Button>
+              </ActionTooltip>
+            </div>
+          </div>
+        </div>
 
         <PracticeConsentModal
           open={showConsentModal}
@@ -745,250 +858,6 @@ export function VideoPlayerPanel({
           onDecline={handleRejectConsent}
           onClose={() => setShowConsentModal(false)}
         />
-      </div>
-
-      <div className="border-t border-slate-200/90 bg-white px-4 py-3">
-        <div className="relative mb-2.5 pt-1.5">
-          <AnimatePresence>
-            {hoveredPin && (
-              <motion.div
-                initial={{ opacity: 0, y: 3, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 2, scale: 0.96 }}
-                transition={{ duration: 0.12 }}
-                style={{
-                  left: `${Math.min(92, Math.max(8, hoveredPin.percent))}%`,
-                }}
-                className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-md"
-              >
-                <span className="font-mono text-indigo-300 tabular-nums">
-                  {formatTimestamp(hoveredPin.time)}
-                </span>{" "}
-                · {hoveredPin.label}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div
-            ref={progressBarRef}
-            onClick={handleBarClick}
-            onKeyDown={handleSliderKeyDown}
-            role="slider"
-            aria-label="Video timeline"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(duration)}
-            aria-valuenow={Math.round(currentTime)}
-            tabIndex={0}
-            className="relative h-2 w-full cursor-pointer rounded-full bg-slate-200 transition-all hover:h-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:ring-offset-2"
-          >
-            {video.chapters.slice(1).map((ch) => {
-              const pct = Math.min(
-                100,
-                (ch.startTime / Math.max(1, duration)) * 100
-              );
-              return (
-                <div
-                  key={ch.id}
-                  style={{ left: `${pct}%` }}
-                  className="pointer-events-none absolute bottom-0 top-0 z-10 w-[2px] bg-white"
-                />
-              );
-            })}
-
-            <div
-              style={{ width: `${progressPct}%` }}
-              className="h-full rounded-full bg-indigo-600 transition-[width] duration-100 ease-linear"
-            />
-
-            {video.chapters.map((ch) => {
-              const pct = Math.min(
-                99,
-                Math.max(0, (ch.startTime / Math.max(1, duration)) * 100)
-              );
-              const isActive = activeChapter?.id === ch.id;
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  aria-label={`Jump to Step ${ch.index}: ${ch.title}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSeek(ch.startTime);
-                  }}
-                  onMouseEnter={() =>
-                    setHoveredPin({
-                      label: ch.title,
-                      time: ch.startTime,
-                      percent: pct,
-                    })
-                  }
-                  onMouseLeave={() => setHoveredPin(null)}
-                  style={{ left: `${pct}%` }}
-                  className={cn(
-                    "absolute top-1/2 z-20 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border-2 transition-transform hover:scale-125",
-                    isActive
-                      ? "border-white bg-indigo-600 ring-2 ring-indigo-600/30"
-                      : "border-white bg-slate-500 hover:bg-indigo-600"
-                  )}
-                />
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
-            <ActionTooltip label={isPlaying ? "Pause (Space / K)" : "Play (Space / K)"}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={togglePlay}
-                aria-label={isPlaying ? "Pause" : "Play"}
-                className="h-8 w-8 text-slate-950"
-              >
-                {isPlaying ? (
-                  <Pause className="h-4 w-4" />
-                ) : (
-                  <Play className="h-4 w-4" />
-                )}
-              </Button>
-            </ActionTooltip>
-            <ActionTooltip label="Rewind 10s (←)">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => handleSkip(-10)}
-                aria-label="Rewind 10s"
-                className="h-8 w-8"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </Button>
-            </ActionTooltip>
-            <ActionTooltip label="Forward 10s (→)">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => handleSkip(10)}
-                aria-label="Forward 10s"
-                className="h-8 w-8"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-              </Button>
-            </ActionTooltip>
-            <ActionTooltip label={isMuted ? "Unmute (M)" : "Mute (M)"}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={toggleMute}
-                aria-label={isMuted ? "Unmute" : "Mute"}
-                className="h-8 w-8"
-              >
-                {isMuted ? (
-                  <VolumeX className="h-4 w-4 text-slate-400" />
-                ) : (
-                  <Volume2 className="h-4 w-4" />
-                )}
-              </Button>
-            </ActionTooltip>
-            <span className="ml-1 text-xs font-semibold text-slate-800 tabular-nums">
-              {formatTimestamp(currentTime)}
-              <span className="font-medium text-slate-400">
-                {" "}
-                / {formatTimestamp(duration)}
-              </span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <ActionTooltip
-              label={showCaptions ? "Hide captions (C)" : "Show captions (C)"}
-            >
-              <button
-                type="button"
-                aria-pressed={showCaptions}
-                aria-label={showCaptions ? "Hide captions" : "Show captions"}
-                onClick={() => setShowCaptions((v) => !v)}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition",
-                  showCaptions
-                    ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                    : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                )}
-              >
-                <Captions className="h-3.5 w-3.5" />
-                <span>CC</span>
-              </button>
-            </ActionTooltip>
-            <ActionTooltip label="Playback speed">
-              <button
-                type="button"
-                onClick={cycleSpeed}
-                className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 tabular-nums"
-              >
-                {playbackRate}x
-              </button>
-            </ActionTooltip>
-            <ActionTooltip label="Fullscreen (F)">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleFullscreen}
-                aria-label="Fullscreen"
-                className="h-8 w-8"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </Button>
-            </ActionTooltip>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="font-display truncate text-sm font-semibold tracking-tight text-slate-950 sm:text-base">
-            {video.title}
-          </h1>
-          <ActionTooltip label={`${video.chapters.length} chapters`}>
-            <Badge variant="secondary" className="shrink-0 tabular-nums">
-              <Layers className="h-3 w-3 text-indigo-600" />
-              {video.chapters.length}
-            </Badge>
-          </ActionTooltip>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <ActionTooltip label="Previous step">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={!prevChapter}
-              aria-label="Previous step"
-              onClick={() => prevChapter && onSeek(prevChapter.startTime)}
-              className="h-8 w-8"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-          </ActionTooltip>
-          <ActionTooltip label="Next step">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={!nextChapter}
-              aria-label="Next step"
-              onClick={() => nextChapter && onSeek(nextChapter.startTime)}
-              className="h-8 w-8"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </ActionTooltip>
-        </div>
       </div>
     </div>
   );

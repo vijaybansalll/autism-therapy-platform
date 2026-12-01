@@ -332,7 +332,7 @@ export function AdminDashboardView({
                             {vid.subscriptionType ?? "basic"}
                           </span>{" "}
                           · {formatTimestamp(vid.duration)} ·{" "}
-                          {vid.chapters.length} steps
+                          {vid.faqs?.length ?? 0} FAQs
                         </p>
                       </div>
                     </Link>

@@ -409,8 +409,7 @@ export function PublishScheduleCalendarModal({
                           {video.title}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {video.chapters.length} steps · {video.faqs?.length ?? 0}{" "}
-                          FAQs
+                          {video.faqs?.length ?? 0} FAQs
                         </p>
                       </div>
                     </div>
@@ -463,8 +462,7 @@ export function PublishScheduleCalendarModal({
 
                     <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
                       <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                      Edited FAQs &amp; steps will publish automatically at this
-                      time.
+                      Edited FAQs will publish automatically at this time.
                     </p>
                   </div>
 

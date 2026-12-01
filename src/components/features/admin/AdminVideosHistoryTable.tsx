@@ -7,10 +7,8 @@ import {
   Check,
   ExternalLink,
   Film,
-  Flag,
   HelpCircle,
   History,
-  Layers,
   Pencil,
   Plus,
   RefreshCw,
@@ -94,7 +92,7 @@ export function AdminVideosHistoryTable({
                   <th className="px-3 py-3">Category</th>
                   <th className="px-3 py-3">Uploaded</th>
                   <th className="px-3 py-3">Media</th>
-                  <th className="px-3 py-3">Steps</th>
+                  <th className="px-3 py-3">FAQs</th>
                   <th className="px-3 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -189,46 +187,18 @@ export function AdminVideosHistoryTable({
                         </td>
 
                         <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-700 tabular-nums">
-                          <div className="inline-flex items-center gap-2.5">
-                            <ActionTooltip
-                              label={`${video.chapters.length} ${video.chapters.length === 1 ? "chapter step" : "chapter steps"}`}
+                          <ActionTooltip
+                            label={`${faqCount} ${faqCount === 1 ? "AI Support FAQ" : "AI Support FAQs"}`}
+                          >
+                            <span
+                              tabIndex={0}
+                              aria-label={`${faqCount} AI Support FAQs`}
+                              className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-slate-100"
                             >
-                              <span
-                                tabIndex={0}
-                                aria-label={`${video.chapters.length} chapter steps`}
-                                className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-slate-100"
-                              >
-                                <Layers className="h-3.5 w-3.5 text-indigo-600" />
-                                {video.chapters.length}
-                              </span>
-                            </ActionTooltip>
-
-                            <ActionTooltip
-                              label={`${video.analysis.totalBreakpoints} ${video.analysis.totalBreakpoints === 1 ? "breakpoint cue" : "breakpoint cues"}`}
-                            >
-                              <span
-                                tabIndex={0}
-                                aria-label={`${video.analysis.totalBreakpoints} breakpoint cues`}
-                                className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-slate-100"
-                              >
-                                <Flag className="h-3.5 w-3.5 text-indigo-600" />
-                                {video.analysis.totalBreakpoints}
-                              </span>
-                            </ActionTooltip>
-
-                            <ActionTooltip
-                              label={`${faqCount} ${faqCount === 1 ? "AI Support FAQ" : "AI Support FAQs"}`}
-                            >
-                              <span
-                                tabIndex={0}
-                                aria-label={`${faqCount} AI Support FAQs`}
-                                className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-slate-100"
-                              >
-                                <HelpCircle className="h-3.5 w-3.5 text-emerald-600" />
-                                {faqCount}
-                              </span>
-                            </ActionTooltip>
-                          </div>
+                              <HelpCircle className="h-3.5 w-3.5 text-emerald-600" />
+                              {faqCount}
+                            </span>
+                          </ActionTooltip>
                         </td>
 
                         <td className="px-3 py-3">
@@ -298,7 +268,7 @@ export function AdminVideosHistoryTable({
                               </>
                             ) : (
                               <>
-                                <ActionTooltip label="Edit therapy, preview & breakpoints">
+                                <ActionTooltip label="Edit therapy, preview & FAQs">
                                   <Link
                                     href={`/admin/therapies/${video.id}`}
                                     prefetch
@@ -339,7 +309,7 @@ export function AdminVideosHistoryTable({
                                     </Button>
                                   </Link>
                                 </ActionTooltip>
-                                <ActionTooltip label="Re-analyze chapters">
+                                <ActionTooltip label="Re-analyze captions & FAQs">
                                   <Button
                                     type="button"
                                     variant="ghost"

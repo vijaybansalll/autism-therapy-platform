@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     template: "%s | Autism",
   },
   description:
-    "Guided autism therapy video lessons with chapter breakpoints, live webcam practice alignment, and AI chat & voice support.",
+    "Guided autism therapy video lessons with live webcam practice alignment and AI chat & voice support.",
 };
 
 export default function RootLayout({

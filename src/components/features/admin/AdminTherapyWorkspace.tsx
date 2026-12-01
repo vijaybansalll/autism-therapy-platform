@@ -13,10 +13,8 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  Flag,
   Globe,
   HelpCircle,
-  Layers,
   Loader2,
   Pencil,
   Plus,
@@ -37,7 +35,6 @@ import { ActionTooltip } from "@/components/ui/tooltip";
 import { SUBSCRIPTION_TIER_OPTIONS } from "@/shared/constants/plans";
 import { THERAPY_CATEGORIES } from "@/shared/constants/therapy";
 import type {
-  Chapter,
   SubscriptionTier,
   TherapyFaq,
   VideoRecord,
@@ -65,7 +62,6 @@ export function AdminTherapyWorkspace({
   allVideos,
 }: AdminTherapyWorkspaceProps) {
   const router = useRouter();
-  const previewVideoRef = React.useRef<HTMLVideoElement | null>(null);
 
   const [video, setVideo] = React.useState<VideoRecord>(initialVideo);
   const [title, setTitle] = React.useState(initialVideo.title);
@@ -82,9 +78,6 @@ export function AdminTherapyWorkspace({
     initialVideo.therapyGoal || ""
   );
 
-  const [draftChapters, setDraftChapters] = React.useState<Chapter[]>(
-    initialVideo.chapters
-  );
   const [draftFaqs, setDraftFaqs] = React.useState<TherapyFaq[]>(
     initialVideo.faqs || []
   );
@@ -104,13 +97,6 @@ export function AdminTherapyWorkspace({
     return Array.from(set);
   }, [category]);
 
-  const seekPreviewVideo = (timestamp: number) => {
-    const el = previewVideoRef.current;
-    if (!el) return;
-    el.currentTime = Math.max(0, timestamp);
-    el.play().catch(() => undefined);
-  };
-
   const patchVideo = async (
     payload: Record<string, unknown>
   ): Promise<VideoRecord | null> => {
@@ -125,7 +111,6 @@ export function AdminTherapyWorkspace({
       const data = (await res.json()) as { video?: VideoRecord; error?: string };
       if (res.ok && data.video) {
         setVideo(data.video);
-        setDraftChapters(data.video.chapters);
         setDraftFaqs(data.video.faqs || []);
         return data.video;
       }
@@ -150,7 +135,6 @@ export function AdminTherapyWorkspace({
       subscriptionType,
       targetAge: targetAge.trim(),
       therapyGoal: therapyGoal.trim(),
-      chapters: draftChapters,
       faqs: cleanFaqs,
       ...(publishNow !== undefined ? { published: publishNow } : {}),
     };
@@ -202,9 +186,8 @@ export function AdminTherapyWorkspace({
       const data = (await res.json()) as { video?: VideoRecord; error?: string };
       if (res.ok && data.video) {
         setVideo(data.video);
-        setDraftChapters(data.video.chapters);
         setDraftFaqs(data.video.faqs || []);
-        setSavedNotice("Re-analyzed chapters, breakpoints, captions, and FAQs");
+        setSavedNotice("Re-analyzed captions and FAQs");
       } else {
         setErrorNotice(data.error || "Failed to re-analyze video.");
       }
@@ -256,44 +239,6 @@ export function AdminTherapyWorkspace({
       setScheduleOpen(false);
       setSavedNotice(`Schedule cleared for ${updated.title}`);
     }
-  };
-
-  const updateChapterTitle = (chapterId: string, nextTitle: string) => {
-    setDraftChapters((prev) =>
-      prev.map((ch) => (ch.id === chapterId ? { ...ch, title: nextTitle } : ch))
-    );
-  };
-
-  const addBreakpoint = (chapter: Chapter) => {
-    const mid = Number(((chapter.startTime + chapter.endTime) / 2).toFixed(1));
-    setDraftChapters((prev) =>
-      prev.map((ch) =>
-        ch.id === chapter.id
-          ? {
-              ...ch,
-              breakpoints: [
-                ...ch.breakpoints,
-                {
-                  id: `bp-${Date.now()}`,
-                  timestamp: mid,
-                  label: "Cue",
-                  note: `${formatTimestamp(mid)}`,
-                },
-              ],
-            }
-          : ch
-      )
-    );
-  };
-
-  const removeBreakpoint = (chapterId: string, bpId: string) => {
-    setDraftChapters((prev) =>
-      prev.map((ch) =>
-        ch.id === chapterId
-          ? { ...ch, breakpoints: ch.breakpoints.filter((b) => b.id !== bpId) }
-          : ch
-      )
-    );
   };
 
   const updateFaqField = (
@@ -388,7 +333,7 @@ export function AdminTherapyWorkspace({
             </div>
             <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
               {formatTimestamp(video.duration)} · {formatBytes(video.fileSize)}{" "}
-              · {draftChapters.length} steps · {draftFaqs.length} FAQs
+              · {draftFaqs.length} FAQs
             </p>
           </div>
         </div>
@@ -427,7 +372,7 @@ export function AdminTherapyWorkspace({
             </Button>
           </ActionTooltip>
 
-          <ActionTooltip label="Re-analyze chapters & FAQs">
+          <ActionTooltip label="Re-analyze captions & FAQs">
             <Button
               type="button"
               variant="outline"
@@ -584,7 +529,6 @@ export function AdminTherapyWorkspace({
           <CardContent className="p-4">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950">
               <video
-                ref={previewVideoRef}
                 key={video.id}
                 src={`/api/videos/${video.id}/stream`}
                 poster={video.posterDataUrl}
@@ -594,10 +538,6 @@ export function AdminTherapyWorkspace({
                 className="aspect-video w-full object-contain"
               />
             </div>
-            <p className="mt-2.5 text-[11px] text-slate-500">
-              Click any step or breakpoint timestamp below to jump directly to
-              that moment in the video.
-            </p>
           </CardContent>
         </Card>
 
@@ -731,121 +671,6 @@ export function AdminTherapyWorkspace({
           </CardContent>
         </Card>
       </div>
-
-      {/* Chapters & Breakpoints Editor */}
-      <Card className="border-slate-200 bg-white">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-3.5">
-          <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-indigo-600" />
-            <CardTitle className="text-sm font-semibold sm:text-base">
-              Chapters &amp; Breakpoints
-            </CardTitle>
-            <Badge variant="secondary" className="tabular-nums">
-              {draftChapters.length}
-            </Badge>
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={saving}
-            onClick={() => void handleSaveAll()}
-          >
-            <Save className="h-3.5 w-3.5" />
-            Save Chapters
-          </Button>
-        </CardHeader>
-
-        <CardContent className="p-4">
-          {reanalyzing ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-28 w-full rounded-xl" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {draftChapters.map((chapter) => (
-                <div
-                  key={chapter.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => seekPreviewVideo(chapter.startTime)}
-                      className="flex cursor-pointer items-center gap-2"
-                    >
-                      <Badge variant="default" className="tabular-nums">
-                        {String(chapter.index).padStart(2, "0")}
-                      </Badge>
-                      <span className="font-mono text-xs font-semibold text-slate-500 hover:text-indigo-600 tabular-nums">
-                        {formatTimestamp(chapter.startTime)} –{" "}
-                        {formatTimestamp(chapter.endTime)}
-                      </span>
-                    </button>
-                    <ActionTooltip label="Add breakpoint">
-                      <button
-                        type="button"
-                        onClick={() => addBreakpoint(chapter)}
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <Flag className="h-3 w-3" />
-                      </button>
-                    </ActionTooltip>
-                  </div>
-
-                  <Input
-                    value={chapter.title}
-                    onChange={(e) =>
-                      updateChapterTitle(chapter.id, e.target.value)
-                    }
-                    aria-label={`Step ${chapter.index} title`}
-                    className="h-9 bg-white text-xs font-semibold sm:text-sm"
-                  />
-
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {chapter.breakpoints.map((bp) => (
-                      <div
-                        key={bp.id}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => seekPreviewVideo(bp.timestamp)}
-                          className="inline-flex cursor-pointer items-center gap-1 hover:text-indigo-600"
-                        >
-                          <Flag className="h-3 w-3 text-indigo-600" />
-                          <span className="font-mono text-indigo-600 tabular-nums">
-                            {formatTimestamp(bp.timestamp)}
-                          </span>
-                          <span className="max-w-[120px] truncate">
-                            {bp.label}
-                          </span>
-                        </button>
-                        {chapter.breakpoints.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              removeBreakpoint(chapter.id, bp.id)
-                            }
-                            className="cursor-pointer text-slate-400 hover:text-rose-600"
-                            aria-label="Remove breakpoint"
-                          >
-                            ×
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       {/* Therapy FAQs Editor */}
       <Card className="border-slate-200 bg-white">

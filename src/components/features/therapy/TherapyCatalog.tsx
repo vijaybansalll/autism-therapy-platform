@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Clock, Film, Layers, Play } from "lucide-react";
+import { ArrowRight, Clock, Film, Play } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { FADE_UP_VARIANTS, SPRING_SNAPPY } from "@/shared/constants/motion";
 import type { SubscriptionTier, VideoRecord } from "@/shared/types/domain";
@@ -136,23 +136,17 @@ export function TherapyCatalog({
 
                 <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
                   <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                          {vid.category}
-                        </span>
-                        <span
-                          className={cn(
-                            "rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize",
-                            TIER_BADGE_CLASSES[tier]
-                          )}
-                        >
-                          {tier}
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 tabular-nums">
-                        <Layers className="h-3 w-3 text-indigo-600" />
-                        {vid.chapters.length} steps
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {vid.category}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize",
+                          TIER_BADGE_CLASSES[tier]
+                        )}
+                      >
+                        {tier}
                       </span>
                     </div>
 

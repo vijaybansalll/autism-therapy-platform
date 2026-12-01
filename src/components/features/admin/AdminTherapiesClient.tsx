@@ -8,7 +8,6 @@ import {
   CalendarClock,
   Eye,
   Film,
-  Layers,
   Plus,
   RotateCcw,
   Search,
@@ -58,12 +57,7 @@ export function AdminTherapiesClient({
       (v) => !v.published && Boolean(v.scheduledPublishAt)
     ).length;
     const drafts = videos.length - live - scheduled;
-    const totalSteps = videos.reduce((sum, v) => sum + v.chapters.length, 0);
-    const totalBreakpoints = videos.reduce(
-      (sum, v) => sum + (v.analysis?.totalBreakpoints ?? 0),
-      0
-    );
-    return { live, scheduled, drafts, totalSteps, totalBreakpoints };
+    return { live, scheduled, drafts };
   }, [videos]);
 
   const categories = React.useMemo(() => {
@@ -174,7 +168,7 @@ export function AdminTherapiesClient({
         setVideos((prev) =>
           prev.map((v) => (v.id === video.id ? data.video! : v))
         );
-        setSavedNotice(`Re-analyzed chapters for ${video.title}`);
+        setSavedNotice(`Re-analyzed captions and FAQs for ${video.title}`);
       } else {
         setErrorNotice(data.error || "Failed to re-analyze video.");
       }
@@ -241,7 +235,7 @@ export function AdminTherapiesClient({
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Browse uploaded therapy lessons, filter by status or tier, and open
-            any lesson to edit steps, breakpoints, and FAQs.
+            any lesson to edit details and FAQs.
           </p>
         </div>
 
@@ -265,7 +259,7 @@ export function AdminTherapiesClient({
       />
 
       {/* Stats Summary */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between text-slate-500">
@@ -307,21 +301,6 @@ export function AdminTherapiesClient({
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
               Queued for release
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-semibold">Steps &amp; Cues</span>
-              <Layers className="h-4 w-4 text-violet-600" />
-            </div>
-            <p className="font-display mt-1.5 text-2xl font-semibold text-slate-950 tabular-nums">
-              {stats.totalSteps}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-              {stats.totalBreakpoints} breakpoint cues
             </p>
           </CardContent>
         </Card>

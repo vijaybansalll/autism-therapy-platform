@@ -19,19 +19,15 @@ import type {
 
 const loadVideoPlayerPanel = () =>
   import("@/components/features/therapy/VideoPlayerPanel").then(
-    (mod) => mod.VideoPlayerPanel
-  );
-const loadChaptersAccordionPanel = () =>
-  import("@/components/features/therapy/ChaptersAccordionPanel").then(
-    (mod) => mod.ChaptersAccordionPanel
+    (mod) => mod.VideoPlayerPanel,
   );
 const loadStepRatingsBar = () =>
   import("@/components/features/therapy/StepRatingsBar").then(
-    (mod) => mod.StepRatingsBar
+    (mod) => mod.StepRatingsBar,
   );
 const loadAiSupportSection = () =>
   import("@/components/features/ai-support/AiSupportSection").then(
-    (mod) => mod.AiSupportSection
+    (mod) => mod.AiSupportSection,
   );
 
 const VideoPlayerPanel = dynamic(loadVideoPlayerPanel, {
@@ -45,16 +41,6 @@ const VideoPlayerPanel = dynamic(loadVideoPlayerPanel, {
           <Skeleton className="h-8 w-20 rounded-lg" />
         </div>
       </div>
-    </div>
-  ),
-});
-
-const ChaptersAccordionPanel = dynamic(loadChaptersAccordionPanel, {
-  loading: () => (
-    <div className="surface-card space-y-2 rounded-2xl p-4">
-      <Skeleton className="h-5 w-28 rounded-md" />
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
     </div>
   ),
 });
@@ -86,11 +72,12 @@ export function UserPortalClient({
   initialSubmissions = [],
 }: UserPortalClientProps) {
   const [videos] = React.useState<VideoRecord[]>(initialVideos);
-  const [submissions] = React.useState<PracticeSubmission[]>(initialSubmissions);
+  const [submissions] =
+    React.useState<PracticeSubmission[]>(initialSubmissions);
   const [selectedId, setSelectedId] = React.useState<string | null>(() =>
     initialVideoId && initialVideos.some((v) => v.id === initialVideoId)
       ? initialVideoId
-      : null
+      : null,
   );
 
   const [currentTime, setCurrentTime] = React.useState(0);
@@ -116,7 +103,7 @@ export function UserPortalClient({
       setPracticeCheckAlert(null);
       setVideoCompletedNonce(0);
     },
-    [videos]
+    [videos],
   );
 
   React.useEffect(() => {
@@ -137,7 +124,6 @@ export function UserPortalClient({
     if (selectedId) return;
     const preload = () => {
       void loadVideoPlayerPanel();
-      void loadChaptersAccordionPanel();
       void loadAiSupportSection();
     };
     if (typeof window !== "undefined" && "requestIdleCallback" in window) {
@@ -149,7 +135,7 @@ export function UserPortalClient({
   }, [selectedId]);
 
   const selectedVideo = selectedId
-    ? videos.find((v) => v.id === selectedId) ?? null
+    ? (videos.find((v) => v.id === selectedId) ?? null)
     : null;
 
   const latestPractice = selectedVideo
@@ -181,8 +167,7 @@ export function UserPortalClient({
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mx-auto mt-12 max-w-md"
-      >
+        className="mx-auto mt-12 max-w-md">
         <Card className="border-slate-200 bg-white text-center">
           <CardContent className="p-2">
             <EmptyState
@@ -211,75 +196,46 @@ export function UserPortalClient({
     );
   }
 
-  const activeChapter =
-    selectedVideo.chapters.find(
-      (c) => currentTime >= c.startTime && currentTime < c.endTime
-    ) ?? selectedVideo.chapters[0];
-
   return (
     <motion.div
       key={`portal-${selectedVideo.id}`}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="space-y-4 pb-8"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      className="space-y-4 pb-8">
+      <div>
         <button
           type="button"
           onClick={handleBackToTherapies}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/95 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-        >
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/95 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40">
           <ArrowLeft className="h-3.5 w-3.5" />
           All Therapies
         </button>
-
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600">
-          <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-          {selectedVideo.category}
-        </span>
       </div>
 
-      <section aria-label="Therapy lesson and AI support">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-          <div className="w-full space-y-5 lg:w-[70%]">
-            <motion.div
-              key={`watch-${selectedVideo.id}`}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              <VideoPlayerPanel
-                video={selectedVideo}
-                currentTime={currentTime}
-                activeChapter={activeChapter}
-                seekRequest={seekRequest}
-                onTimeUpdate={setCurrentTime}
-                onSeek={handleSeek}
-                onPracticeSessionComplete={setLivePracticeAnalysis}
-                onPracticeAnalyzingChange={setIsAnalyzingPractice}
-                onPracticeCheckAlert={setPracticeCheckAlert}
-                onVideoCompleted={() => setVideoCompletedNonce((n) => n + 1)}
-              />
-            </motion.div>
+      <section aria-label="Therapy lesson and AI support" className="space-y-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-10 lg:items-stretch">
+          <motion.div
+            key={`watch-${selectedVideo.id}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="lg:col-span-7">
+            <VideoPlayerPanel
+              video={selectedVideo}
+              currentTime={currentTime}
+              seekRequest={seekRequest}
+              onTimeUpdate={setCurrentTime}
+              onSeek={handleSeek}
+              onPracticeSessionComplete={setLivePracticeAnalysis}
+              onPracticeAnalyzingChange={setIsAnalyzingPractice}
+              onPracticeCheckAlert={setPracticeCheckAlert}
+              onVideoCompleted={() => setVideoCompletedNonce((n) => n + 1)}
+            />
+          </motion.div>
 
-            <div aria-label="Video steps" className="space-y-3">
-              <ChaptersAccordionPanel
-                chapters={selectedVideo.chapters}
-                currentTime={currentTime}
-                activeChapterId={activeChapter?.id}
-                chapterRatings={latestPractice?.chapterRatings}
-                onSeek={handleSeek}
-              />
-              <StepRatingsBar
-                submission={latestPractice}
-                isComparing={isAnalyzingPractice}
-              />
-            </div>
-          </div>
-
-          <div className="w-full lg:sticky lg:top-[4.5rem] lg:w-[30%]">
-            <div className="h-[620px] lg:h-[calc(100dvh-5.5rem)]">
+          <div className="lg:relative lg:col-span-3">
+            <div className="h-[520px] lg:absolute lg:inset-0 lg:h-full">
               <AiSupportSection
                 video={selectedVideo}
                 currentTime={currentTime}

@@ -341,12 +341,12 @@ export function AiSupportSection({
         followUps:
           practiceAnalysis.mismatches.length > 0
             ? [
-                `How can I improve Step ${practiceAnalysis.mismatches[0].chapterIndex}?`,
+                "How can I improve my practice alignment?",
                 "Compare my webcam elements with the video",
                 "Summarize my webcam practice score",
               ]
             : [
-                "Summarize this video's steps",
+                `Summarize "${video.title}"`,
                 "What happened in my webcam practice?",
               ],
       },
@@ -366,7 +366,7 @@ export function AiSupportSection({
 
     const timer = window.setTimeout(() => {
       if (isAnalyzingPractice || lastSessionIdRef.current) return;
-      const completionMsg = `You finished watching "${video.title}". Ask me anything about its steps.`;
+      const completionMsg = `You finished watching "${video.title}". Ask me anything about this lesson.`;
       setHasInteracted(true);
       setMessages((prev) => [
         ...prev,
@@ -376,7 +376,7 @@ export function AiSupportSection({
           inputMode: "text",
           createdAt: new Date().toISOString(),
           content: completionMsg,
-          followUps: [`Summarize "${video.title}" steps`, "Show all breakpoints"],
+          followUps: [`Summarize "${video.title}"`, "What should I focus on?"],
         },
       ]);
       speakRef.current(completionMsg);

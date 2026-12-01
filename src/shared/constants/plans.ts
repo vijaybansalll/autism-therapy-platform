@@ -8,13 +8,13 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     tierLabel: "Tier 01 · Starter",
     title: "Basic",
     description:
-      "Essential guided therapy videos and step-by-step playback for families getting started at home.",
+      "Essential guided therapy videos and structured playback for families getting started at home.",
     monthlyPrice: 19,
     annualPrice: 15,
     ctaLabel: "Enroll in Basic",
     benefits: [
       "Access to foundational therapy video library",
-      "Auto-synced Video Steps & chapter navigation",
+      "Guided captions & accessible playback controls",
       "Standard AI Support text chat assistance",
       "Single learner profile with session history",
     ],
@@ -25,7 +25,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     tierLabel: "Tier 02 · Popular",
     title: "Intermediate",
     description:
-      "Interactive video practice, voice-enabled AI coaching, and step-level progress feedback.",
+      "Interactive video practice, voice-enabled AI coaching, and live session progress feedback.",
     monthlyPrice: 39,
     annualPrice: 31,
     popular: true,
@@ -33,8 +33,8 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     benefits: [
       "Full library of structured therapy modules",
       "AI Support with Voice & image-based Q&A",
-      "Practice recording with automated step ratings",
-      "Timestamped visual breakpoints & focus cues",
+      "Live webcam practice with automated alignment feedback",
+      "Real-time camera framing & lighting checks",
       "Weekly progress summary for caregivers",
     ],
     maxTherapies: null,
@@ -51,7 +51,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanMeta[] = [
     benefits: [
       "Unlimited practice video submissions & scoring",
       "Priority multimodal AI Support for photos & clips",
-      "Detailed chapter-by-chapter accuracy breakdowns",
+      "Detailed session-by-session accuracy breakdowns",
       "Up to 3 learner profiles under one family account",
       "Therapist review notes & milestone tracking",
     ],
