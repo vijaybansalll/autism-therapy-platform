@@ -121,11 +121,16 @@ export function AiSupportSection({
   const lastCompletedNonceRef = React.useRef(0);
   const liveVoiceOpenRef = React.useRef(false);
   liveVoiceOpenRef.current = liveVoiceOpen;
+  const isLoadingRef = React.useRef(false);
+  isLoadingRef.current = isLoading;
+  const messagesRef = React.useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
 
   const speakRef = React.useRef<(text: string) => void>(() => undefined);
   const setVoiceStatusRef = React.useRef<
     (status: "idle" | "listening" | "thinking" | "speaking") => void
   >(() => undefined);
+  const liveSessionActiveRef = React.useRef(false);
 
   const sendMessage = React.useCallback(
     async (
@@ -136,9 +141,10 @@ export function AiSupportSection({
       const trimmed = text.trim();
       const imagesToSend = imagesOverride ?? attachedImages;
       if (!trimmed && imagesToSend.length === 0) return;
-      if (isLoading) return;
+      if (isLoadingRef.current) return;
 
       setHasInteracted(true);
+      isLoadingRef.current = true;
       const imageUrls = imagesToSend.map((img) => img.dataUrl);
       const userMsg: ChatMessage = {
         id: `u-${Date.now()}`,
@@ -149,6 +155,10 @@ export function AiSupportSection({
         createdAt: new Date().toISOString(),
       };
 
+      const historySnapshot = messagesRef.current.slice(-8).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
       setMessages((prev) => [...prev, userMsg]);
       if (inputMode === "text") setInput("");
       if (!imagesOverride) setAttachedImages([]);
@@ -165,10 +175,7 @@ export function AiSupportSection({
             message: trimmed,
             images: imageUrls,
             currentTime,
-            history: messages.slice(-8).map((m) => ({
-              role: m.role,
-              content: m.content,
-            })),
+            history: historySnapshot,
             practiceSession: practiceAnalysis
               ? {
                   overallScore: practiceAnalysis.overallScore,
@@ -223,22 +230,28 @@ export function AiSupportSection({
           speakRef.current(data.voiceSummary || replyText);
         }
       } catch {
+        const errReply = "Network issue. Please try again.";
         setMessages((prev) => [
           ...prev,
           {
             id: `err-${Date.now()}`,
             role: "assistant",
-            content: "Network issue. Please try again.",
+            content: errReply,
             inputMode,
             createdAt: new Date().toISOString(),
           },
         ]);
-        if (inputMode === "voice") setVoiceStatusRef.current("idle");
+        if (inputMode === "voice" && liveSessionActiveRef.current) {
+          speakRef.current(errReply);
+        } else if (inputMode === "voice") {
+          setVoiceStatusRef.current("idle");
+        }
       } finally {
+        isLoadingRef.current = false;
         setIsLoading(false);
       }
     },
-    [attachedImages, currentTime, isLoading, messages, practiceAnalysis, video.id]
+    [attachedImages, currentTime, practiceAnalysis, video.id]
   );
 
   const handleVoiceTranscript = React.useCallback(
@@ -256,6 +269,7 @@ export function AiSupportSection({
   );
 
   const {
+    liveSessionActive,
     voiceStatus,
     setVoiceStatus,
     interimTranscript,
@@ -269,6 +283,7 @@ export function AiSupportSection({
     onNotice: setNotice,
   });
 
+  liveSessionActiveRef.current = liveSessionActive;
   speakRef.current = speakText;
   setVoiceStatusRef.current = setVoiceStatus;
 
@@ -663,6 +678,9 @@ export function AiSupportSection({
 
               <div className="w-full space-y-2.5 px-1">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 tabular-nums">
+                  {liveSessionActive && (
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  )}
                   {isAnalyzingPractice
                     ? "Reviewing your practice…"
                     : voiceStatus === "listening"
@@ -671,7 +689,9 @@ export function AiSupportSection({
                         ? "Thinking…"
                         : voiceStatus === "speaking"
                           ? "AI Speaking…"
-                          : "Live Voice Active"}
+                          : liveSessionActive
+                            ? "Live Session Active"
+                            : "Live Voice Ready"}
                 </span>
 
                 {voiceStatus === "listening" && interimTranscript.trim() ? (
@@ -771,7 +791,7 @@ export function AiSupportSection({
               onDismiss={() => setNotice(null)}
               className="mb-2.5 px-3 py-1.5 text-[11px]"
             />
-            <div className="flex items-center justify-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => void toggleSpeak()}
@@ -782,22 +802,19 @@ export function AiSupportSection({
                 }
                 className={cn(
                   "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-xs font-semibold transition disabled:pointer-events-none disabled:opacity-50",
-                  voiceStatus === "listening"
-                    ? "bg-rose-600 text-white hover:bg-rose-700"
-                    : voiceStatus === "speaking"
-                      ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                  voiceStatus === "speaking"
+                    ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                    : liveSessionActive
+                      ? "bg-rose-600 text-white hover:bg-rose-700"
                       : "bg-slate-950 text-white hover:bg-indigo-600"
                 )}
               >
-                {voiceStatus === "listening" ? (
-                  <>
-                    <Square className="h-3.5 w-3.5 fill-white" />
-                    <span>Stop &amp; Send</span>
-                  </>
-                ) : voiceStatus === "speaking" ? (
+                {voiceStatus === "speaking" ? (
                   <>
                     <Volume2 className="h-4 w-4" />
-                    <span>Stop Speaking</span>
+                    <span>
+                      {liveSessionActive ? "Tap to Interrupt" : "Stop Speaking"}
+                    </span>
                   </>
                 ) : voiceStatus === "thinking" ||
                   isLoading ||
@@ -806,6 +823,11 @@ export function AiSupportSection({
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>Please Wait</span>
                   </>
+                ) : liveSessionActive ? (
+                  <>
+                    <Square className="h-3.5 w-3.5 fill-white" />
+                    <span>End Live</span>
+                  </>
                 ) : (
                   <>
                     <Mic className="h-4 w-4" />
@@ -813,6 +835,17 @@ export function AiSupportSection({
                   </>
                 )}
               </button>
+
+              {liveSessionActive && voiceStatus === "speaking" && (
+                <button
+                  type="button"
+                  onClick={stopVoiceSession}
+                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                >
+                  <Square className="h-3 w-3 fill-rose-600" />
+                  <span>End Live</span>
+                </button>
+              )}
 
               <button
                 type="button"

@@ -22,23 +22,49 @@ interface SpeechRecognitionEventLike {
   }>;
 }
 
+const SPEECH_FINAL_SILENCE_MS = 850;
+const SPEECH_INTERIM_SILENCE_MS = 1250;
+const VAD_SILENCE_MS = 1350;
+const VAD_RMS_THRESHOLD = 0.032;
+
 export function useVoiceCapture(options: {
   onTranscriptReady: (transcript: string) => Promise<void>;
   onNotice: (message: string | null) => void;
 }) {
-  const { onTranscriptReady, onNotice } = options;
+  const onTranscriptReadyRef = React.useRef(options.onTranscriptReady);
+  const onNoticeRef = React.useRef(options.onNotice);
+  onTranscriptReadyRef.current = options.onTranscriptReady;
+  onNoticeRef.current = options.onNotice;
 
+  const [liveSessionActive, setLiveSessionActive] = React.useState(false);
   const [voiceStatus, setVoiceStatus] = React.useState<VoiceStatus>("idle");
   const [interimTranscript, setInterimTranscript] = React.useState("");
   const [recordingSeconds, setRecordingSeconds] = React.useState(0);
   const [activeStream, setActiveStream] = React.useState<MediaStream | null>(null);
 
+  const liveSessionActiveRef = React.useRef(false);
+  const voiceStatusRef = React.useRef<VoiceStatus>("idle");
   const recognitionRef = React.useRef<BrowserSpeechRecognition | null>(null);
+  const recognitionInstanceIdRef = React.useRef(0);
   const mediaStreamRef = React.useRef<MediaStream | null>(null);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const audioChunksRef = React.useRef<BlobPart[]>([]);
-  const latestTranscriptRef = React.useRef<string>("");
-  const isStoppingRef = React.useRef(false);
+  const latestTranscriptRef = React.useRef("");
+  const silenceTimerRef = React.useRef<number | null>(null);
+  const isCommittingTurnRef = React.useRef(false);
+  const vadCleanupRef = React.useRef<(() => void) | null>(null);
+
+  const updateVoiceStatus = React.useCallback((next: VoiceStatus) => {
+    voiceStatusRef.current = next;
+    setVoiceStatus(next);
+  }, []);
+
+  const clearSilenceTimer = React.useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  }, []);
 
   React.useEffect(() => {
     if (voiceStatus !== "listening") {
@@ -51,7 +77,13 @@ export function useVoiceCapture(options: {
     return () => window.clearInterval(interval);
   }, [voiceStatus]);
 
-  const cleanupAudioHardware = React.useCallback(() => {
+  const stopListeningTurnOnly = React.useCallback(() => {
+    clearSilenceTimer();
+    recognitionInstanceIdRef.current += 1;
+
+    vadCleanupRef.current?.();
+    vadCleanupRef.current = null;
+
     try {
       recognitionRef.current?.stop();
     } catch {
@@ -69,14 +101,21 @@ export function useVoiceCapture(options: {
         // ignore
       }
     }
+    mediaRecorderRef.current = null;
+  }, [clearSilenceTimer]);
 
+  const cleanupAudioHardware = React.useCallback(() => {
+    stopListeningTurnOnly();
     mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
     mediaStreamRef.current = null;
     setActiveStream(null);
-  }, []);
+    latestTranscriptRef.current = "";
+    audioChunksRef.current = [];
+  }, [stopListeningTurnOnly]);
 
   React.useEffect(() => {
     return () => {
+      liveSessionActiveRef.current = false;
       cleanupAudioHardware();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
@@ -84,33 +123,21 @@ export function useVoiceCapture(options: {
     };
   }, [cleanupAudioHardware]);
 
-  const speakText = React.useCallback((text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setVoiceStatus("idle");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1.02;
-    utterance.onstart = () => setVoiceStatus("speaking");
-    utterance.onend = () => setVoiceStatus("idle");
-    utterance.onerror = () => setVoiceStatus("idle");
-    window.speechSynthesis.speak(utterance);
-  }, []);
+  const beginListeningTurnRef = React.useRef<() => Promise<void>>(
+    async () => undefined
+  );
 
-  const stopSpeaking = React.useCallback(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setVoiceStatus("idle");
-  }, []);
-
-  const finishVoiceCapture = React.useCallback(async () => {
-    if (isStoppingRef.current) return;
-    isStoppingRef.current = true;
+  const commitListeningTurn = React.useCallback(async () => {
+    if (isCommittingTurnRef.current) return;
+    isCommittingTurnRef.current = true;
+    clearSilenceTimer();
 
     const spokenFromSpeechApi = latestTranscriptRef.current.trim();
     const recorder = mediaRecorderRef.current;
+
+    recognitionInstanceIdRef.current += 1;
+    vadCleanupRef.current?.();
+    vadCleanupRef.current = null;
 
     try {
       recognitionRef.current?.stop();
@@ -128,7 +155,7 @@ export function useVoiceCapture(options: {
               ? new Blob(audioChunksRef.current, { type: "audio/webm" })
               : null
           );
-        }, 800);
+        }, 700);
 
         recorder.onstop = () => {
           window.clearTimeout(timer);
@@ -146,21 +173,29 @@ export function useVoiceCapture(options: {
         }
       });
     }
-
-    mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
-    mediaStreamRef.current = null;
-    setActiveStream(null);
     mediaRecorderRef.current = null;
+    latestTranscriptRef.current = "";
     setInterimTranscript("");
 
+    if (!liveSessionActiveRef.current) {
+      cleanupAudioHardware();
+      updateVoiceStatus("idle");
+      isCommittingTurnRef.current = false;
+      return;
+    }
+
     if (spokenFromSpeechApi) {
-      await onTranscriptReady(spokenFromSpeechApi);
-      isStoppingRef.current = false;
+      updateVoiceStatus("thinking");
+      try {
+        await onTranscriptReadyRef.current(spokenFromSpeechApi);
+      } finally {
+        isCommittingTurnRef.current = false;
+      }
       return;
     }
 
     if (audioBlob && audioBlob.size > 400) {
-      setVoiceStatus("thinking");
+      updateVoiceStatus("thinking");
       try {
         const formData = new FormData();
         formData.append(
@@ -179,54 +214,231 @@ export function useVoiceCapture(options: {
           reason?: string;
         };
 
-        if (data.transcribed && data.transcript) {
-          await onTranscriptReady(data.transcript);
-          isStoppingRef.current = false;
+        if (data.transcribed && data.transcript?.trim()) {
+          await onTranscriptReadyRef.current(data.transcript.trim());
+          isCommittingTurnRef.current = false;
           return;
         }
 
-        setVoiceStatus("idle");
-        onNotice(
-          data.reason === "no-api-key"
-            ? "Speech-to-text unavailable offline. Type your question below."
-            : "No speech detected. Try speaking closer to the mic."
-        );
+        if (data.reason === "no-api-key") {
+          onNoticeRef.current(
+            "Speech recognition unavailable in this browser. Type your message or switch to Chrome/Edge."
+          );
+          liveSessionActiveRef.current = false;
+          setLiveSessionActive(false);
+          cleanupAudioHardware();
+          updateVoiceStatus("idle");
+          isCommittingTurnRef.current = false;
+          return;
+        }
       } catch {
-        setVoiceStatus("idle");
-        onNotice("Could not transcribe audio clip.");
+        // Silently resume listening if live session is active
       }
+    }
+
+    isCommittingTurnRef.current = false;
+    if (liveSessionActiveRef.current) {
+      await beginListeningTurnRef.current();
     } else {
-      setVoiceStatus("idle");
-      onNotice("No audio captured. Tap Speak and talk into your microphone.");
+      cleanupAudioHardware();
+      updateVoiceStatus("idle");
     }
+  }, [cleanupAudioHardware, clearSilenceTimer, updateVoiceStatus]);
 
-    isStoppingRef.current = false;
-  }, [onNotice, onTranscriptReady]);
+  const startVadSilenceMonitor = React.useCallback(
+    (stream: MediaStream) => {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
 
-  const toggleSpeak = React.useCallback(async () => {
-    if (voiceStatus === "listening") {
-      await finishVoiceCapture();
-      return;
-    }
+      let ctx: AudioContext | null = null;
+      let rafId = 0;
+      let hasSpoken = false;
 
-    if (voiceStatus === "speaking") {
-      stopSpeaking();
-      return;
-    }
+      try {
+        ctx = new AudioCtx();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        const source = ctx.createMediaStreamSource(stream);
+        source.connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+
+        const tick = () => {
+          if (!liveSessionActiveRef.current || voiceStatusRef.current !== "listening") {
+            return;
+          }
+          analyser.getFloatTimeDomainData(samples);
+          let sumSq = 0;
+          for (let i = 0; i < samples.length; i++) {
+            sumSq += samples[i] * samples[i];
+          }
+          const rms = Math.sqrt(sumSq / samples.length);
+
+          if (rms > VAD_RMS_THRESHOLD) {
+            hasSpoken = true;
+            clearSilenceTimer();
+            silenceTimerRef.current = window.setTimeout(() => {
+              if (
+                liveSessionActiveRef.current &&
+                voiceStatusRef.current === "listening" &&
+                hasSpoken
+              ) {
+                void commitListeningTurn();
+              }
+            }, VAD_SILENCE_MS);
+          }
+
+          rafId = window.requestAnimationFrame(tick);
+        };
+
+        rafId = window.requestAnimationFrame(tick);
+      } catch {
+        // ignore AudioContext fallback errors
+      }
+
+      vadCleanupRef.current = () => {
+        window.cancelAnimationFrame(rafId);
+        ctx?.close().catch(() => undefined);
+      };
+    },
+    [clearSilenceTimer, commitListeningTurn]
+  );
+
+  const startSpeechRecognition = React.useCallback(
+    (stream: MediaStream): boolean => {
+      const SpeechRec =
+        (
+          window as unknown as {
+            SpeechRecognition?: new () => BrowserSpeechRecognition;
+            webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+          }
+        ).SpeechRecognition ||
+        (
+          window as unknown as {
+            webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+          }
+        ).webkitSpeechRecognition;
+
+      if (!SpeechRec) return false;
+
+      try {
+        const instanceId = ++recognitionInstanceIdRef.current;
+        const recognition = new SpeechRec();
+        recognition.lang = "en-US";
+        recognition.interimResults = true;
+        recognition.continuous = true;
+
+        recognition.onresult = (event) => {
+          if (instanceId !== recognitionInstanceIdRef.current) return;
+          if (!liveSessionActiveRef.current || voiceStatusRef.current !== "listening") {
+            return;
+          }
+
+          const parts: string[] = [];
+          let latestFinal = false;
+          for (let i = 0; i < event.results.length; i++) {
+            const res = event.results[i];
+            const t = res[0]?.transcript?.trim();
+            if (t) parts.push(t);
+            latestFinal = res.isFinal;
+          }
+          const combined = parts.join(" ").trim();
+          latestTranscriptRef.current = combined;
+          setInterimTranscript(combined);
+
+          if (combined) {
+            clearSilenceTimer();
+            silenceTimerRef.current = window.setTimeout(
+              () => {
+                if (
+                  instanceId === recognitionInstanceIdRef.current &&
+                  liveSessionActiveRef.current &&
+                  voiceStatusRef.current === "listening"
+                ) {
+                  void commitListeningTurn();
+                }
+              },
+              latestFinal ? SPEECH_FINAL_SILENCE_MS : SPEECH_INTERIM_SILENCE_MS
+            );
+          }
+        };
+
+        recognition.onerror = () => {
+          if (instanceId !== recognitionInstanceIdRef.current) return;
+          // Keep MediaRecorder + VAD fallback active if SpeechRecognition errors
+          if (!vadCleanupRef.current && liveSessionActiveRef.current) {
+            startVadSilenceMonitor(stream);
+          }
+        };
+
+        recognition.onend = () => {
+          if (instanceId !== recognitionInstanceIdRef.current) return;
+          if (
+            !liveSessionActiveRef.current ||
+            voiceStatusRef.current !== "listening" ||
+            isCommittingTurnRef.current
+          ) {
+            return;
+          }
+
+          if (latestTranscriptRef.current.trim()) {
+            void commitListeningTurn();
+          } else {
+            // Browser ended silent recognition window; seamlessly keep live session listening
+            try {
+              recognition.start();
+            } catch {
+              // ignore restart race
+            }
+          }
+        };
+
+        recognitionRef.current = recognition;
+        recognition.start();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [clearSilenceTimer, commitListeningTurn, startVadSilenceMonitor]
+  );
+
+  const beginListeningTurn = React.useCallback(async () => {
+    if (!liveSessionActiveRef.current) return;
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      onNotice("Microphone API unavailable in this browser.");
+      onNoticeRef.current("Microphone API unavailable in this browser.");
+      liveSessionActiveRef.current = false;
+      setLiveSessionActive(false);
+      updateVoiceStatus("idle");
       return;
     }
 
-    onNotice(null);
+    stopListeningTurnOnly();
     latestTranscriptRef.current = "";
     setInterimTranscript("");
     audioChunksRef.current = [];
-    isStoppingRef.current = false;
+    isCommittingTurnRef.current = false;
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const hasLiveTrack =
+        mediaStreamRef.current
+          ?.getAudioTracks()
+          .some((t) => t.readyState === "live") ?? false;
+
+      const stream = hasLiveTrack
+        ? mediaStreamRef.current!
+        : await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      if (!liveSessionActiveRef.current) {
+        if (!hasLiveTrack) {
+          stream.getTracks().forEach((t) => t.stop());
+        }
+        return;
+      }
+
       mediaStreamRef.current = stream;
       setActiveStream(stream);
 
@@ -246,83 +458,125 @@ export function useVoiceCapture(options: {
         recorder.start(200);
       }
 
-      const SpeechRec =
-        (
-          window as unknown as {
-            SpeechRecognition?: new () => BrowserSpeechRecognition;
-            webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-          }
-        ).SpeechRecognition ||
-        (
-          window as unknown as {
-            webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-          }
-        ).webkitSpeechRecognition;
+      updateVoiceStatus("listening");
 
-      if (SpeechRec) {
-        try {
-          const recognition = new SpeechRec();
-          recognition.lang = "en-US";
-          recognition.interimResults = true;
-          recognition.continuous = true;
-
-          recognition.onresult = (event) => {
-            const parts: string[] = [];
-            for (let i = 0; i < event.results.length; i++) {
-              const t = event.results[i][0]?.transcript?.trim();
-              if (t) parts.push(t);
-            }
-            const combined = parts.join(" ").trim();
-            latestTranscriptRef.current = combined;
-            setInterimTranscript(combined);
-          };
-
-          recognition.onerror = () => {
-            // Keep MediaRecorder running if SpeechRecognition fails
-          };
-          recognition.onend = () => {
-            // User controls stop
-          };
-
-          recognitionRef.current = recognition;
-          recognition.start();
-        } catch {
-          // Ignore SpeechRecognition start errors
-        }
+      const speechStarted = startSpeechRecognition(stream);
+      if (!speechStarted) {
+        startVadSilenceMonitor(stream);
       }
-
-      setVoiceStatus("listening");
     } catch (err) {
+      liveSessionActiveRef.current = false;
+      setLiveSessionActive(false);
       cleanupAudioHardware();
       const name = err instanceof Error ? err.name : "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        onNotice("Microphone permission denied in browser.");
+        onNoticeRef.current("Microphone permission denied in browser.");
       } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        onNotice("No microphone device found.");
+        onNoticeRef.current("No microphone device found.");
       } else {
-        onNotice("Could not access microphone.");
+        onNoticeRef.current("Could not access microphone.");
       }
-      setVoiceStatus("idle");
+      updateVoiceStatus("idle");
     }
   }, [
     cleanupAudioHardware,
-    finishVoiceCapture,
-    onNotice,
-    stopSpeaking,
-    voiceStatus,
+    startSpeechRecognition,
+    startVadSilenceMonitor,
+    stopListeningTurnOnly,
+    updateVoiceStatus,
   ]);
 
+  beginListeningTurnRef.current = beginListeningTurn;
+
+  const speakText = React.useCallback(
+    (text: string) => {
+      // Pause active mic recognition while bot speaks so TTS doesn't trigger self-replies
+      stopListeningTurnOnly();
+
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        if (liveSessionActiveRef.current) {
+          void beginListeningTurnRef.current();
+        } else {
+          updateVoiceStatus("idle");
+        }
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.02;
+
+      const finishSpeakingTurn = () => {
+        if (liveSessionActiveRef.current) {
+          void beginListeningTurnRef.current();
+        } else {
+          updateVoiceStatus("idle");
+        }
+      };
+
+      utterance.onstart = () => updateVoiceStatus("speaking");
+      utterance.onend = finishSpeakingTurn;
+      utterance.onerror = finishSpeakingTurn;
+
+      updateVoiceStatus("speaking");
+      window.speechSynthesis.speak(utterance);
+    },
+    [stopListeningTurnOnly, updateVoiceStatus]
+  );
+
+  const stopSpeaking = React.useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (liveSessionActiveRef.current) {
+      void beginListeningTurnRef.current();
+    } else {
+      updateVoiceStatus("idle");
+    }
+  }, [updateVoiceStatus]);
+
   const stopVoiceSession = React.useCallback(() => {
-    isStoppingRef.current = false;
+    liveSessionActiveRef.current = false;
+    setLiveSessionActive(false);
+    isCommittingTurnRef.current = false;
     cleanupAudioHardware();
-    stopSpeaking();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
     setInterimTranscript("");
-    setVoiceStatus("idle");
-  }, [cleanupAudioHardware, stopSpeaking]);
+    updateVoiceStatus("idle");
+  }, [cleanupAudioHardware, updateVoiceStatus]);
+
+  const toggleSpeak = React.useCallback(async () => {
+    // If bot is speaking during an active live session, tapping interrupts and resumes listening
+    if (voiceStatusRef.current === "speaking") {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (liveSessionActiveRef.current) {
+        await beginListeningTurnRef.current();
+      } else {
+        updateVoiceStatus("idle");
+      }
+      return;
+    }
+
+    // Toggle the continuous hands-free live session on or off
+    if (liveSessionActiveRef.current) {
+      stopVoiceSession();
+      return;
+    }
+
+    onNoticeRef.current(null);
+    liveSessionActiveRef.current = true;
+    setLiveSessionActive(true);
+    await beginListeningTurnRef.current();
+  }, [stopVoiceSession, updateVoiceStatus]);
 
   return {
+    liveSessionActive,
     voiceStatus,
-    setVoiceStatus,
+    setVoiceStatus: updateVoiceStatus,
     interimTranscript,
     recordingSeconds,
     activeStream,
