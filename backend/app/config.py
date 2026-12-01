@@ -14,15 +14,17 @@ DEFAULT_MAX_AUDIO_MB = 25
 DEFAULT_OPENAI_TIMEOUT_MS = 20_000
 DEFAULT_GEMINI_TIMEOUT_MS = 30_000
 
+_BACKEND_ROOT = Path(__file__).resolve().parents[1]
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_env_files() -> None:
-    """Loads workspace `.env` and `.env.local` if present without overriding existing env vars."""
-    for filename in (".env", ".env.local"):
-        candidate = _PROJECT_ROOT / filename
-        if candidate.is_file():
-            load_dotenv(candidate, override=False)
+    """Loads `.env` and `.env.local` from repo/backend root without overriding existing env vars."""
+    for base_dir in (_BACKEND_ROOT, _PROJECT_ROOT):
+        for filename in (".env", ".env.local"):
+            candidate = base_dir / filename
+            if candidate.is_file():
+                load_dotenv(candidate, override=False)
 
 
 def _parse_positive_int(raw: str | None, fallback: int) -> int:

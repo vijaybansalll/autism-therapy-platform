@@ -7,7 +7,10 @@ Self-contained Python ASGI backend powered by **Starlette**, **Uvicorn**, **HTTP
 ```text
 backend/
 ├── pyproject.toml           # Project dependencies, pytest & ruff configuration
-├── requirements.txt         # Standard pip requirements list
+├── requirements.txt         # Runtime pip dependencies for production & Vercel
+├── vercel.json              # Vercel rewrites routing all requests to /api/index.py
+├── api/
+│   └── index.py             # Vercel Python serverless ASGI entrypoint
 ├── app/
 │   ├── main.py              # Starlette ASGI entry point, CORS, and error handlers
 │   ├── config.py            # Environment loading (.env / .env.local) & runtime settings
@@ -26,8 +29,8 @@ backend/
 
 ```bash
 python -m venv backend/.venv
-# Windows PowerShell:
-backend\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+# Windows PowerShell (install runtime + dev tools):
+backend\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt pytest ruff
 # Run ASGI server:
 cd backend
 .venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
