@@ -20,10 +20,12 @@ import { PracticeConsentModal } from "@/components/features/therapy/PracticeCons
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/ui/tooltip";
+import { isImproperPracticeCheckpoint } from "@/shared/constants/ratings";
 import { VIDEO_PLAYBACK_SPEEDS } from "@/shared/constants/therapy";
 import type {
   Chapter,
   LivePracticeAnalysis,
+  PracticeCheckAlert,
   VideoRecord,
 } from "@/shared/types/domain";
 import { cn } from "@/shared/utils/cn";
@@ -32,6 +34,7 @@ import {
   buildLocalPracticeAnalysis,
   captureLivePracticeSample,
   extractVideoBreakpoints,
+  runInitialWebcamCheck,
   type FrameCaptureContext,
   type LiveFrameSample,
 } from "@/client/practice/live-analyzer";
@@ -45,6 +48,7 @@ interface VideoPlayerPanelProps {
   onSeek: (time: number) => void;
   onPracticeSessionComplete?: (analysis: LivePracticeAnalysis) => void;
   onPracticeAnalyzingChange?: (analyzing: boolean) => void;
+  onPracticeCheckAlert?: (alert: PracticeCheckAlert) => void;
 }
 
 export function VideoPlayerPanel({
@@ -56,6 +60,7 @@ export function VideoPlayerPanel({
   onSeek,
   onPracticeSessionComplete,
   onPracticeAnalyzingChange,
+  onPracticeCheckAlert,
 }: VideoPlayerPanelProps) {
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const webcamVideoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -65,6 +70,7 @@ export function VideoPlayerPanel({
 
   const liveSamplesRef = React.useRef<LiveFrameSample[]>([]);
   const capturedBreakpointIdsRef = React.useRef<Set<string>>(new Set());
+  const initialCheckDoneRef = React.useRef(false);
   const frameCtxRef = React.useRef<FrameCaptureContext>({
     prevWebcamPixels: null,
     prevVideoPixels: null,
@@ -135,6 +141,7 @@ export function VideoPlayerPanel({
     setConsentError(null);
     liveSamplesRef.current = [];
     capturedBreakpointIdsRef.current.clear();
+    initialCheckDoneRef.current = false;
     frameCtxRef.current = { prevWebcamPixels: null, prevVideoPixels: null };
     stopWebcam();
 
@@ -220,12 +227,31 @@ export function VideoPlayerPanel({
     };
 
     const primeTimer = window.setTimeout(tickSample, 120);
+    const readinessTimer = window.setTimeout(() => {
+      if (initialCheckDoneRef.current) return;
+      const camEl = webcamVideoRef.current;
+      if (!camEl) return;
+      const check = runInitialWebcamCheck(camEl);
+      if (check) {
+        initialCheckDoneRef.current = true;
+        onPracticeCheckAlert?.({
+          id: `check-${check.issueType}-${Date.now()}`,
+          issueType: check.issueType,
+          message: check.message,
+          followUps: [
+            `Explain "${video.title}" Step 1`,
+            "How do I fix camera framing?",
+          ],
+        });
+      }
+    }, 750);
     const interval = window.setInterval(tickSample, 550);
     return () => {
       window.clearTimeout(primeTimer);
+      window.clearTimeout(readinessTimer);
       window.clearInterval(interval);
     };
-  }, [isPlaying, webcamStream, video.chapters]);
+  }, [isPlaying, webcamStream, video.chapters, video.title, onPracticeCheckAlert]);
 
   const finalizePracticeSession = React.useCallback(async () => {
     const hadWebcam = Boolean(webcamStreamRef.current);
@@ -238,6 +264,7 @@ export function VideoPlayerPanel({
     );
     liveSamplesRef.current = [];
     capturedBreakpointIdsRef.current.clear();
+    initialCheckDoneRef.current = false;
     frameCtxRef.current = { prevWebcamPixels: null, prevVideoPixels: null };
 
     onPracticeAnalyzingChange?.(true);
@@ -260,7 +287,10 @@ export function VideoPlayerPanel({
       onPracticeAnalyzingChange?.(false);
     }
 
-    onPracticeSessionComplete?.(baseAnalysis);
+    onPracticeSessionComplete?.({
+      ...baseAnalysis,
+      mismatches: baseAnalysis.mismatches.filter(isImproperPracticeCheckpoint),
+    });
   }, [
     onPracticeAnalyzingChange,
     onPracticeSessionComplete,
@@ -284,13 +314,13 @@ export function VideoPlayerPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seekRequest]);
 
-  const playVideoElement = () => {
+  const playVideoElement = React.useCallback(() => {
     const el = videoRef.current;
     if (!el) return;
     el.play()
       .then(() => setIsPlaying(true))
       .catch(() => undefined);
-  };
+  }, []);
 
   const togglePlay = () => {
     const el = videoRef.current;
@@ -308,9 +338,32 @@ export function VideoPlayerPanel({
     }
   };
 
+  const continueWithoutWebcamAnalysis = React.useCallback(
+    (message: string) => {
+      stopWebcam();
+      liveSamplesRef.current = [];
+      capturedBreakpointIdsRef.current.clear();
+      initialCheckDoneRef.current = false;
+      frameCtxRef.current = { prevWebcamPixels: null, prevVideoPixels: null };
+      setConsentState("rejected");
+      setShowConsentModal(false);
+      setConsentError(null);
+      onPracticeCheckAlert?.({
+        id: `check-perm-${Date.now()}`,
+        issueType: "permission",
+        message,
+        followUps: [`Summarize "${video.title}" steps`, "Show all breakpoints"],
+      });
+      playVideoElement();
+    },
+    [onPracticeCheckAlert, playVideoElement, stopWebcam, video.title]
+  );
+
   const handleAcceptConsent = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setConsentError("Camera and microphone API unavailable in this browser.");
+      continueWithoutWebcamAnalysis(
+        "Camera and microphone are unavailable in this browser. Playing video without webcam and mic analysis."
+      );
       return;
     }
 
@@ -318,6 +371,7 @@ export function VideoPlayerPanel({
     setConsentError(null);
     try {
       let stream: MediaStream;
+      let micUnavailable = false;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
@@ -327,7 +381,16 @@ export function VideoPlayerPanel({
           },
           audio: true,
         });
-      } catch {
+      } catch (audioErr) {
+        const audioErrName = audioErr instanceof Error ? audioErr.name : "";
+        // If the user explicitly denied permission on the browser prompt, skip webcam fallback too
+        if (
+          audioErrName === "NotAllowedError" ||
+          audioErrName === "PermissionDeniedError"
+        ) {
+          throw audioErr;
+        }
+        micUnavailable = true;
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: "user",
@@ -337,20 +400,42 @@ export function VideoPlayerPanel({
         });
       }
 
+      // If camera permission is revoked mid-session, keep the therapy video running without webcam/mic analysis
+      stream.getVideoTracks().forEach((track) => {
+        track.addEventListener("ended", () => {
+          if (webcamStreamRef.current === stream) {
+            continueWithoutWebcamAnalysis(
+              "Webcam access ended. Therapy video continues playing without webcam and mic analysis."
+            );
+          }
+        });
+      });
+
       webcamStreamRef.current = stream;
       setWebcamStream(stream);
       liveSamplesRef.current = [];
       capturedBreakpointIdsRef.current.clear();
+      initialCheckDoneRef.current = false;
       frameCtxRef.current = { prevWebcamPixels: null, prevVideoPixels: null };
       setConsentState("accepted");
       setShowConsentModal(false);
+      if (micUnavailable || stream.getAudioTracks().length === 0) {
+        onPracticeCheckAlert?.({
+          id: `check-mic-${Date.now()}`,
+          issueType: "microphone",
+          message:
+            "Your camera is on, but the microphone is blocked or muted so voice won't be recorded.",
+        });
+      }
       playVideoElement();
     } catch (err) {
       const name = err instanceof Error ? err.name : "";
-      setConsentError(
-        name === "NotAllowedError" || name === "PermissionDeniedError"
-          ? "Camera/microphone permission was denied. Allow access in your browser or choose Decline to watch only."
-          : "Could not access camera. Check your device or choose Decline to watch only."
+      const isDenied =
+        name === "NotAllowedError" || name === "PermissionDeniedError";
+      continueWithoutWebcamAnalysis(
+        isDenied
+          ? "Camera and mic access was turned off, so the video is playing normally without live checking."
+          : "No camera was found, so the video is playing normally without live checking."
       );
     } finally {
       setRequestingMedia(false);
@@ -358,11 +443,9 @@ export function VideoPlayerPanel({
   };
 
   const handleRejectConsent = () => {
-    stopWebcam();
-    setConsentState("rejected");
-    setShowConsentModal(false);
-    setConsentError(null);
-    playVideoElement();
+    continueWithoutWebcamAnalysis(
+      "Camera and mic access was turned off, so the video is playing normally without live checking."
+    );
   };
 
   const toggleMute = () => {

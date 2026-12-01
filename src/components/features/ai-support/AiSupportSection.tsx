@@ -40,6 +40,7 @@ import { MAX_CHAT_IMAGES } from "@/shared/constants/therapy";
 import type {
   ChatMessage,
   LivePracticeAnalysis,
+  PracticeCheckAlert,
   SupportCitation,
   VideoRecord,
 } from "@/shared/types/domain";
@@ -53,6 +54,7 @@ interface AiSupportSectionProps {
   onSeek: (timestamp: number) => void;
   practiceAnalysis?: LivePracticeAnalysis | null;
   isAnalyzingPractice?: boolean;
+  practiceCheckAlert?: PracticeCheckAlert | null;
 }
 
 interface AttachedImage {
@@ -82,6 +84,7 @@ export function AiSupportSection({
   onSeek,
   practiceAnalysis,
   isAnalyzingPractice = false,
+  practiceCheckAlert = null,
 }: AiSupportSectionProps) {
   const [input, setInput] = React.useState("");
   const [attachedImages, setAttachedImages] = React.useState<AttachedImage[]>(
@@ -101,6 +104,7 @@ export function AiSupportSection({
   const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const lastSessionIdRef = React.useRef<string | null>(null);
+  const lastAlertIdRef = React.useRef<string | null>(null);
 
   const speakRef = React.useRef<(text: string) => void>(() => undefined);
   const setVoiceStatusRef = React.useRef<
@@ -254,7 +258,27 @@ export function AiSupportSection({
     setMessages([]);
     setHasInteracted(false);
     lastSessionIdRef.current = null;
+    lastAlertIdRef.current = null;
   }, [video.id]);
+
+  React.useEffect(() => {
+    if (!practiceCheckAlert) return;
+    if (lastAlertIdRef.current === practiceCheckAlert.id) return;
+    lastAlertIdRef.current = practiceCheckAlert.id;
+    setHasInteracted(true);
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `chk-${practiceCheckAlert.id}`,
+        role: "assistant",
+        inputMode: "text",
+        createdAt: new Date().toISOString(),
+        content: practiceCheckAlert.message,
+        followUps: practiceCheckAlert.followUps,
+      },
+    ]);
+  }, [practiceCheckAlert]);
 
   React.useEffect(() => {
     if (!practiceAnalysis) return;

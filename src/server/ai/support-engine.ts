@@ -87,16 +87,15 @@ export function buildDeterministicSupportReply(
       : [];
     return {
       reply: refChapter
-        ? `Received ${images.length} ${images.length === 1 ? "image" : "images"} alongside **Step ${refChapter.index}: ${refChapter.title}** (${formatTimestamp(refChapter.startTime)} – ${formatTimestamp(refChapter.endTime)}).\n\n${refChapter.summary}\n\nKey cues to compare:\n${refChapter.keyPoints.map((kp) => `• ${kp}`).join("\n")}`
-        : `Received ${images.length} ${images.length === 1 ? "image" : "images"} for "${video.title}". Ask a specific question about what you want checked.`,
+        ? `Received ${images.length} ${images.length === 1 ? "image" : "images"} for **Step ${refChapter.index}: ${refChapter.title}** (${formatTimestamp(refChapter.startTime)}–${formatTimestamp(refChapter.endTime)}). Focus on: ${refChapter.keyPoints[0] ?? refChapter.summary}`
+        : `Received ${images.length} ${images.length === 1 ? "image" : "images"} for "${video.title}". Ask what you want checked.`,
       voiceSummary: refChapter
-        ? `I received your image for Step ${refChapter.index}, ${refChapter.title}. ${refChapter.summary}`
-        : `I received your image for ${video.title}.`,
+        ? `Image received for Step ${refChapter.index}, ${refChapter.title}. ${refChapter.keyPoints[0] ?? refChapter.summary}`
+        : `Image received for ${video.title}.`,
       citations,
       followUps: [
-        "Explain the current step",
-        "Summarize all steps",
-        "What should I look for here?",
+        "Explain current step",
+        "Summarize steps",
       ],
     };
   }
@@ -119,15 +118,14 @@ export function buildDeterministicSupportReply(
           chapterId: ch.id,
         })),
       ];
-      const reply = `At ${formatTimestamp(mentionedTime)}, you are inside **Step ${ch.index}: ${ch.title}** (${formatTimestamp(ch.startTime)} – ${formatTimestamp(ch.endTime)}).\n\n${ch.summary}\n\nKey points in this section:\n${ch.keyPoints.map((kp) => `• ${kp}`).join("\n")}`;
+      const reply = `At ${formatTimestamp(mentionedTime)}: **Step ${ch.index}: ${ch.title}** (${formatTimestamp(ch.startTime)}–${formatTimestamp(ch.endTime)}). ${ch.keyPoints[0] ?? ch.summary}`;
       return {
         reply,
-        voiceSummary: `At ${formatTimestamp(mentionedTime)}, the video is in Step ${ch.index}, ${ch.title}. ${ch.summary}`,
+        voiceSummary: `At ${formatTimestamp(mentionedTime)}, Step ${ch.index}, ${ch.title}. ${ch.keyPoints[0] ?? ch.summary}`,
         citations,
         followUps: [
-          `What are the breakpoints in Step ${ch.index}?`,
-          "Summarize the next step",
-          "Give me a quick overview of the whole video",
+          `Breakpoints in Step ${ch.index}`,
+          "Summarize all steps",
         ],
       };
     }
@@ -142,16 +140,16 @@ export function buildDeterministicSupportReply(
         label: bp.label,
         chapterId: ch.id,
       }));
-      const reply = `**Step ${ch.index}: ${ch.title}** (${formatTimestamp(ch.startTime)} – ${formatTimestamp(ch.endTime)})\n\n${ch.summary}\n\n**Key Takeaways:**\n${ch.keyPoints.map((kp) => `• ${kp}`).join("\n")}\n\n**Breakpoints:**\n${ch.breakpoints.map((bp) => `• [${formatTimestamp(bp.timestamp)}] ${bp.label} — ${bp.note}`).join("\n")}`;
+      const reply = `**Step ${ch.index}: ${ch.title}** (${formatTimestamp(ch.startTime)}–${formatTimestamp(ch.endTime)}): ${ch.summary}\n${ch.keyPoints.slice(0, 2).map((kp) => `• ${kp}`).join("\n")}`;
       return {
         reply,
-        voiceSummary: `Step ${ch.index} is ${ch.title}, from ${formatTimestamp(ch.startTime)} to ${formatTimestamp(ch.endTime)}. ${ch.summary}`,
+        voiceSummary: `Step ${ch.index}: ${ch.title}. ${ch.summary}`,
         citations,
         followUps: [
           stepNum < chapters.length
             ? `Explain Step ${stepNum + 1}`
-            : "Summarize all main chapters",
-          "What should I pay close attention to here?",
+            : "Summarize all steps",
+          `Breakpoints in Step ${ch.index}`,
         ],
       };
     }
@@ -166,18 +164,14 @@ export function buildDeterministicSupportReply(
     const listText = chapters
       .map(
         (c) =>
-          `• **Step ${c.index}** [${formatTimestamp(c.startTime)} – ${formatTimestamp(c.endTime)}]: ${c.title} (${c.breakpoints.length} breakpoints)`
+          `• **Step ${c.index}** (${formatTimestamp(c.startTime)}): ${c.title}`
       )
       .join("\n");
     return {
-      reply: `Here are the **${video.analysis.totalBreakpoints} auto-generated breakpoints** across **${chapters.length} main chapters** in "${video.title}":\n\n${listText}\n\nClick any timestamp chip below to jump straight to that moment in the video.`,
-      voiceSummary: `This video has ${chapters.length} main chapters and ${video.analysis.totalBreakpoints} breakpoints. ${chapters.map((c) => `Step ${c.index}, ${c.title}, starts at ${formatTimestamp(c.startTime)}.`).join(" ")}`,
+      reply: `**${video.analysis.totalBreakpoints} Breakpoints:**\n${listText}`,
+      voiceSummary: `${chapters.length} steps and ${video.analysis.totalBreakpoints} breakpoints.`,
       citations: allCitations,
-      followUps: [
-        "Explain Step 1 in detail",
-        "What happens at the current playback position?",
-        "Summarize the key takeaways",
-      ],
+      followUps: ["Explain Step 1", "Current step"],
     };
   }
 
@@ -194,17 +188,13 @@ export function buildDeterministicSupportReply(
       chapterId: c.id,
     }));
     const stepDigest = chapters
-      .map((c) => `**${c.index}. ${c.title}** (${formatTimestamp(c.startTime)}): ${c.summary}`)
-      .join("\n\n");
+      .map((c) => `• **${c.index}. ${c.title}** (${formatTimestamp(c.startTime)})`)
+      .join("\n");
     return {
-      reply: `**Video Overview — ${video.title}**\n${video.analysis.overview}\n\n**Detected Topics:** ${video.analysis.detectedTopics.join(", ")}\n\n${stepDigest}`,
-      voiceSummary: `${video.title} runs for ${formatTimestamp(video.duration)} and is organized into ${chapters.length} steps. ${video.analysis.overview}`,
+      reply: `**${video.title}** (${formatTimestamp(video.duration)}):\n${video.analysis.overview}\n${stepDigest}`,
+      voiceSummary: `${video.title}, ${chapters.length} steps. ${video.analysis.overview}`,
       citations,
-      followUps: [
-        "List all breakpoints",
-        "Explain the current step I am watching",
-        "Give me 3 action items from this video",
-      ],
+      followUps: ["List breakpoints", "Explain current step"],
     };
   }
 
@@ -229,17 +219,68 @@ export function buildDeterministicSupportReply(
         })),
       ];
       return {
-        reply: `Right now (${formatTimestamp(currentTime)}), you are watching **Step ${activeChapter.index}: ${activeChapter.title}**.\n\n${activeChapter.summary}\n\n**Focus cues for this step:**\n${activeChapter.keyPoints.map((kp) => `• ${kp}`).join("\n")}`,
-        voiceSummary: `At ${formatTimestamp(currentTime)}, you are in Step ${activeChapter.index}, ${activeChapter.title}. ${activeChapter.keyPoints[0] ?? activeChapter.summary}`,
+        reply: `At ${formatTimestamp(currentTime)} (**Step ${activeChapter.index}: ${activeChapter.title}**): ${activeChapter.keyPoints[0] ?? activeChapter.summary}`,
+        voiceSummary: `At ${formatTimestamp(currentTime)}, Step ${activeChapter.index}: ${activeChapter.keyPoints[0] ?? activeChapter.summary}`,
         citations,
         followUps: [
           activeChapter.index < chapters.length
-            ? `What comes next in Step ${activeChapter.index + 1}?`
-            : "Summarize the whole video",
-          "List all video breakpoints",
+            ? `Explain Step ${activeChapter.index + 1}`
+            : "Summarize all steps",
+          "List breakpoints",
         ],
       };
     }
+  }
+
+  if (
+    q.includes("lighting") ||
+    q.includes("light") ||
+    q.includes("dark") ||
+    q.includes("bright")
+  ) {
+    return {
+      reply:
+        "Face a steady front light source and avoid bright windows behind you so facial cues and therapy materials stay clear.",
+      voiceSummary:
+        "Face a front light source and avoid backlight so faces and therapy objects stay clearly visible.",
+      citations: [],
+      followUps: [`Summarize "${video.title}" steps`, "How do I position the camera?"],
+    };
+  }
+
+  if (
+    q.includes("angle") ||
+    q.includes("position") ||
+    q.includes("frame") ||
+    q.includes("framing") ||
+    q.includes("center")
+  ) {
+    return {
+      reply:
+        "Place the webcam at eye level centered on the learner and therapy table so both face and hands remain inside the frame.",
+      voiceSummary:
+        "Place the webcam at eye level centered on the learner and workspace.",
+      citations: [],
+      followUps: [`Summarize "${video.title}" steps`, "How do I improve lighting?"],
+    };
+  }
+
+  if (
+    q.includes("permission") ||
+    q.includes("denied") ||
+    q.includes("rejected") ||
+    q.includes("camera access") ||
+    q.includes("mic access") ||
+    q.includes("microphone")
+  ) {
+    return {
+      reply:
+        "Click the camera icon in your browser address bar, allow Camera and Microphone permissions, then press Play to start live checks.",
+      voiceSummary:
+        "Allow camera and microphone permissions in your browser address bar and press Play.",
+      citations: [],
+      followUps: [`Summarize "${video.title}" steps`, "Show all breakpoints"],
+    };
   }
 
   if (
@@ -263,28 +304,19 @@ export function buildDeterministicSupportReply(
             chapterId: ch?.id ?? chapters[0]?.id ?? "ch-1",
           };
         });
-      const cpLines = ps.checkpoints
-        .slice(0, 4)
-        .map(
-          (cp) =>
-            `• ${formatTimestamp(cp.timestamp)} (${cp.breakpointLabel ?? `Step ${cp.chapterIndex}`}): ${cp.alignmentScore}% match — ${cp.issue}`
-        )
-        .join("\n");
-      const impLines = (ps.improvementPoints ?? [])
-        .map((pt) => `• ${pt}`)
-        .join("\n");
+      const impLine = (ps.improvementPoints ?? [])[0];
 
       return {
-        reply: `**Webcam Practice Summary (${ps.overallScore}% Overall Match)**\n${ps.summary}${cpLines ? `\n\n**Breakpoints:**\n${cpLines}` : ""}${impLines ? `\n\n**Improvement Points:**\n${impLines}` : ""}`,
-        voiceSummary: `Your webcam practice scored ${ps.overallScore} percent overall. ${ps.summary}`,
+        reply: `**Overall Practice Match: ${ps.overallScore}%** — ${ps.summary}${impLine ? `\nTip: ${impLine}` : ""}`,
+        voiceSummary: `Overall practice match is ${ps.overallScore} percent. ${ps.summary}`,
         citations: psCitations,
         followUps:
           ps.checkpoints.length > 0
             ? [
-                `Explain Step ${ps.checkpoints[0].chapterIndex} in "${video.title}"`,
+                `Explain Step ${ps.checkpoints[0].chapterIndex}`,
                 "Show all video breakpoints",
               ]
-            : ["Summarize this video's steps", "Show all video breakpoints"],
+            : ["Summarize steps", "Show all breakpoints"],
       };
     }
   }
@@ -513,7 +545,7 @@ export async function generateAiSupportReply(
       citedChapterIndices?: number[];
     }>({
       systemInstruction:
-        "You are an AI Support assistant STRICTLY grounded ONLY in the active therapy video (its overview, chapters, breakpoints, timed captions, and RAG chunks) and the user's webcam practiceSession (if present). NEVER give general answers, general autism advice, outside facts, or information not directly evidenced in this video or practiceSession. If a question asks about anything outside this specific therapy video or webcam practice session, briefly decline and tell the user you only answer questions grounded in this video and their webcam practice session. Cite exact step indices in citedChapterIndices when referencing the video, and return 2-3 followUps about this video's steps/breakpoints or webcam practice.",
+        "Use simple, warm, everyday words any parent can easily understand—never use technical jargon (like telemetry, RAG, vectors, alignment, or clinical labels). Keep every reply SHORT and direct (1–2 crisp sentences, max ~45 words). No greetings or filler. Answer STRICTLY ONLY from this active therapy video and webcam practiceSession. Refuse off-topic general questions in 1 simple sentence. Cite step numbers in citedChapterIndices and give 2 short followUps.",
       input: geminiInput,
       temperature: 0.15,
       schema: {
@@ -603,7 +635,7 @@ export async function generateAiSupportReply(
       {
         role: "system",
         content:
-          "You are strictly limited to answering ONLY from the provided therapy video data (chapters, breakpoints, captions, RAG chunks) and webcam practiceSession. NEVER give general answers or outside knowledge. If asked anything unrelated to this video or webcam practice session, briefly refuse and ask the user to inquire about this lesson or their practice results. Respond in JSON: { reply: string, voiceSummary: string, followUps: string[] }.",
+          "Use simple, everyday words any parent can understand—no technical jargon. Keep every answer SHORT and direct (1–2 sentences, max ~45 words, no filler). Answer STRICTLY ONLY from this therapy video and webcam practiceSession. Refuse off-topic general questions in 1 simple sentence. Return JSON: { reply: string, voiceSummary: string, followUps: string[] }.",
       },
       ...input.history.slice(-6).map((h) => ({
         role: h.role,

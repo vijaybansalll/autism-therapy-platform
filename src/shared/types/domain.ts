@@ -181,6 +181,13 @@ export interface LivePracticeAnalysis {
   mismatches: PracticeMismatchItem[];
 }
 
+export interface PracticeCheckAlert {
+  id: string;
+  issueType: "permission" | "lighting" | "angle" | "microphone";
+  message: string;
+  followUps?: string[];
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";

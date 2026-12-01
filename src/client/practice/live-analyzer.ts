@@ -494,11 +494,11 @@ export function buildLocalPracticeAnalysis(
     )
   ).slice(0, 4);
 
-  const attentionCount = mismatches.filter((m) => m.alignmentScore < 72).length;
+  const attentionCount = mismatches.filter((m) => m.alignmentScore < 75).length;
   const summary =
     attentionCount > 0
-      ? `Completed "${video.title}" with ${avgScore}% overall comparison score across ${mismatches.length} breakpoint snapshot${mismatches.length === 1 ? "" : "s"}. ${attentionCount} breakpoint${attentionCount === 1 ? "" : "s"} can be improved — review side-by-side snapshots and improvement points below.`
-      : `Great session on "${video.title}"! Achieved ${avgScore}% overall comparison score across ${mismatches.length} breakpoint snapshot${mismatches.length === 1 ? "" : "s"}. Review each breakpoint comparison and reinforcement tip below.`;
+      ? `You finished with a ${avgScore}% match. A few moments can be closer—see the simple tips below.`
+      : `Great job! You matched the video closely (${avgScore}% match).`;
 
   return {
     sessionId,
@@ -512,4 +512,146 @@ export function buildLocalPracticeAnalysis(
     improvementPoints: overallImprovementPoints,
     mismatches,
   };
+}
+
+/**
+ * Inspects an initial webcam frame for covered lens, dim/harsh lighting, or
+ * off-center camera angle. Returns null when readiness looks good.
+ */
+export function inspectInitialWebcamFrame(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number
+): { issueType: "lighting" | "angle"; message: string } | null {
+  if (pixels.length === 0 || width < 8 || height < 8) return null;
+
+  let totalSum = 0;
+  let totalSq = 0;
+  let totalN = 0;
+  let centerSum = 0;
+  let centerSq = 0;
+  let centerN = 0;
+  let outerSum = 0;
+  let outerSq = 0;
+  let outerN = 0;
+  let leftSum = 0;
+  let leftSq = 0;
+  let leftN = 0;
+  let rightSum = 0;
+  let rightSq = 0;
+  let rightN = 0;
+
+  for (let y = 0; y < height; y += 2) {
+    const inMidY = y >= height * 0.14 && y <= height * 0.86;
+    for (let x = 0; x < width; x += 2) {
+      const idx = (y * width + x) * 4;
+      const luma =
+        (0.299 * pixels[idx] + 0.587 * pixels[idx + 1] + 0.114 * pixels[idx + 2]) /
+        255;
+
+      totalSum += luma;
+      totalSq += luma * luma;
+      totalN += 1;
+
+      const inMidX = x >= width * 0.22 && x <= width * 0.78;
+      if (inMidX && inMidY) {
+        centerSum += luma;
+        centerSq += luma * luma;
+        centerN += 1;
+      } else {
+        outerSum += luma;
+        outerSq += luma * luma;
+        outerN += 1;
+      }
+
+      if (x < width * 0.35) {
+        leftSum += luma;
+        leftSq += luma * luma;
+        leftN += 1;
+      } else if (x > width * 0.65) {
+        rightSum += luma;
+        rightSq += luma * luma;
+        rightN += 1;
+      }
+    }
+  }
+
+  const stdDev = (sum: number, sq: number, n: number) => {
+    if (n <= 0) return 0;
+    const mean = sum / n;
+    return Math.sqrt(Math.max(0, sq / n - mean * mean));
+  };
+
+  const brightness = totalSum / Math.max(1, totalN);
+  const overallVar = stdDev(totalSum, totalSq, totalN);
+
+  if (brightness < 0.06 || overallVar < 0.035) {
+    return {
+      issueType: "lighting",
+      message:
+        "We can't see anything on your camera. Please uncover the lens and face the practice area.",
+    };
+  }
+
+  if (brightness < 0.19) {
+    return {
+      issueType: "lighting",
+      message:
+        "Your room looks too dark. Please turn on a light in front of you so we can see clearly.",
+    };
+  }
+
+  if (brightness > 0.86) {
+    return {
+      issueType: "lighting",
+      message:
+        "Your camera view is too bright. Try moving away from bright window or lamp glare.",
+    };
+  }
+
+  const centerVar = stdDev(centerSum, centerSq, centerN);
+  const outerVar = stdDev(outerSum, outerSq, outerN);
+  const leftVar = stdDev(leftSum, leftSq, leftN);
+  const rightVar = stdDev(rightSum, rightSq, rightN);
+
+  const offCenterRatio =
+    outerVar > 0.06 && centerVar < outerVar * 0.55;
+  const skewedHorizontal =
+    Math.max(leftVar, rightVar) > 0.08 &&
+    Math.abs(leftVar - rightVar) > Math.max(leftVar, rightVar) * 0.65 &&
+    centerVar < Math.max(leftVar, rightVar) * 0.6;
+
+  if (offCenterRatio || skewedHorizontal) {
+    return {
+      issueType: "angle",
+      message:
+        "You look off to one side. Please place the camera at eye level centered on you and your table.",
+    };
+  }
+
+  return null;
+}
+
+export function runInitialWebcamCheck(
+  webcamVideo: HTMLVideoElement
+): { issueType: "lighting" | "angle"; message: string } | null {
+  if (typeof document === "undefined") return null;
+  if (webcamVideo.readyState < 2 || webcamVideo.videoWidth === 0) return null;
+
+  const w = 96;
+  const h = 54;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+
+  ctx.save();
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(webcamVideo, 0, 0, w, h);
+  ctx.restore();
+
+  const pixels = ctx.getImageData(0, 0, w, h).data;
+  return inspectInitialWebcamFrame(pixels, w, h);
 }

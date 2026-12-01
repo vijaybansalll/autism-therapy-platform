@@ -56,3 +56,14 @@ export function getRatingBarClasses(rating: RatingTier): string {
 export function formatRatingLabel(rating: RatingTier): string {
   return rating.charAt(0).toUpperCase() + rating.slice(1);
 }
+
+/**
+ * Returns true only when a practiced breakpoint was performed incorrectly or
+ * improperly (low comparison score or missing required therapy elements).
+ */
+export function isImproperPracticeCheckpoint(item: {
+  alignmentScore: number;
+  missingElements?: string[];
+}): boolean {
+  return item.alignmentScore < 75 || (item.missingElements?.length ?? 0) > 0;
+}

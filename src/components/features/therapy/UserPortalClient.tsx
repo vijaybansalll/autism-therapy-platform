@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import type {
   LivePracticeAnalysis,
+  PracticeCheckAlert,
   PracticeSubmission,
   VideoRecord,
 } from "@/shared/types/domain";
@@ -99,6 +100,8 @@ export function UserPortalClient({
   } | null>(null);
   const [livePracticeAnalysis, setLivePracticeAnalysis] =
     React.useState<LivePracticeAnalysis | null>(null);
+  const [practiceCheckAlert, setPracticeCheckAlert] =
+    React.useState<PracticeCheckAlert | null>(null);
   const [isAnalyzingPractice, setIsAnalyzingPractice] = React.useState(false);
 
   const applyVideoSelection = React.useCallback(
@@ -109,6 +112,7 @@ export function UserPortalClient({
       setCurrentTime(0);
       setSeekRequest(null);
       setLivePracticeAnalysis(null);
+      setPracticeCheckAlert(null);
     },
     [videos]
   );
@@ -241,6 +245,7 @@ export function UserPortalClient({
                 onSeek={handleSeek}
                 onPracticeSessionComplete={setLivePracticeAnalysis}
                 onPracticeAnalyzingChange={setIsAnalyzingPractice}
+                onPracticeCheckAlert={setPracticeCheckAlert}
               />
             </motion.div>
 
@@ -267,6 +272,7 @@ export function UserPortalClient({
                 onSeek={handleSeek}
                 practiceAnalysis={livePracticeAnalysis}
                 isAnalyzingPractice={isAnalyzingPractice}
+                practiceCheckAlert={practiceCheckAlert}
               />
             </div>
           </div>

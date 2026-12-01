@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { scoreToRatingTier } from "@/shared/constants/ratings";
+import {
+  isImproperPracticeCheckpoint,
+  scoreToRatingTier,
+} from "@/shared/constants/ratings";
 import type { LivePracticeAnalysis } from "@/shared/types/domain";
 import { formatTimestamp } from "@/shared/utils/format";
 import { practiceSessionSchema } from "@/shared/validation/schemas";
@@ -143,7 +146,7 @@ For each numbered checkpoint, inspect BOTH the WEBCAM snapshot and ACTUAL THERAP
 
       aiData = await requestGeminiJson<PracticeReviewResponse>({
         systemInstruction:
-          "You are an encouraging autism therapy coach performing Multimodal Vision + RAG comparison between a live webcam practice video and an actual therapy video. Compare real visible objects, elements, workspace setup, posture, gaze, and hand gestures honestly to produce visualMatchPercentage (0-100), objective webcamVisualSummary/videoVisualSummary descriptions, matchedElements, missingElements, and 2-3 actionable Improvement Points.",
+          "You are a friendly therapy helper comparing a user's camera practice frames against the therapy video. Write summary and overallImprovementPoints (2-3 tips) in simple, everyday words anyone can understand—never use technical terms like telemetry, RAG, vectors, embeddings, or alignment. Keep summary to 1-2 short clear sentences covering the whole practice session. Also score visualMatchPercentage (0-100) honestly per item based on shared objects, posture, and actions.",
         input: geminiParts,
         temperature: 0.25,
         schema: {
@@ -329,23 +332,33 @@ For each numbered checkpoint, inspect BOTH the WEBCAM snapshot and ACTUAL THERAP
           )
         : baseAnalysis.overallScore;
 
+    // Only keep screenshots in chat for steps performed incorrectly or improperly
+    const improperMismatches = enrichedMismatches.filter(
+      isImproperPracticeCheckpoint
+    );
+
     const overallImprovementPoints =
       Array.isArray(aiData.overallImprovementPoints) &&
       aiData.overallImprovementPoints.length > 0
         ? aiData.overallImprovementPoints
             .map((p) => p.trim())
             .filter(Boolean)
-            .slice(0, 5)
+            .slice(0, 4)
         : baseAnalysis.improvementPoints;
+
+    const conciseSummary =
+      improperMismatches.length === 0
+        ? `Great job! Your practice matched the video well (${overallScore}% match).`
+        : aiData.summary?.trim() || baseAnalysis.summary;
 
     return NextResponse.json({
       analysis: {
         ...baseAnalysis,
         overallScore,
         overallRating: scoreToRatingTier(overallScore),
-        summary: aiData.summary?.trim() || baseAnalysis.summary,
+        summary: conciseSummary,
         improvementPoints: overallImprovementPoints,
-        mismatches: enrichedMismatches,
+        mismatches: improperMismatches,
       },
     });
   } catch (error) {
