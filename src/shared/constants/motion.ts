@@ -7,20 +7,6 @@ export const SPRING_SNAPPY: Transition = {
   mass: 0.85,
 };
 
-export const SPRING_GENTLE: Transition = {
-  type: "spring",
-  stiffness: 320,
-  damping: 28,
-  mass: 0.9,
-};
-
-export const SPRING_SOFT: Transition = {
-  type: "spring",
-  stiffness: 240,
-  damping: 26,
-  mass: 1,
-};
-
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 
 export const TRANSITION_FAST: Transition = {
@@ -28,7 +14,7 @@ export const TRANSITION_FAST: Transition = {
   ease: EASE_OUT_EXPO,
 };
 
-export const TRANSITION_BASE: Transition = {
+const TRANSITION_BASE: Transition = {
   duration: 0.24,
   ease: EASE_OUT_EXPO,
 };

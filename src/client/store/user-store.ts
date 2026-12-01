@@ -62,7 +62,7 @@ const DOCUMENTS_KEY = "kindstep-user-documents";
 const AUTH_KEY = "kindstep-user-logged-in";
 const STORE_EVENT = "kindstep-user-store-updated";
 
-export const DEFAULT_PROFILE: UserProfile = {
+const DEFAULT_PROFILE: UserProfile = {
   name: "Maya Patel",
   email: "maya.patel@example.com",
   avatarDataUrl: null,
@@ -82,7 +82,7 @@ function isPlanId(value: unknown): value is PlanId {
   );
 }
 
-export function readUserStore(): UserStoreState {
+function readUserStore(): UserStoreState {
   if (typeof window === "undefined") {
     return {
       profile: DEFAULT_PROFILE,

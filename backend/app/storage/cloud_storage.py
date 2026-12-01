@@ -289,21 +289,23 @@ async def download_cloud_object(
             return None
 
         signed_url = _normalize_storage_url(base_url, raw_signed)
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            async with client.stream("GET", signed_url) as res:
-                if res.status_code >= 400:
+        async with (
+            httpx.AsyncClient(timeout=90.0) as client,
+            client.stream("GET", signed_url) as res,
+        ):
+            if res.status_code >= 400:
+                return None
+            raw_len = res.headers.get("content-length")
+            if raw_len and raw_len.isdigit() and int(raw_len) > max_bytes:
+                return None
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in res.aiter_bytes():
+                total += len(chunk)
+                if total > max_bytes:
                     return None
-                raw_len = res.headers.get("content-length")
-                if raw_len and raw_len.isdigit() and int(raw_len) > max_bytes:
-                    return None
-                chunks: list[bytes] = []
-                total = 0
-                async for chunk in res.aiter_bytes():
-                    total += len(chunk)
-                    if total > max_bytes:
-                        return None
-                    chunks.append(chunk)
-                return b"".join(chunks) if chunks else None
+                chunks.append(chunk)
+            return b"".join(chunks) if chunks else None
     except Exception as exc:
         logger.warning("Failed to download cloud object (%s/%s): %s", bucket, object_path, exc)
         return None

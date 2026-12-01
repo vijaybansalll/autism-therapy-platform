@@ -84,3 +84,9 @@ export function titleFromFileName(fileName: string): string {
 export function stripMarkdownBold(text: string): string {
   return text.replace(/\*\*/g, "");
 }
+
+const SAFE_RESOURCE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
+
+export function isSafeResourceId(value: string): boolean {
+  return SAFE_RESOURCE_ID_RE.test(value);
+}

@@ -1,12 +1,5 @@
 import type { RatingTier } from "@/shared/types/domain";
 
-export const RATING_TIERS: readonly RatingTier[] = [
-  "poor",
-  "average",
-  "good",
-  "excellent",
-] as const;
-
 export function scoreToRatingTier(score: number): RatingTier {
   if (score >= 85) return "excellent";
   if (score >= 68) return "good";
@@ -24,32 +17,6 @@ export function getRatingBadgeClasses(rating: RatingTier): string {
       return "border-amber-300 bg-amber-50 text-amber-800";
     case "poor":
       return "border-rose-300 bg-rose-50 text-rose-800";
-  }
-}
-
-export function getRatingEmoji(rating: RatingTier): string {
-  switch (rating) {
-    case "excellent":
-      return "🌟";
-    case "good":
-      return "🙂";
-    case "average":
-      return "😐";
-    case "poor":
-      return "😟";
-  }
-}
-
-export function getRatingBarClasses(rating: RatingTier): string {
-  switch (rating) {
-    case "excellent":
-      return "bg-emerald-500";
-    case "good":
-      return "bg-indigo-600";
-    case "average":
-      return "bg-amber-500";
-    case "poor":
-      return "bg-rose-500";
   }
 }
 

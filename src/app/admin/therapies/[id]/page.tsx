@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { AdminTherapyWorkspace } from "@/components/features/admin/AdminTherapyWorkspace";
-import { safeIdSchema } from "@/shared/validation/schemas";
+import { isSafeResourceId } from "@/shared/utils/format";
 import {
   fetchVideoByIdFromBackend,
   fetchVideosFromBackend,
@@ -12,11 +12,10 @@ export default async function AdminEditTherapyPage(props: {
   params: Promise<{ id: string }>;
 }) {
   const { id: rawId } = await props.params;
-  const parsed = safeIdSchema.safeParse(rawId);
-  if (!parsed.success) notFound();
+  if (!isSafeResourceId(rawId)) notFound();
 
   const [video, allVideos] = await Promise.all([
-    fetchVideoByIdFromBackend(parsed.data),
+    fetchVideoByIdFromBackend(rawId),
     fetchVideosFromBackend({ ui: true }),
   ]);
   if (!video) notFound();

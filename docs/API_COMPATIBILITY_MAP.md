@@ -16,7 +16,7 @@ All endpoints preserve the existing `/api/...` paths, HTTP methods, status codes
 
 | Method | Path | Request Shape | Response Shape & Status | Side Effects & Error Semantics |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/health` | — | `200` (ok) / `503` (degraded): `{ status, timestamp, storageReady, supabaseConfigured, supabaseReady, supabaseError?, geminiConfigured, ragEnabled, ragIndexedChunks, ragIndexedVideos, aiConfigured }` | Ensures local `STORAGE_DIR` exists; probes Supabase `subscription_plans` and local RAG stats. |
+| `GET` | `/` & `/api/health` | — | `200` (ok) / `503` (degraded): `{ status, timestamp, storageReady, supabaseConfigured, supabaseReady, supabaseError?, geminiConfigured, ragEnabled, ragIndexedChunks, ragIndexedVideos, aiConfigured }` | Ensures local `STORAGE_DIR` (or Vercel `/tmp`) exists; probes Supabase `subscription_plans` and local RAG stats. |
 | `GET` | `/api/videos` | Query: `published=true`, `ui=true` (optional lightweight SSR mode) | `200`: `{ videos: VideoRecord[] }` | Auto-promotes due `scheduledPublishAt` videos to `published=true` and clears `scheduledPublishAt`. |
 | `POST` | `/api/videos/upload-url` | JSON: `{ fileName, contentType?, fileSize }` | `200`: `{ cloudUpload: false }` or `{ cloudUpload: true, id, storedFileName, signedUrl, token }` | Rejects non-video formats (`400`), oversized files (`413`). Creates signed Supabase upload URL when configured. |
 | `POST` | `/api/videos` | JSON (`cloudVideoMetadataSchema`) **or** `multipart/form-data` (`file`, `title`, `description`, `category`, `subscriptionType`, `targetAge`, `therapyGoal`, `duration`, `width`, `height`, `published`, `posterDataUrl`, `sceneSamples`) | `201`: `{ video: VideoRecord }` | Saves video & poster, runs multimodal/deterministic analysis, persists record, indexes RAG chunks. Rolls back stored media on error. `400`/`413`/`500`. |
@@ -38,7 +38,7 @@ All endpoints preserve the existing `/api/...` paths, HTTP methods, status codes
 | `DELETE` | `/api/admin/users/{id}` | Path: `id` | `200`: `{ ok: true }` | Removes user record (`400`/`404`). |
 | `POST` | `/api/ai/support` | JSON: `SupportRequest` (`videoId`, `message` or `images`, `currentTime`, `history`, `practiceSession?`) | `200`: `{ reply, voiceSummary, citations, followUps }` | Strict single-video RAG + Gemini -> OpenAI -> deterministic fallback. |
 | `POST` | `/api/ai/transcribe` | `multipart/form-data`: `audio` (`1 B .. 25 MB`) | `200`: `{ transcript, transcribed, reason? }` | Tries Gemini transcription, falls back to OpenAI Whisper. Returns `400` (missing), `413` (too large). |
-| `POST` | `/api/ai/practice-session` | JSON: `PracticeSessionRequest` | `200`: `{ analysis: LivePracticeAnalysis }` | Multimodal comparison + RAG similarity weighting (`0.5 * visual + 0.3 * rag + 0.2 * movement`), filters improper checkpoints (`score < 75` or missing elements). |
+| `POST` | `/api/ai/practice-session` | JSON: `PracticeSessionRequest` | `200`: `{ analysis: LivePracticeAnalysis }` | Multimodal comparison + RAG similarity weighting (`0.5 * visual + 0.3 * rag + 0.2 * movement`); enforces `0%` match when webcam activity is unrelated (`isSameActivity = false`), and filters improper checkpoints (`score < 75` or missing elements) with proof snapshots. |
 
 ---
 

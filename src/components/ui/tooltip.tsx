@@ -42,9 +42,6 @@ function ActionTooltip({ label, children, side = "top" }: ActionTooltipProps) {
 }
 
 export {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
   TooltipProvider,
   ActionTooltip,
 };

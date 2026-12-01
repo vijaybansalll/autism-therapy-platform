@@ -1,30 +1,5 @@
-import { Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
-
-export function Spinner({
-  label,
-  className,
-  size = "md",
-}: {
-  label?: string;
-  className?: string;
-  size?: "sm" | "md" | "lg";
-}) {
-  const iconSize =
-    size === "sm" ? "h-3.5 w-3.5" : size === "lg" ? "h-6 w-6" : "h-4 w-4";
-
-  return (
-    <span
-      role="status"
-      aria-live="polite"
-      className={cn("inline-flex items-center gap-2 text-slate-600", className)}
-    >
-      <Loader2 className={cn("animate-spin text-indigo-600", iconSize)} />
-      {label && <span className="text-xs font-medium">{label}</span>}
-    </span>
-  );
-}
 
 export function TableSkeletonRows({
   rows = 4,
