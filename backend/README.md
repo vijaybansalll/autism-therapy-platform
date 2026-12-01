@@ -48,3 +48,18 @@ cd backend && .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 80
 backend\.venv\Scripts\python.exe -m ruff check backend
 backend\.venv\Scripts\python.exe -m pytest backend -v
 ```
+
+## Vercel Deployment (`backend` Root Directory)
+
+- **Root Directory**: `backend`
+- **Build Command**: leave empty (`None`)
+- **Output Directory**: leave empty (`N/A`)
+- **Install Command**: leave default (`pip install -r requirements.txt`)
+- **Required Environment Variables**:
+  - `GOOGLE_API_KEY`
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  - `SUPABASE_SERVICE_ROLE_KEY`
+  - `CORS_ORIGINS` (your deployed Next.js URL, e.g. `https://your-app.vercel.app`)
+  - Optional: `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_TIMEOUT_MS`, `OPENAI_API_KEY`, `MAX_UPLOAD_MB`
+- Set `PYTHON_BACKEND_URL` on your **frontend** Vercel project to the deployed backend URL.

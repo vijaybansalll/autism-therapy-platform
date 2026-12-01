@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -65,11 +66,12 @@ class Settings:
 def get_settings() -> Settings:
     """Reads runtime configuration dynamically from environment variables."""
     storage_override = _clean_env("STORAGE_DIR")
-    storage_dir = (
-        Path(storage_override).resolve()
-        if storage_override
-        else (_PROJECT_ROOT / "storage").resolve()
-    )
+    if storage_override:
+        storage_dir = Path(storage_override).resolve()
+    elif os.environ.get("VERCEL"):
+        storage_dir = (Path(tempfile.gettempdir()) / "autism-therapy-storage").resolve()
+    else:
+        storage_dir = (_PROJECT_ROOT / "storage").resolve()
 
     max_upload_mb = _parse_positive_int(os.environ.get("MAX_UPLOAD_MB"), DEFAULT_MAX_UPLOAD_MB)
 
