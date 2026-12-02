@@ -364,7 +364,7 @@ async def score_rag_visual_similarity(
     relevant_chunks = [
         c
         for c in video_chunks
-        if c.get("sourceType") in ("overview", "caption")
+        if c.get("sourceType") in ("overview", "caption", "faq")
         or (chapter_index is not None and c.get("chapterIndex") == chapter_index)
     ]
     target_chunks = relevant_chunks or video_chunks
@@ -400,6 +400,33 @@ async def score_rag_visual_similarity(
             return round(max(0.0, min(100.0, score)))
 
     return round(max(0.0, min(100.0, lex * 100)))
+
+
+async def score_rag_overall_meaning_similarity(
+    *,
+    video: VideoRecord,
+    webcam_meaning_summary: str,
+) -> int:
+    """Scores semantic similarity between the webcam session's overall meaning and the therapy video's meaning."""
+    faq_text = " ".join(f"{f.question} {f.answer}" for f in (video.faqs or [])[:6])
+    overall_video_meaning = " ".join(
+        part
+        for part in [
+            video.title,
+            video.category,
+            video.therapyGoal or "",
+            video.description,
+            video.analysis.overview,
+            faq_text,
+        ]
+        if part
+    )
+    return await score_rag_visual_similarity(
+        video=video,
+        webcam_summary=webcam_meaning_summary,
+        video_summary=overall_video_meaning,
+        chapter_index=None,
+    )
 
 
 async def get_rag_stats() -> dict[str, int]:

@@ -182,7 +182,7 @@ def build_deterministic_support_reply(
             "followUps": ["Explain Step 1", "Current step"],
         }
 
-    if any(k in q for k in ("summary", "summarize", "overview", "about", "all steps")):
+    if any(k in q for k in ("summary", "summarize", "overview", "all steps")):
         citations = [
             SupportCitation(
                 timestamp=c.startTime, label=f"Step {c.index}: {c.title}", chapterId=c.id
@@ -551,8 +551,10 @@ async def generate_ai_support_reply(
             system_instruction=(
                 "Use simple, warm, everyday words any parent can easily understand—never use technical jargon "
                 "(like telemetry, RAG, vectors, alignment, or clinical labels). Keep every reply SHORT and direct "
-                "(1–2 crisp sentences, max ~45 words). No greetings or filler. Answer STRICTLY ONLY from this active "
-                "therapy video and webcam practiceSession. Refuse off-topic general questions in 1 simple sentence. "
+                "(1–2 crisp sentences, max ~45 words). No greetings or filler. Use the video's faqs (what this exercise "
+                "teaches and what lessons the targeted child gets), chapters, captions, retrievedKnowledge, and webcam "
+                "practiceSession together to give specific answers strictly grounded in this active therapy video. "
+                "Refuse off-topic general questions in 1 simple sentence. "
                 "Cite step numbers in citedChapterIndices and give 2 short followUps."
             ),
             input_content=gemini_input,
@@ -637,8 +639,10 @@ async def generate_ai_support_reply(
                 "role": "system",
                 "content": (
                     "Use simple, everyday words any parent can understand—no technical jargon. Keep every answer SHORT "
-                    "and direct (1–2 sentences, max ~45 words, no filler). Answer STRICTLY ONLY from this therapy video "
-                    "and webcam practiceSession. Refuse off-topic general questions in 1 simple sentence. "
+                    "and direct (1–2 sentences, max ~45 words, no filler). Use the video's faqs (what the exercise teaches "
+                    "and what lessons the targeted child gets), chapters, captions, retrievedKnowledge, and webcam "
+                    "practiceSession together to give specific answers strictly grounded in this therapy video. "
+                    "Refuse off-topic general questions in 1 simple sentence. "
                     "Return JSON: { reply: string, voiceSummary: string, followUps: string[] }."
                 ),
             },

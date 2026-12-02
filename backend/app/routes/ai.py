@@ -23,6 +23,7 @@ from app.ai.openai_client import (
 )
 from app.ai.rag_engine import (
     retrieve_relevant_knowledge,
+    score_rag_overall_meaning_similarity,
     score_rag_visual_similarity,
 )
 from app.ai.support_engine import generate_ai_support_reply
@@ -160,6 +161,17 @@ async def post_ai_practice_session(request: Request):
             )
             for c in video.chapters
         )
+        faq_excerpt = "\n".join(
+            f"- {f.question} {f.answer}" for f in (video.faqs or [])[:6]
+        )
+        overall_meaning_block = (
+            f"Title: {video.title}\n"
+            f"Category: {video.category}\n"
+            f"Target Age: {video.targetAge or 'General child learners'}\n"
+            f"Therapy Goal: {video.therapyGoal or video.description or video.analysis.overview}\n"
+            f"Overview: {video.analysis.overview}"
+            + (f"\nWhat This Exercise Teaches (FAQs):\n{faq_excerpt}" if faq_excerpt else "")
+        )
         checkpoints = base_analysis.mismatches[:6]
         pairs_block = "\n".join(
             f"#{i + 1} at {format_timestamp(m.timestamp)} (Step {m.chapterIndex}: {m.chapterTitle}, "
@@ -170,12 +182,19 @@ async def post_ai_practice_session(request: Request):
 
         comparison_prompt = (
             f'Analyze and visually compare the learner\'s WEBCAM practice snapshots against the ACTUAL THERAPY VIDEO breakpoint snapshots for "{video.title}".\n'
+            f"Therapy Video Overall Meaning & Goal:\n{overall_meaning_block}\n\n"
             f"Retrieved Therapy Guidance (RAG):\n{rag_block}\n\n"
             f"{f'Timed Video Captions:{chr(10)}{caption_excerpt}{chr(10)}' if caption_excerpt else ''}"
             f"Therapy Steps & Breakpoints:\n{steps_block}\n\n"
             f"Captured Breakpoint Pairs ({len(checkpoints)} checkpoints, motion baseline: {base_analysis.overallScore}%):\n{pairs_block}\n\n"
-            "For each numbered checkpoint, inspect BOTH the WEBCAM snapshot and ACTUAL THERAPY VIDEO snapshot closely:\n"
-            "1) CRITICAL SIMILARITY CHECK (`isSameActivity`): Is the person in the WEBCAM snapshot genuinely performing the SAME therapy activity, posture, and objects/actions shown in the THERAPY VIDEO snapshot? If the webcam shows an unrelated activity, empty room, idle sitting without attempting the step, or missing the demonstrated actions/props, set `isSameActivity: false` and `visualMatchPercentage: 0`.\n"
+            "Evaluate BOTH the OVERALL MEANING similarity of the practice webcam session and each numbered checkpoint:\n"
+            "0) OVERALL MEANING CHECK (`isOverallMeaningSimilar`, `overallMeaningSimilarity`, `overallWebcamMeaning`): "
+            "Look across ALL webcam snapshots together. Is the learner's practice webcam video conveying the SAME or SIMILAR overall meaning, "
+            "therapy purpose, and activity as the therapy video (even if timing, camera angle, or room props differ slightly)? "
+            "Score `overallMeaningSimilarity` from 0 to 100 accordingly (0 if completely unrelated/idle/absent; 15-40 if weakly related; "
+            "45-74 if similar overall meaning and therapy intent; 75-100 if clearly performing the same overall therapy exercise and meaning). "
+            "Summarize what the webcam practice session is doing overall in `overallWebcamMeaning`.\n"
+            "1) CRITICAL SIMILARITY CHECK (`isSameActivity`): Is the person in the WEBCAM snapshot genuinely performing the SAME or SIMILAR therapy activity, posture, and objects/actions shown in the THERAPY VIDEO snapshot? If the webcam shows an unrelated activity, empty room, idle sitting without attempting the step, or missing the demonstrated actions/props, set `isSameActivity: false` and `visualMatchPercentage: 0`.\n"
             "2) Identify visible therapy objects/elements, posture, gaze, and hand/body activity in each image (`webcamVisualSummary` & `videoVisualSummary`).\n"
             "3) List `matchedElements` (shared objects/actions truly visible in BOTH images; empty `[]` if unrelated) and `missingElements` (specific mistakes or missing objects/actions in the webcam compared to the therapy video).\n"
             "4) Score `visualMatchPercentage` strictly (0 if unrelated / different activity; 5-30 if same setting but key therapy actions/objects are wrong or missing; 40-70 if partially aligned; 75-100 ONLY if posture, objects, and demonstrated actions clearly match).\n"
@@ -211,14 +230,18 @@ async def post_ai_practice_session(request: Request):
             ai_data = await request_gemini_json(
                 system_instruction=(
                     "You are a strict yet encouraging autism therapy visual coach comparing a learner's WEBCAM practice snapshots against ACTUAL THERAPY VIDEO frames. "
-                    "Never award match points for unrelated webcam scenes: whenever the webcam is not performing the same therapy activity/posture/objects shown in the video, set isSameActivity=false and visualMatchPercentage=0. "
-                    "Write `summary` (1-2 clear everyday sentences naming the main mistakes made during practice, or praising a strong match) and `overallImprovementPoints` (2-3 actionable tips) in plain, parent-friendly language without technical terms like telemetry, RAG, vectors, or embeddings."
+                    "First assess whether the overall meaning and therapy purpose of the webcam video is the same or similar to the therapy video (`isOverallMeaningSimilar` and `overallMeaningSimilarity` 0-100). "
+                    "Never award match points for unrelated webcam scenes: whenever the webcam is not performing the same or similar therapy activity/posture/objects shown in the video, set isOverallMeaningSimilar=false, overallMeaningSimilarity=0, isSameActivity=false, and visualMatchPercentage=0. "
+                    "Write `summary` (1-2 clear everyday sentences explaining how closely the webcam practice matched the therapy video's meaning and main tips) and `overallImprovementPoints` (2-3 actionable tips) in plain, parent-friendly language without technical terms like telemetry, RAG, vectors, or embeddings."
                 ),
                 input_content=gemini_parts,
                 temperature=0.2,
                 schema={
                     "type": "object",
                     "properties": {
+                        "isOverallMeaningSimilar": {"type": "boolean"},
+                        "overallMeaningSimilarity": {"type": "integer"},
+                        "overallWebcamMeaning": {"type": "string"},
                         "summary": {"type": "string"},
                         "overallImprovementPoints": {
                             "type": "array",
@@ -254,7 +277,14 @@ async def post_ai_practice_session(request: Request):
                             },
                         },
                     },
-                    "required": ["summary", "overallImprovementPoints", "items"],
+                    "required": [
+                        "isOverallMeaningSimilar",
+                        "overallMeaningSimilarity",
+                        "overallWebcamMeaning",
+                        "summary",
+                        "overallImprovementPoints",
+                        "items",
+                    ],
                 },
             )
 
@@ -286,8 +316,9 @@ async def post_ai_practice_session(request: Request):
                         "role": "system",
                         "content": (
                             "You are a strict yet encouraging autism therapy visual coach comparing webcam snapshots vs. therapy video frames. "
-                            "If the webcam is not performing the same therapy activity/objects/actions as the therapy video, set isSameActivity=false and visualMatchPercentage=0. "
-                            "Return JSON: { summary, overallImprovementPoints: string[], items: [{ index, isSameActivity, visualMatchPercentage, "
+                            "Evaluate whether the overall meaning of the webcam practice video is the same or similar to the therapy video (`isOverallMeaningSimilar`, `overallMeaningSimilarity` 0-100, `overallWebcamMeaning`). "
+                            "If the webcam is not performing the same or similar therapy activity/objects/actions as the therapy video, set isOverallMeaningSimilar=false, overallMeaningSimilarity=0, isSameActivity=false, and visualMatchPercentage=0. "
+                            "Return JSON: { isOverallMeaningSimilar, overallMeaningSimilarity, overallWebcamMeaning, summary, overallImprovementPoints: string[], items: [{ index, isSameActivity, visualMatchPercentage, "
                             "webcamVisualSummary, videoVisualSummary, matchedElements: string[], missingElements: string[], "
                             "issue, suggestion, improvementPoints: string[] }] }."
                         ),
@@ -406,7 +437,20 @@ async def post_ai_practice_session(request: Request):
                 m.visualMatchScore if m.visualMatchScore is not None else m.alignmentScore
                 for m in enriched_list
             ) / len(enriched_list)
-            session_is_unrelated = unrelated_count > len(enriched_list) / 2 or avg_visual <= 12
+            raw_meaning_sim = ai_data.get("overallMeaningSimilarity")
+            has_meaning_sim = (
+                isinstance(raw_meaning_sim, (int, float))
+                and not isinstance(raw_meaning_sim, bool)
+                and math.isfinite(raw_meaning_sim)
+            )
+            explicit_meaning_unrelated = ai_data.get("isOverallMeaningSimilar") is False or (
+                has_meaning_sim and _clamp_percent(raw_meaning_sim, 0) == 0
+            )
+            session_is_unrelated = (
+                explicit_meaning_unrelated
+                or unrelated_count > len(enriched_list) / 2
+                or avg_visual <= 12
+            )
             if session_is_unrelated:
                 enriched_list = [
                     m.model_copy(
@@ -420,9 +464,26 @@ async def post_ai_practice_session(request: Request):
                 ]
                 overall_score = 0
             else:
-                overall_score = round(
-                    sum(m.alignmentScore for m in enriched_list) / len(enriched_list)
-                )
+                checkpoint_avg = sum(m.alignmentScore for m in enriched_list) / len(enriched_list)
+                if has_meaning_sim:
+                    ai_meaning_pct = _clamp_percent(raw_meaning_sim, checkpoint_avg)
+                    webcam_meaning_text = str(ai_data.get("overallWebcamMeaning") or "").strip()
+                    if webcam_meaning_text:
+                        try:
+                            overall_rag_pct = await score_rag_overall_meaning_similarity(
+                                video=video,
+                                webcam_meaning_summary=webcam_meaning_text,
+                            )
+                            meaning_score = ai_meaning_pct * 0.72 + overall_rag_pct * 0.28
+                        except Exception:
+                            meaning_score = float(ai_meaning_pct)
+                    else:
+                        meaning_score = float(ai_meaning_pct)
+                    overall_score = round(
+                        max(0.0, min(100.0, meaning_score * 0.65 + checkpoint_avg * 0.35))
+                    )
+                else:
+                    overall_score = round(checkpoint_avg)
         else:
             overall_score = round(base_analysis.overallScore)
 

@@ -688,7 +688,7 @@ export function AdminTherapyWorkspace({
             </div>
             <p className="text-xs text-slate-500">
               Focused on what this therapy exercise teaches and what lessons the
-              targeted child will get.
+              targeted child will get — fed to AI Support for specific answers.
             </p>
           </div>
           <div className="flex items-center gap-3">

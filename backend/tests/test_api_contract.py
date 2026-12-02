@@ -382,3 +382,143 @@ def test_video_analyzer_uses_video_bytes_and_two_stage_rag_faqs(isolated_env, mo
     assert len(result["faqs"]) == 2
     assert "0:03" in result["faqs"][0].question
     assert all("subscription plan" not in faq.question.lower() for faq in result["faqs"])
+
+
+def test_ai_support_feeds_video_faqs_for_specific_answers(isolated_env, monkeypatch):
+    from app.ai import support_engine
+
+    client = _make_client()
+    upload = client.post(
+        "/api/videos",
+        files={"file": ("ring-turns.mp4", b"fake-video-bytes", "video/mp4")},
+        data={
+            "title": "Sensory Ring Turn-Taking",
+            "description": "Builds joint attention and calm turn-taking.",
+            "category": "Joint Attention",
+            "targetAge": "4–7 years",
+            "therapyGoal": "making eye contact and waiting calmly for a turn",
+            "published": "true",
+            "duration": "30",
+        },
+    )
+    assert upload.status_code == 201
+    video_id = upload.json()["video"]["id"]
+
+    captured_prompts: list[str] = []
+
+    async def fake_support_gemini_json(**kwargs):
+        captured_prompts.append(str(kwargs["input_content"]))
+        assert "faqs" in kwargs["system_instruction"].lower()
+        return {
+            "reply": "This exercise teaches calm turn-taking, and the child learns to make eye contact before reaching for the ring.",
+            "voiceSummary": "This exercise teaches calm turn-taking and eye contact.",
+            "followUps": ["What happens in Step 1?"],
+            "citedChapterIndices": [1],
+        }
+
+    monkeypatch.setattr(support_engine, "is_gemini_configured", lambda: True)
+    monkeypatch.setattr(support_engine, "request_gemini_json", fake_support_gemini_json)
+
+    res = client.post(
+        "/api/ai/support",
+        json={
+            "videoId": video_id,
+            "message": "What does this therapy exercise teach and what lessons will my child get?",
+            "currentTime": 2,
+        },
+    )
+    assert res.status_code == 200
+    assert "turn-taking" in res.json()["reply"].lower()
+    assert len(captured_prompts) == 1
+    assert "what lessons will the targeted child" in captured_prompts[0].lower()
+    assert "making eye contact and waiting calmly for a turn" in captured_prompts[0].lower()
+
+    assert client.delete(f"/api/videos/{video_id}").status_code == 200
+
+
+def test_practice_session_calculates_percentage_from_overall_meaning_similarity(
+    isolated_env, monkeypatch
+):
+    from app.routes import ai as ai_routes
+
+    client = _make_client()
+    upload = client.post(
+        "/api/videos",
+        files={"file": ("blocks.mp4", b"fake-mp4-video", "video/mp4")},
+        data={
+            "title": "Block Tower Imitation",
+            "description": "Teaches calm turn-taking and stacking colored blocks together.",
+            "category": "Imitation",
+            "therapyGoal": "stacking colored blocks with joint attention",
+            "duration": "24",
+        },
+    )
+    assert upload.status_code == 201
+    video_id = upload.json()["video"]["id"]
+
+    sample_cam = "data:image/jpeg;base64,ZmFrZWNhbQ=="
+    sample_vid = "data:image/jpeg;base64,ZmFrZXZpZA=="
+
+    async def fake_gemini_similar(**kwargs):
+        prompt_text = str(kwargs["input_content"])
+        assert "overall meaning" in prompt_text.lower()
+        assert "stacking colored blocks with joint attention" in prompt_text.lower()
+        return {
+            "isOverallMeaningSimilar": True,
+            "overallMeaningSimilarity": 90,
+            "overallWebcamMeaning": "Child and parent are stacking colored blocks together calmly on a table with joint attention.",
+            "summary": "Your webcam practice matched the therapy video's overall block-stacking meaning very closely.",
+            "overallImprovementPoints": ["Keep pausing 3 seconds after each block placement"],
+            "items": [
+                {
+                    "index": 1,
+                    "isSameActivity": True,
+                    "visualMatchPercentage": 82,
+                    "webcamVisualSummary": "Child placing a block on the table while looking at parent.",
+                    "videoVisualSummary": "Therapist stacking colored blocks on desk.",
+                    "matchedElements": ["Colored blocks", "Table stacking"],
+                    "missingElements": [],
+                    "issue": "Slightly faster pacing than the video cue.",
+                    "suggestion": "Pause 3 seconds before placing the next block.",
+                    "improvementPoints": ["Hold 3 seconds before next block"],
+                }
+            ],
+        }
+
+    monkeypatch.setattr(ai_routes, "is_gemini_configured", lambda: True)
+    monkeypatch.setattr(ai_routes, "request_gemini_json", fake_gemini_similar)
+
+    res = client.post(
+        "/api/ai/practice-session",
+        json={
+            "analysis": {
+                "sessionId": "sess-meaning-match",
+                "videoId": video_id,
+                "videoTitle": "Block Tower Imitation",
+                "completedAt": "2026-12-02T10:15:00Z",
+                "sampleCount": 8,
+                "overallScore": 45,
+                "overallRating": "average",
+                "summary": "Initial telemetry",
+                "mismatches": [
+                    {
+                        "id": "mm-1",
+                        "timestamp": 4.0,
+                        "chapterIndex": 1,
+                        "chapterTitle": "Setup",
+                        "alignmentScore": 45,
+                        "issue": "Motion timing differed",
+                        "suggestion": "Continue",
+                        "webcamSnapshot": sample_cam,
+                        "videoSnapshot": sample_vid,
+                    }
+                ],
+            }
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()["analysis"]
+    assert body["overallScore"] >= 65
+    assert body["overallRating"] in ("good", "excellent")
+
+    assert client.delete(f"/api/videos/{video_id}").status_code == 200
