@@ -320,13 +320,15 @@ def build_deterministic_video_analysis(
     )
 
     tier_str = subscription_type or "basic"
-    tier_label = tier_str[0].upper() + tier_str[1:]
+    del tier_str  # Unused in exercise/lesson-focused FAQs
     age_text = (target_age or "").strip() or "children aged 3–10"
     goal_text = (
         (therapy_goal or "").strip()
         or description.strip()
         or f"building consistent {category.lower()} skills"
     )
+    topics_list = analysis.detectedTopics or [category]
+    topics_summary = ", ".join(topics_list[:3])
     first_step = chapters[0] if chapters else None
     mid_step = chapters[min(1, len(chapters) - 1)] if chapters else None
     last_step = chapters[-1] if chapters else None
@@ -334,52 +336,69 @@ def build_deterministic_video_analysis(
     faqs: list[TherapyFaq] = [
         TherapyFaq(
             id="faq-1",
-            question=f'What is the main therapy goal of "{topic_label}"?',
+            question=f'What does the "{topic_label}" therapy exercise teach?',
             answer=(
-                f"{description.strip() or f'This {category} session focuses on {goal_text}.'} "
-                f"It is designed for {age_text} and structured across {len(chapters)} guided steps ({format_timestamp(duration)} total)."
+                f"{description.strip() or f'This {category} therapy exercise teaches {goal_text}.'} "
+                f"Across {len(chapters)} guided steps ({format_timestamp(duration)} total), it breaks down {topics_summary.lower()} into calm, repeatable cues."
             ),
         ),
         TherapyFaq(
             id="faq-2",
-            question="How should a parent or caregiver prepare before starting Step 1?",
+            question=f'What lessons will the targeted child ({age_text}) get from "{topic_label}"?',
             answer=(
-                f"Begin at {format_timestamp(first_step.startTime)} ({first_step.title}): {first_step.summary} {'. '.join(first_step.keyPoints)}."
-                if first_step
-                else "Prepare a quiet, low-distraction space and keep visual cues visible at eye level."
+                f"A child in the {age_text} group practicing this exercise learns {goal_text}, "
+                f"building confidence step by step from {first_step.title if first_step else 'the opening cue'} "
+                f"to {last_step.title if last_step else 'independent completion'}."
             ),
         ),
         TherapyFaq(
             id="faq-3",
-            question="What should I do if the learner pauses or misses a prompt during practice?",
+            question=(
+                f'What foundational skill does Step 1 ({first_step.title}) teach the child?'
+                if first_step
+                else f'What foundational skill does the opening of "{topic_label}" teach the child?'
+            ),
             answer=(
-                f"Allow 3–5 seconds of calm wait time before repeating the cue, as shown around {format_timestamp(mid_step.startTime)} ({mid_step.title}). Offer gentle physical or visual guidance rather than rushing to the next step."
-                if mid_step
-                else "Wait 3–5 seconds silently after giving one clear prompt, then model the action calmly once more."
+                f"Starting at {format_timestamp(first_step.startTime)}, this exercise teaches readiness and calm attention before a prompt is given: "
+                f"{first_step.summary} The child learns to notice {'. '.join(first_step.keyPoints).lower()}."
+                if first_step
+                else "The opening teaches sensory readiness, calm seating, and focusing on one clear visual cue before responding."
             ),
         ),
         TherapyFaq(
             id="faq-4",
-            question=f'Which subscription plan includes "{topic_label}" and how often should we practice?',
+            question=(
+                f'What lesson does the child practice during {mid_step.title} ({format_timestamp(mid_step.startTime)})?'
+                if mid_step
+                else "What core lesson does the child practice during the middle prompt steps?"
+            ),
             answer=(
-                f"This therapy is included on the {tier_label} plan and above. Practicing 1–2 short sessions daily alongside the live practice webcam helps reinforce consistency."
+                f"During {mid_step.title}, the exercise teaches guided imitation and self-paced processing: {mid_step.summary} "
+                f"By giving 3–5 seconds of calm wait time, the targeted child learns to process the cue and initiate the response independently."
+                if mid_step
+                else "The middle practice teaches the child to process one clear prompt at a time and respond calmly without rushed hand-over-hand prompting."
             ),
         ),
         TherapyFaq(
             id="faq-5",
-            question=f'What key video breakpoints should I watch closely in "{topic_label}"?',
+            question=(
+                f'What lasting takeaway does the child get by {last_step.title} ({format_timestamp(last_step.startTime)})?'
+                if last_step
+                else f'What lasting takeaway does the child get after completing "{topic_label}"?'
+            ),
             answer=(
-                f"Follow the {analysis.totalBreakpoints} marked breakpoints across {len(chapters)} steps—starting with "
-                f"{f'{first_step.title} ({format_timestamp(first_step.startTime)})' if first_step else 'Step 1'} through "
-                f"{f'{last_step.title} ({format_timestamp(last_step.startTime)})' if last_step else 'the closing reinforcement'}"
-                "—pausing at each cue so the child can respond."
+                f"By {last_step.title}, the child learns that calm effort leads to warm positive reinforcement and predictable closure. "
+                f"This helps the targeted child carry {goal_text} from the video into everyday play and family routines."
+                if last_step
+                else f"Completing the exercise helps the child connect calm effort with positive reinforcement and apply {goal_text} in daily routines."
             ),
         ),
         TherapyFaq(
             id="faq-6",
-            question="How can I use webcam practice comparison to help my child improve?",
+            question=f'How can we tell the targeted child ({age_text}) is absorbing the lessons from "{topic_label}"?',
             answer=(
-                "Enable webcam practice before pressing Play so breakpoints are captured alongside the therapy video. Afterward, review the comparison percentage and improvement points inside AI Support to repeat any low-scoring step."
+                f"Look for steady progress across the {analysis.totalBreakpoints} marked teaching moments—such as pausing calmly to focus, "
+                f"responding with fewer repeated prompts, and using {category.lower()} skills naturally outside of practice time."
             ),
         ),
     ]
@@ -768,15 +787,22 @@ async def _synthesize_rag_video_faqs(
     }
 
     faq_prompt = (
-        f'Generate 6 to 8 deeply specific caregiver FAQs strictly grounded in what actually happens in the therapy video "{title}" '
-        "and the retrieved RAG clinical context.\n\n"
+        f'Generate 6 to 8 deeply specific FAQs for the therapy video "{title}" strictly grounded in what actually happens '
+        "in the video and the retrieved RAG clinical context.\n\n"
+        "CORE FOCUS — FRAME EVERY FAQ AROUND THESE TWO PILLARS:\n"
+        "1. WHAT THIS THERAPY EXERCISE TEACHES: Explain the exact developmental, communication, sensory, motor, or social skills "
+        "taught by the exercise, why specific props/objects, gestures, spoken phrases, or timing cues at exact moments/timestamps "
+        "(e.g., 0:08, Step 2) are used, and how each demonstrated step teaches the skill.\n"
+        "2. WHAT LESSONS THE TARGETED CHILD WILL GET: Explain the concrete lessons, behaviors, and takeaways a child matching "
+        f'the target profile (age: "{target_age or "children aged 3–10"}", goal: "{therapy_goal or category}") gains from watching and practicing '
+        "each part of this video—what the child learns to notice, imitate, initiate, regulate, or carry over into daily life.\n\n"
         "STRICT QUALITY RULES:\n"
-        "- NEVER write generic filler FAQs (no 'What is this therapy session about?', 'Which subscription plan includes...', "
-        "or 'How do I use webcam practice?' boilerplate).\n"
+        "- NEVER write generic filler FAQs (no 'Which subscription plan includes...', 'How do I use webcam practice?', "
+        "or vague 'What is this video about?' boilerplate).\n"
         "- EVERY question and answer MUST reference concrete objects/props, gestures, sensory setups, spoken phrases, "
-        "or exact moments/timestamps (e.g., 0:08, Step 2) directly observed in THIS uploaded video or its captions.\n"
-        "- Explain WHY each specific action in the video works, exact timing/wait-time cues shown, common child reactions "
-        "at those moments, and troubleshooting variations using the retrieved RAG clinical knowledge.\n"
+        "or exact moments/timestamps directly observed in THIS uploaded video or its captions.\n"
+        "- Include at least 2 FAQs directly answering what the exercise teaches (overall and in specific key steps) and "
+        "at least 3 FAQs detailing the specific lessons and real-world skills the targeted child gains from those moments.\n"
         "- Write clear, warm, practical answers caregivers can immediately apply while practicing along with this exact video.\n\n"
         f"Extracted Video Evidence & RAG Context:\n{json.dumps(evidence)}"
     )
@@ -799,8 +825,9 @@ async def _synthesize_rag_video_faqs(
     res = await request_gemini_json(
         system_instruction=(
             "You are a senior Board Certified Behavior Analyst (BCBA) and developmental therapist creating deep, "
-            "video-specific caregiver FAQs. Every FAQ must be anchored to concrete visual scenes, props, spoken cues, "
-            "and exact timestamps observed in this uploaded video plus retrieved RAG therapy guidance."
+            "video-specific FAQs explaining what the therapy exercise teaches and what concrete lessons the targeted child gets. "
+            "Every FAQ must be anchored to concrete visual scenes, props, spoken cues, and exact timestamps observed in this uploaded video "
+            "plus retrieved RAG therapy guidance."
         ),
         input_content=parts,
         temperature=0.25,
@@ -907,7 +934,10 @@ async def analyze_video_content(
                 f"1) Specific overview naming visible therapy materials/props, actions, and coaching strategy; pacing; and 2-4 detectedTopics\n"
                 f"2) 3 to 6 sequential chapters covering 0 to {safe_duration} seconds, each with accurate startTime, endTime, specific title, detailed summary referencing observed actions/props/dialogue, 2-3 keyPoints, AND 1 to 3 exact breakpoints inside [startTime, endTime] (each breakpoint with exact timestamp, concise cue label, and parent coaching note)\n"
                 f"3) Time-synced closed captions (captions) covering 0 to {safe_duration} seconds in 2.5–5s subtitle segments transcribing/describing actual spoken words and key visual actions\n"
-                f"4) 6 to 8 specific, non-generic caregiver FAQ questions and answers grounded in exact timestamps, props, verbal prompts, and demonstrations from this video plus RAG guidance (avoid generic overview/plan FAQs).\n\n"
+                f"4) 6 to 8 specific, non-generic FAQs structured around TWO core angles: (a) what this therapy exercise teaches "
+                f"(the exact skills, sensory/motor/communication techniques, props, and prompts shown) and (b) what lessons the "
+                f"targeted child will get (concrete learning outcomes, step-by-step takeaways for the target age/goal, and daily-life skills), "
+                f"grounded in exact timestamps, props, verbal prompts, and demonstrations from this video plus RAG guidance (avoid generic plan/webcam FAQs).\n\n"
                 f"Metadata, Timeline & RAG Knowledge:\n{json.dumps(payload)}"
             )
 
@@ -1025,7 +1055,7 @@ async def analyze_video_content(
                         "content": (
                             "You structure child autism therapy videos using RAG knowledge and scene telemetry. "
                             "Return JSON: { overview, pacing, detectedTopics: string[], chapters: [{ index, title, summary, startTime, endTime, keyPoints: string[], breakpoints: [{ timestamp, label, note }] }], captions: [{ startTime, endTime, text }], faqs: [{ question, answer }] } "
-                            "generating dynamic Chapters + Breakpoints + timed Captions covering 0..durationSeconds and 6-8 specific, non-generic caregiver FAQs."
+                            "generating dynamic Chapters + Breakpoints + timed Captions covering 0..durationSeconds and 6-8 specific, non-generic FAQs explaining what the therapy exercise teaches and what lessons the targeted child will get."
                         ),
                     },
                     {"role": "user", "content": json.dumps(payload)},

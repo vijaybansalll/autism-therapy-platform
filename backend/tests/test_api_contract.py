@@ -375,6 +375,10 @@ def test_video_analyzer_uses_video_bytes_and_two_stage_rag_faqs(isolated_env, mo
     assert len(seen_calls) == 2
     assert isinstance(seen_calls[0], list)
     assert any(part.get("type") == "video" and part.get("mime_type") == "video/mp4" for part in seen_calls[0])
+    assert isinstance(seen_calls[1], list)
+    stage2_prompt = seen_calls[1][0]["text"].lower()
+    assert "what this therapy exercise teaches" in stage2_prompt
+    assert "what lessons the targeted child will get" in stage2_prompt
     assert len(result["faqs"]) == 2
     assert "0:03" in result["faqs"][0].question
     assert all("subscription plan" not in faq.question.lower() for faq in result["faqs"])

@@ -288,18 +288,21 @@ def build_deterministic_support_reply(
         if len(w) >= 3 and w not in _STOP_WORDS
     ]
     faqs = video.faqs or []
+    teaching_intent = any(
+        k in q for k in ("teach", "teaches", "taught", "lesson", "lessons", "learn", "skill", "skills", "takeaway")
+    )
     if faqs and words:
-        scored_faqs: list[tuple[Any, int]] = []
+        scored_faqs: list[tuple[Any, int, int]] = []
         for faq in faqs:
             fq = faq.question.lower()
             fa = faq.answer.lower()
             exact = fq == q or fq in q or q in fq
             q_score = sum(2 for w in words if w in fq)
             a_score = sum(1 for w in words if w in fa)
-            scored_faqs.append((faq, (20 if exact else 0) + q_score + a_score))
-        scored_faqs.sort(key=lambda pair: pair[1], reverse=True)
-        top_faq, top_score = scored_faqs[0]
-        if top_score >= 4:
+            scored_faqs.append((faq, (20 if exact else 0) + q_score + a_score, q_score))
+        scored_faqs.sort(key=lambda item: item[1], reverse=True)
+        top_faq, top_score, top_q_score = scored_faqs[0]
+        if top_score >= 4 or (teaching_intent and top_q_score >= 2 and top_score >= 3):
             ref = active_chapter or (chapters[0] if chapters else None)
             faq_citations = (
                 [
@@ -313,6 +316,7 @@ def build_deterministic_support_reply(
                 else []
             )
             follow_ups = [
+                "What lessons will the child get?",
                 "Summarize this video's steps",
                 "What happens at the current step?",
                 *(["Review my webcam practice results"] if practice_session else []),
@@ -323,6 +327,33 @@ def build_deterministic_support_reply(
                 "citations": faq_citations,
                 "followUps": follow_ups,
             }
+
+    if teaching_intent:
+        ref = active_chapter or (chapters[0] if chapters else None)
+        goal_text = video.therapyGoal or video.description or video.analysis.overview
+        age_text = video.targetAge or "the targeted child"
+        topics_text = ", ".join(video.analysis.detectedTopics[:3]) or video.category
+        reply_text = (
+            f'**"{video.title}"** teaches {topics_text.lower()} ({goal_text}). '
+            f"For {age_text}, the child learns calm attention, guided imitation, and independent responses across {len(chapters)} steps."
+        )
+        citations = (
+            [
+                SupportCitation(
+                    timestamp=ref.startTime,
+                    label=f"Step {ref.index}: {ref.title}",
+                    chapterId=ref.id,
+                ).model_dump()
+            ]
+            if ref
+            else []
+        )
+        return {
+            "reply": reply_text,
+            "voiceSummary": f"{video.title} teaches {topics_text}. For {age_text}, the child builds {goal_text}.",
+            "citations": citations,
+            "followUps": ["Summarize all steps", "Explain Step 1"],
+        }
 
     scored_chapters: list[tuple[Chapter, int]] = []
     captions = video.analysis.captions or []

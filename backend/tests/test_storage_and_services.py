@@ -321,6 +321,16 @@ async def test_rag_and_support_and_normalizer(isolated_env):
     matches = await retrieve_relevant_knowledge(query="wait time calm prompt", active_video=vid, top_k=3)
     assert len(matches) == 3
 
+    teach_reply = build_deterministic_support_reply(
+        video=vid, message="What does this therapy exercise teach?"
+    )
+    assert "teach" in teach_reply["reply"].lower()
+
+    lesson_reply = build_deterministic_support_reply(
+        video=vid, message="What lessons will the targeted child get?"
+    )
+    assert "targeted child" in lesson_reply["reply"].lower() or "learn" in lesson_reply["reply"].lower()
+
     reply = build_deterministic_support_reply(video=vid, message="Explain Step 1")
     assert "Step 1" in reply["reply"]
 
@@ -442,3 +452,28 @@ async def test_rag_upgrades_lexical_chunks_when_gemini_becomes_available(
     assert len(matches) == 3
     assert all(m.chunk["embeddingModel"] != "lexical" for m in matches)
     assert all(len(m.chunk["embedding"]) == 3 for m in matches)
+
+
+def test_deterministic_faqs_focus_on_exercise_teaching_and_child_lessons():
+    analyzed = build_deterministic_video_analysis(
+        title="Turn-Taking With Sensory Rings",
+        description="Teaches calm turn-taking and shared visual attention using textured rings.",
+        category="Joint Attention",
+        target_age="4–7 years",
+        therapy_goal="waiting calmly for a turn and making eye contact",
+        file_name="rings.mp4",
+        duration=36,
+        width=1280,
+        height=720,
+        scene_samples=[],
+    )
+    faqs = analyzed["faqs"]
+    assert len(faqs) == 6
+    combined_questions = " ".join(f.question.lower() for f in faqs)
+    combined_answers = " ".join(f.answer.lower() for f in faqs)
+    assert "teach" in combined_questions
+    assert "lessons" in combined_questions
+    assert "4–7 years" in combined_questions
+    assert "waiting calmly for a turn" in combined_answers
+    assert all("subscription plan" not in f.question.lower() for f in faqs)
+    assert all("webcam practice comparison" not in f.question.lower() for f in faqs)

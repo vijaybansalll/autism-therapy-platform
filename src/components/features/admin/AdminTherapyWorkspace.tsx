@@ -257,8 +257,9 @@ export function AdminTherapyWorkspace({
       ...prev,
       {
         id: newId,
-        question: "New caregiver FAQ question",
-        answer: "Provide clear, step-by-step guidance for this therapy.",
+        question: "What does this therapy step teach the targeted child?",
+        answer:
+          "Explain the skill this exercise teaches and the practical lesson the child will gain.",
       },
     ]);
     setEditingFaqId(newId);
@@ -674,24 +675,43 @@ export function AdminTherapyWorkspace({
 
       {/* Therapy FAQs Editor */}
       <Card className="border-slate-200 bg-white">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-200 py-3.5">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="h-4 w-4 text-emerald-600" />
-            <CardTitle className="text-sm font-semibold sm:text-base">
-              Therapy FAQs
-            </CardTitle>
-            <Badge variant="secondary" className="tabular-nums">
-              {draftFaqs.length}
-            </Badge>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-3.5 sm:flex-row">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <HelpCircle className="h-4 w-4 text-emerald-600" />
+              <CardTitle className="text-sm font-semibold sm:text-base">
+                Therapy FAQs
+              </CardTitle>
+              <Badge variant="secondary" className="tabular-nums">
+                {draftFaqs.length}
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-500">
+              Focused on what this therapy exercise teaches and what lessons the
+              targeted child will get.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={addFaqItem}
-            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add FAQ
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={reanalyzing || saving}
+              onClick={() => void handleReanalyze()}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-950 disabled:pointer-events-none disabled:opacity-50"
+            >
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", reanalyzing && "animate-spin")}
+              />
+              Regenerate FAQs
+            </button>
+            <button
+              type="button"
+              onClick={addFaqItem}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add FAQ
+            </button>
+          </div>
         </CardHeader>
 
         <CardContent className="p-4">

@@ -40,8 +40,9 @@ export function AdminAddTherapyClient({
             Add a Therapy
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Upload a therapy video to automatically generate captions and AI
-            Support FAQs.
+            Upload a therapy video to automatically generate captions and FAQs
+            explaining what the exercise teaches and what lessons the targeted
+            child will get.
           </p>
         </div>
 

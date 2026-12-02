@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ShieldCheck, UploadCloud } from "lucide-react";
 import { TherapyCatalog } from "@/components/features/therapy/TherapyCatalog";
+import { TherapyFaqSection } from "@/components/features/therapy/TherapyFaqSection";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -236,6 +237,13 @@ export function UserPortalClient({
           </div>
         </div>
       </section>
+
+      <TherapyFaqSection
+        faqs={selectedVideo.faqs ?? []}
+        targetAge={selectedVideo.targetAge}
+        therapyGoal={selectedVideo.therapyGoal}
+        onSeek={handleSeek}
+      />
     </motion.div>
   );
 }
